@@ -1,0 +1,44 @@
+{
+ "source": "https://entrypoint-finney.opentensor.ai",
+ "block": 9777659,
+ "block_hash": "0xc7596091701fef7cf7f63a0dc961f0238bd4ac92a68b84b09edd22dad4cd82ea",
+ "read_at": "2026-12-22T10:47+00:00",
+ "runtime": 601,
+ "subnets": 142,
+ "subnet_registration_cost_tao": 285.996215426,
+ "alpha_price_tao": {
+  "min": 0.000529,
+  "p25": 0.002253,
+  "median": 0.003745,
+  "p75": 0.008913,
+  "max": 0.097747
+ },
+ "neuron_registration_cost_tao": {
+  "min": 0.0,
+  "p25": 0.0005,
+  "median": 0.025221,
+  "p75": 0.2,
+  "max": 7.690007
+ },
+ "alpha_out_per_block": {
+  "min": 1.0,
+  "p25": 1.0,
+  "median": 1.0,
+  "p75": 1.0,
+  "max": 1.0
+ },
+ "subnets_on_default_split_18_41_41": 84,
+ "miner_slot_value_tao_per_day": {
+  "min": 0.0,
+  "p25": 6.268082,
+  "median": 9.5912,
+  "p75": 23.828728,
+  "max": 422.268463
+ },
+ "tao_usd": 165.577392879,
+ "live_subnets_registered_in_last_days": {
+  "30": 15,
+  "60": 27,
+  "90": 32
+ }
+}
