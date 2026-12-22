@@ -135,6 +135,7 @@ The baseline for BitMind is a miner that delivers the resolution each challenge 
 
 - [Incentive design and threat model](docs/incentive-design.md)
 - [Economics: who pays, who earns, what cannot be farmed](docs/economics.md)
+- [Go to market](docs/go-to-market.md): who needs this first, and the free private pilot
 - [How we got here](docs/how-we-got-here.md): 147 idea cards, what we threw away, and how we test our own claims
 - [Roadmap to the final submission](docs/roadmap.md)
 
