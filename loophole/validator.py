@@ -12,10 +12,11 @@ from urllib.parse import unquote
 
 from targets.bitmind_sn34 import pack as bitmind
 from targets.reax_s1 import pack as s1
+from targets.taoshi_sn8 import pack as taoshi
 from .chain import OWNER, SALT_BYTES, Chain, commitment
 
 
-PACKS = {rule: pack for pack in (bitmind, s1) for rule in pack.RULES}
+PACKS = {rule: pack for pack in (bitmind, s1, taoshi) for rule in pack.RULES}
 MIN_GAIN = 1.2
 MAX_FILE = 4096
 

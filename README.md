@@ -65,13 +65,28 @@ python -m loophole.search bitmind_after_fix
 python -m unittest
 ```
 
-The first command writes the best strategy it finds. The second finds nothing. These first targets are small on purpose, so you can check every answer by hand. Richer rules need better searches, and that is the job this subnet pays for.
+The first command writes the best strategy it finds. The second finds nothing. BitMind's target is small on purpose, so you can check every answer by hand.
+
+**A rule too large to list.** In April 2024 Taoshi (SN8) [patched a fee loophole](https://github.com/taoshidev/vanta-network/commit/6a88e8ca502eaf6cf6ff59a75d4fa79bd3dbe4dc) in its trading rule. A strategy there is a schedule of up to six orders, so there are 2.5 × 10^29 of them. Checking one takes about 0.1 s.
+
+```console
+python -m loophole.search taoshi_before_fix
+python -m loophole.search taoshi_after_fix
+```
+
+| Strategies tried | Random picks, G | Our reference search, G |
+| ---: | ---: | ---: |
+| 10 | 0.54 | 0.50 |
+| 100 | 0.90 | 1.38 |
+| 1000 | 1.10 | 1.46 |
+
+Search finds the flaw and checking it is cheap. Richer rules need better searches, and that is the job this subnet pays for. [How this was measured](targets/taoshi_sn8/SOURCE.md).
 
 ## What is real and what is simulated
 
 | Real | Simulated |
 | --- | --- |
-| BitMind's reward files before and after the fix, and REAX's scoring and capacity files, byte for byte ([BitMind source](targets/bitmind_sn34/SOURCE.md), [REAX source](targets/reax_s1/upstream/SOURCE.md)) | The work itself: which challenges arrive, how fast a GPU answers, that a shared GPU's speed splits evenly, that every video passes verification |
+| BitMind's reward files and Taoshi's position files before and after their fixes, and REAX's scoring and capacity files, byte for byte ([BitMind source](targets/bitmind_sn34/SOURCE.md), [Taoshi source](targets/taoshi_sn8/SOURCE.md), [REAX source](targets/reax_s1/upstream/SOURCE.md)) | The work itself: which challenges arrive, how fast a GPU answers, that a shared GPU's speed splits evenly, that every video passes verification, and for Taoshi the prices and the quality of the trading signal |
 | The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain and block hashes |
 | BitMind's published challenge mix and price table | Prices are fixed at the values in the file, live price lookups are off |
 
