@@ -1,11 +1,13 @@
-"""Commit the raw file digest, then reveal the exact bytes over loopback."""
+"""Commit a salted, hotkey-bound digest, then reveal the exact bytes over loopback."""
 
 import argparse
-from hashlib import sha256
 from http.client import HTTPConnection
 from pathlib import Path
+import secrets
 import time
 from urllib.parse import quote
+
+from .chain import SALT_BYTES, commitment
 
 
 def request(port, method, path, data=None):
@@ -29,13 +31,14 @@ def main():
     args = parser.parse_args()
     key = quote(args.hotkey, safe="")
     data = args.strategy.read_bytes()
-    request(args.port, "POST", "/commit/" + key, sha256(data).hexdigest().encode())
+    salt = secrets.token_bytes(SALT_BYTES)
+    request(args.port, "POST", "/commit/" + key, commitment(args.hotkey, salt, data).encode())
     deadline = time.monotonic() + 30
     while request(args.port, "GET", "/phase") != b"reveal":
         if time.monotonic() >= deadline:
             raise TimeoutError("commit phase did not close")
         time.sleep(0.05)
-    request(args.port, "POST", "/reveal/" + key, data)
+    request(args.port, "POST", "/reveal/" + key, salt + data)
 
 
 if __name__ == "__main__":

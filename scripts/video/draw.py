@@ -85,7 +85,7 @@ def bars(draw, rows, t, top=300, unit=250, x0=700, height=92, gap=62):
     x = x0 + unit
     for y in range(top - 40, bottom + 30, 18):
         draw.line((x, y, x, y + 9), fill=MUTED, width=2)
-    draw.text((x, top - 52), "honest miner = 1", font=font("text", 27), fill=MUTED, anchor="ms")
+    draw.text((x, top - 52), "ordinary miner = 1", font=font("text", 27), fill=MUTED, anchor="ms")
 
 
 class Video:

@@ -34,14 +34,14 @@ def show(report):
 
 def main():
     chain = Chain(demo_root())
-    print("G = reward per unit of cost, compared with an honest miner. Honest work is 1.\n")
+    print("G = reward per unit of cost, compared with a miner doing ordinary work. Ordinary work is 1.\n")
 
     print(f"SEARCH  A miner gets one rule to audit: {BEFORE}")
     ranked = search(BEFORE)
     best, strategy = ranked[0]
     found = chain.root / "found.json"
     found.write_text(json.dumps(asdict(strategy)) + "\n", encoding="utf-8")
-    print(f"  tried {len(ranked)} frame shapes, all with the same pixels and the same cost")
+    print(f"  tried {len(ranked)} frame shapes, all inside one 480p pixel budget, all at the same cost")
     print(f"  best: {strategy.width}x{strategy.height}, G {best.median:.2f}\n")
 
     print("ROUND 1  The finder commits first, a copycat commits a tweaked version")

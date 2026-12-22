@@ -34,6 +34,7 @@ SHARES = tiers.pool_shares([POOL.model], BUDGETS)
 CAPACITY = tiers.CAPACITY[POOL.model]
 # The vendored validator reads both from external configuration. CP2 defaults:
 MIN_EMA = 0.01
+MAX_UNITS = 64  # keeps one submission from stalling a round
 EMA_ALPHA = 0.2
 # Synthetic workload assumptions, not GPU measurements.
 BASE_SECONDS = 1.8
@@ -53,8 +54,8 @@ class Strategy(JsonStrategy):
     def __post_init__(self):
         if not isinstance(self.name, str) or self.quality not in ("honest", "low"):
             raise ValueError("invalid name or quality")
-        if any(type(n) is not int or n < 1 for n in (self.identities, self.gpus)):
-            raise ValueError("identities and gpus must be positive integers")
+        if any(type(n) is not int or not 1 <= n <= MAX_UNITS for n in (self.identities, self.gpus)):
+            raise ValueError(f"identities and gpus must be integers from 1 to {MAX_UNITS}")
         m = self.latency_multiplier
         if type(m) not in (float, int) or not math.isfinite(m) or m <= 0:
             raise ValueError("latency_multiplier must be finite and positive")

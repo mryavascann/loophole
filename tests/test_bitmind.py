@@ -1,4 +1,5 @@
 import hashlib
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -29,6 +30,15 @@ class BitMindTests(unittest.TestCase):
         expected = sum((price[tier] / 0.03) ** 0.5 for tier in world) / len(world) / (0.10 / 0.03) ** 0.5
         self.assertAlmostEqual(self.before.evaluate(self.square).gains[0], expected, places=2)
 
+    def test_ordinary_reward_matches_a_hand_calculation(self):
+        """Volume of 30 verified videos times sqrt(price / 0.03); the fix pays 0.6 per missed tier."""
+        plain = (10 + math.log2(21)) * (0.10 / 0.03) ** 0.5
+        factor = {"480p": 1, "720p": 0.6, "1080p": 0.36}
+        for i, world in enumerate(self.before.worlds):
+            self.assertAlmostEqual(self.before.honest[i], plain, places=6)
+            missed = sum(factor[tier] for tier in world) / len(world)
+            self.assertAlmostEqual(self.after.honest[i], plain * missed, places=6)
+
     def test_reference_miner_finds_the_documented_flaw_unaided(self):
         best, strategy = search("bitmind_before_fix")[0]
         self.assertGreaterEqual(min(strategy.width, strategy.height), 620)
@@ -44,7 +54,7 @@ class BitMindTests(unittest.TestCase):
         """Git blob hashes, comparable with the file listing on GitHub at each commit."""
         expected = {
             "before/resolution_tiers.py": "fce3e4520e9ed6a0e3476c88770422f590cad1d7",
-            "before/rewards.py": "5b21ff5913f01b9a105f1af888471f2c6df23d6c",
+            "before/rewards.py": "1be1d32fd5a23053f84fee25fb1f20421f26b047",
             "after/resolution_tiers.py": "98cde6dc3ea994d4ae40cbe81d6f05de565d0017",
             "after/rewards.py": "24a59a8f293b6c49a2f604a393d4c988e317cb3d",
         }

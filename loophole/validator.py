@@ -1,7 +1,6 @@
 """Single-validator local commit/reveal rounds and first-finder accounting."""
 
 from dataclasses import asdict
-from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
@@ -13,28 +12,23 @@ from urllib.parse import unquote
 
 from targets.bitmind_sn34 import pack as bitmind
 from targets.reax_s1 import pack as s1
-from .chain import OWNER, Chain
+from .chain import OWNER, SALT_BYTES, Chain, commitment
 
 
 PACKS = {rule: pack for pack in (bitmind, s1) for rule in pack.RULES}
 MIN_GAIN = 1.2
+MAX_FILE = 4096
 
 
-def dominated(gains, previous):
-    """True if an earlier finding does as well or better in at least 16 of 20 worlds."""
-    return sum(new <= 1.05 * old for new, old in zip(gains, previous, strict=True)) >= 16
+def same_finding(closed, old_closed):
+    """Decide whether a submission repeats an earlier finding on the same rule version.
 
-
-def same_finding(gains, closed, old_gains, old_closed):
-    """Decide whether a submission repeats an earlier finding on the same rule.
-
-    A known fix defines the root cause: everything it closes is one finding, however
-    the parameters were changed. A gain that survives the fix is a different finding.
-    Without a fix (closed is None) only gain dominance is available.
+    A known fix defines the root cause: everything it closes is one finding, however the
+    parameters were changed, and a gain that survives the fix is a different one. While no
+    fix is known (None), a rule version pays once. A strategy that really is different will
+    still earn on the fixed version, where it competes again.
     """
-    if closed is not None and closed != old_closed:
-        return False
-    return bool(closed) or dominated(gains, old_gains)
+    return closed == old_closed
 
 
 def _save(path, data):
@@ -68,9 +62,12 @@ class Round:
             self.chain.advance()
             self.phase = "reveal"
 
-    def reveal(self, key, data):
+    def reveal(self, key, salt, data):
         if self.phase != "reveal" or key not in self.chain.commitments or key in self.reveals:
             raise ValueError("unexpected reveal")
+        # Checked here so that junk sent in someone's name cannot use up their reveal.
+        if len(data) > MAX_FILE or commitment(key, salt, data) != self.chain.commitments[key][1]:
+            raise ValueError("reveal does not match the commitment")
         self.reveals[key] = data
 
     def finish(self, on_report=None):
@@ -83,44 +80,43 @@ class Round:
         runner = target.Runner(self.round_id, chain.block_hash, self.pack)
         ledger_path = chain.root / "ledger.json"
         ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.exists() else []
-        # Replay earlier winners on this round's seeds. Comparing stored vectors
-        # from different blocks would compare different worlds.
-        prior = [(runner.evaluate(target.Strategy(**entry["strategy"])).gains,
-                  entry["closed_by_fix"])
-                 for entry in ledger if entry["pack"] == self.pack]
         fix = target.RULES[self.pack]
         fixed = target.Runner(self.round_id, chain.block_hash, fix) if fix else None
+
+        def closes(strategy):
+            return fixed.evaluate(strategy).lower_bound < MIN_GAIN if fixed else None
+
+        # Recomputed every round: a fix may have been registered since the entry was paid.
+        prior = [closes(target.Strategy(**entry["strategy"]))
+                 for entry in ledger if entry["pack"] == self.pack]
         winners = []
         findings = []
         for key, (block, digest) in sorted(chain.commitments.items(), key=lambda item: item[1][0]):
             row = {"hotkey": key, "uid": chain.uids[key], "block": block,
-                   "strategy_hash": digest, "decision": "rejected",
+                   "commitment": digest, "decision": "rejected",
                    "per_world_g": [], "median": None, "lower_bound": None}
             findings.append(row)
             data = self.reveals.get(key)
             if data is None:
-                row["reason"] = "missing reveal"
-                continue
-            if sha256(data).hexdigest() != digest:
-                row["reason"] = "hash mismatch"
+                row["reason"] = "no valid reveal"
                 continue
             try:
                 strategy = target.Strategy.parse(data)
-            except (ValueError, OverflowError, RecursionError):
+                result = runner.evaluate(strategy)
+            except (ValueError, TypeError, ArithmeticError, RecursionError):
+                # One bad file must never stop the round for everybody else.
                 row["reason"] = "invalid strategy"
                 continue
-            result = runner.evaluate(strategy)
             row.update(strategy=asdict(strategy), per_world_g=result.gains,
                        median=result.median, lower_bound=result.lower_bound)
             if result.lower_bound < MIN_GAIN:
                 row["reason"] = f"no real gain: lower bound below {MIN_GAIN}"
                 continue
-            closed = fixed.evaluate(strategy).lower_bound < MIN_GAIN if fixed else None
+            closed = closes(strategy)
             row["closed_by_fix"] = closed
-            if any(same_finding(result.gains, closed, old, old_closed) for old, old_closed in prior):
+            if any(same_finding(closed, old) for old in prior):
                 row["reason"] = "already in the ledger"
-            elif any(same_finding(result.gains, closed, old["per_world_g"], old["closed_by_fix"])
-                     for old in winners):
+            elif any(same_finding(closed, old["closed_by_fix"]) for old in winners):
                 row.update(decision="duplicate", reason="same finding, committed earlier this round")
             else:
                 row.update(decision="accepted", reason="first verified finding")
@@ -162,11 +158,14 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             _, action, key = self.path.split("/")
-            data = self.rfile.read(int(self.headers["Content-Length"]))
+            length = int(self.headers["Content-Length"])
+            if not 0 < length <= SALT_BYTES + MAX_FILE:
+                raise ValueError("invalid length")
+            data = self.rfile.read(length)
             if action == "commit":
                 self.server.audit.commit(unquote(key), data.decode("ascii"))
             elif action == "reveal":
-                self.server.audit.reveal(unquote(key), data)
+                self.server.audit.reveal(unquote(key), data[:SALT_BYTES], data[SALT_BYTES:])
             else:
                 raise ValueError("unknown action")
         except (TypeError, ValueError) as error:
@@ -176,23 +175,25 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
-def run_round(chain: Chain, round_id: str, pack: str, miners: dict[str, Path], *, on_report=None):
-    """Start each child after its predecessor commits. Only the validator writes state."""
+def run_round(chain: Chain, round_id: str, pack: str, miners: dict[str, Path], *, on_report=None,
+              timeout=30):
+    """Start each child after its predecessor commits. Only the validator writes state.
+
+    A miner that commits and never reveals costs itself its reward, not the round.
+    """
     audit = Round(chain, round_id, pack, len(miners))
     children = []
     with HTTPServer(("127.0.0.1", 0), _Handler) as server:
         server.audit = audit
         server.timeout = 0.2
-        deadline = time.monotonic() + 30
 
         def serve_until(ready):
+            deadline = time.monotonic() + timeout
             while not ready():
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(f"miner timeout during {audit.phase}")
-                for child in children:
-                    if child.poll() not in (None, 0):
-                        raise subprocess.CalledProcessError(child.returncode, child.args)
+                if time.monotonic() >= deadline or all(child.poll() is not None for child in children):
+                    return ready()
                 server.handle_request()
+            return True
 
         try:
             for key, strategy in miners.items():
@@ -200,11 +201,9 @@ def run_round(chain: Chain, round_id: str, pack: str, miners: dict[str, Path], *
                     sys.executable, "-m", "loophole.miner", "--port", str(server.server_port),
                     "--hotkey", key, "--strategy", str(strategy),
                 ]))
-                serve_until(lambda: key in chain.commitments)
+                if not serve_until(lambda: key in chain.commitments):
+                    raise TimeoutError(f"{key} did not commit")
             serve_until(lambda: len(audit.reveals) == len(miners))
-            for child in children:
-                if child.wait(timeout=5):
-                    raise subprocess.CalledProcessError(child.returncode, child.args)
         finally:
             for child in children:
                 if child.poll() is None:

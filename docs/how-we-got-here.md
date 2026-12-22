@@ -35,19 +35,20 @@ Today that search happens on mainnet, with real emissions. Tools that replay a f
 
 ## The finding we had to take back
 
-On 8 December our own measurement said that splitting one GPU across three identities on REAX earned about 2.7 times the honest reward. It became our favourite example, and the first version of this prototype accepted it.
+On 8 December our own measurement said that splitting one GPU across three identities on REAX earned about 2.7 times what an ordinary miner earns. It became our favourite example, and the first version of this prototype accepted it.
 
-While reviewing the code on 20 December we read the rest of REAX's validator. It measures each identity's speed and pays in proportion, so three identities on one GPU split one GPU's pay. With that check included the number drops to **0.90**. There was no flaw in REAX. The flaw was in our simplified copy of it.
+While reviewing the code on 20 December we read the rest of REAX's validator. It measures each identity's speed and pays in proportion, so three identities on one GPU split one GPU's pay. With that check included, and the GPU's speed split evenly between the three, the number drops to **0.90**. There was no flaw in REAX. The flaw was in our simplified copy of it.
 
 Two rules came out of this and are now part of the product:
 
-1. A claim is judged by the target's own scoring functions, unmodified, with every check that touches the payout.
+1. A claim is judged by the target's own scoring functions, unmodified, and a pack must say which payout checks it assumes instead of running.
 2. The false claim stays in the demo as a permanent test. Round 4 has to reject it, every time.
 
 ## Other corrections
 
 - We discarded our first blind comparison of ideas. One card presented a paper calculation as a measurement, and all six readers ranked it first. After the correction all six ranked it last.
 - "Nobody has built this" was wrong once. A project we had missed turned up the next day, and the idea we had ranked first was dropped.
+- An independent review on 22 December found that a pending commitment could be copied and cashed in by someone else, and that one absurd number could crash a round. Both are fixed, and both are now tests.
 - Drop conditions are written down before a measurement starts, so a disappointing result cannot be explained away afterwards.
 
 The public history of this repository starts on 22 December. Code from 20 December was cleaned up and imported in one commit.

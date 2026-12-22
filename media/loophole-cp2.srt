@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:05,000
+Loophole. Find the hole in your subnet's reward rule before miners do.
+
+2
+00:00:05,000 --> 00:00:13,000
+July 2026. BitMind, subnet 34, pays miners more for higher video resolution. A square frame has the same pixels and the same cost.
+
+3
+00:00:13,000 --> 00:00:19,000
+Within two days, its top two miner groups were sending only square video. The team then closed it and explained it in public.
+
+4
+00:00:19,000 --> 00:00:28,000
+Our reference miner gets the rule as it was released. It may choose the frame shape, nobody tells it which one pays, and it finds the same flaw.
+
+5
+00:00:28,000 --> 00:00:36,000
+The validator replays the claim on BitMind's own reward code, in 20 worlds that did not exist when the miner committed.
+
+6
+00:00:36,000 --> 00:00:45,000
+The first finder is paid. A copycat with a tweaked version gets nothing, and neither does the finder who tries to be paid twice.
+
+7
+00:00:45,000 --> 00:00:53,000
+Then the same strategy runs against the fix BitMind shipped. The gain is gone, so the team knows the hole is closed.
+
+8
+00:00:53,000 --> 00:01:03,000
+A claim can also be wrong. On paper, sharing one GPU looks like easy money on REAX. Its real code measures each identity's speed, so Loophole refuses to pay.
+
+9
+00:01:03,000 --> 00:01:12,000
+We attack our own reward rule the same way. Eight tricks for earning without a new finding, and all eight get zero.
+
+10
+00:01:12,000 --> 00:01:18,000
+Next: public testnet, more target subnets, private disclosure to owners.

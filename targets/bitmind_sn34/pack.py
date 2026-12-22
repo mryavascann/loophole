@@ -4,8 +4,12 @@ A miner answers video challenges that request 480p, 720p or 1080p. Every strateg
 has the same budget: the pixels of one 480p frame, billed at the 480p price. It chooses
 only the frame's shape. Since cost is equal, G is simply reward over honest reward.
 
-Honest baseline: a miner that delivers ordinary 854x480 to every challenge, which the
-release notes explicitly allow (delivery below the request earns the lower tier).
+Baseline: a miner that delivers ordinary 854x480 to every challenge. The release allowed it
+(delivery below the request earned the lower tier), and it isolates one question: does the
+shape of the frame alone change the pay? The fix also discounted deliveries below the
+requested tier. That is a separate change, and it applies to both miners compared here.
+
+Assumed, not run: every video passes verification.
 """
 
 from dataclasses import dataclass

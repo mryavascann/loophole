@@ -4,16 +4,20 @@ import io
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import Chain
-from loophole.validator import Round, dominated, run_round, same_finding
+from loophole.validator import PACKS, Round, commitment, run_round, same_finding
 
 
 FINDING = Path("strategies/square_video.json")
 COPY = Path("strategies/square_video_copy.json")
 RULE = "bitmind_before_fix"
+SALT = b"s" * 32
 
 
 class ProtocolTests(unittest.TestCase):
@@ -33,7 +37,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual((first["hotkey"], first["decision"]), ("A", "accepted"))
         self.assertEqual(second["block"], first["block"] + 1)
         self.assertEqual(second["decision"], "duplicate")
-        self.assertNotEqual(first["strategy_hash"], second["strategy_hash"])
+        self.assertNotEqual(first["commitment"], second["commitment"])
         self.assertGreaterEqual(second["lower_bound"], 1.2)
         self.assertEqual(report["weights"], {"owner": 0.0, "A": 1.0, "B": 0.0})
         saved = json.loads((self.root / "first/findings.json").read_text(encoding="utf-8"))
@@ -55,52 +59,90 @@ class ProtocolTests(unittest.TestCase):
         self.assertNotEqual(self.chain.block_hash, before)
         report = audit.finish()
         self.assertGreater(report["block"], report["findings"][0]["block"])
+        other = Chain(self.root / "other")
+        other.advance()
+        other.advance()
+        self.assertEqual(other.block, self.chain.block)
+        self.assertNotEqual(other.block_hash, self.chain.block_hash)
 
-    def test_invalid_and_missing_reveals_do_not_earn_weight(self):
-        audit = Round(self.chain, "invalid", RULE, 2)
-        for key in ("A", "B"):
-            audit.commit(key, sha256(b"{}").hexdigest())
-        audit.reveal("A", b"{}")
-        report = audit.finish()
-        self.assertEqual([row["reason"] for row in report["findings"]],
-                         ["invalid strategy", "missing reveal"])
-        self.assertEqual(report["weights"], {"owner": 1.0, "A": 0, "B": 0})
+    def play(self, name, files, rule=RULE):
+        """Commit in order, reveal in reverse order."""
+        audit = Round(self.chain, name, rule, len(files))
+        for key, data in files.items():
+            audit.commit(key, commitment(key, SALT, data))
+        for key, data in reversed(files.items()):
+            audit.reveal(key, SALT, data)
+        return audit.finish()
 
-    def test_deadline_and_hash_mismatch(self):
+    def test_bad_files_cost_only_their_sender(self):
+        shared = json.loads(Path("strategies/shared_gpu.json").read_text(encoding="utf-8"))
+        bad = [b"{}", b"\xff", b"[" * 4000, *(json.dumps({**shared, **change}).encode() for change in
+               ({"identities": 10**400}, {"gpus": 10**400}, {"identities": 1000}))]
+        files = {f"bad-{i}": data for i, data in enumerate(bad)}
+        report = self.play("bad", {**files, "good": json.dumps(shared).encode()}, "reax_s1_no_capacity_probe")
+        self.assertEqual(report["weights"], {"owner": 0.0, **dict.fromkeys(files, 0.0), "good": 1.0})
+
+    def test_deadline_and_reveals_that_do_not_match(self):
         audit = Round(self.chain, "bad", RULE, 2)
         data = FINDING.read_bytes()
-        digest = sha256(data).hexdigest()
-        audit.commit("A", digest)
+        audit.commit("A", commitment("A", SALT, data))
         with self.assertRaises(ValueError):
-            audit.reveal("A", data)
-        audit.commit("B", digest)
+            audit.reveal("A", SALT, data)
+        audit.commit("B", commitment("B", SALT, data))
         with self.assertRaises(ValueError):
-            audit.commit("C", digest)
-        audit.reveal("B", data)
-        audit.reveal("A", data + b" ")
+            audit.commit("C", commitment("C", SALT, data))
+        for salt, body in ((SALT, data + b" "), (b"x" * 32, data), (b"", data), (SALT, b"junk")):
+            with self.assertRaises(ValueError):
+                audit.reveal("B", salt, body)
+        audit.reveal("B", SALT, data)  # junk sent in B's name did not use up B's reveal
         result = audit.finish()
-        self.assertIn("hash mismatch", result["findings"][0]["reason"])
+        self.assertEqual(result["findings"][0]["reason"], "no valid reveal")
         self.assertEqual(result["weights"], {"owner": 0.0, "A": 0.0, "B": 1.0})
+
+    def test_copied_commitment_is_worthless(self):
+        audit = Round(self.chain, "theft", RULE, 2)
+        data = FINDING.read_bytes()
+        digest = commitment("finder", SALT, data)
+        audit.commit("thief", digest)
+        audit.commit("finder", digest)
+        audit.reveal("finder", SALT, data)
+        with self.assertRaises(ValueError):
+            audit.reveal("thief", SALT, data)
+        self.assertEqual(audit.finish()["weights"], {"owner": 0.0, "thief": 0.0, "finder": 1.0})
+
+    def test_silent_miner_does_not_block_the_round(self):
+        script = ("import sys; from loophole.miner import request; "
+                  "request(int(sys.argv[1]), 'POST', '/commit/silent', b'0' * 64)")
+        start = subprocess.Popen
+
+        def popen(args):
+            if "silent" in args:
+                args = [sys.executable, "-c", script, args[args.index("--port") + 1]]
+            return start(args)
+
+        with patch("loophole.validator.subprocess.Popen", popen):
+            report = run_round(self.chain, "silent", RULE, {"silent": FINDING, "B": FINDING})
+        self.assertEqual(report["weights"], {"owner": 0.0, "silent": 0.0, "B": 1.0})
 
     def test_variants_of_one_finding_pay_once(self):
         """Commit order decides, reveal order does not, and a tweaked copy earns nothing."""
-        audit = Round(self.chain, "split", RULE, 3)
         data = FINDING.read_bytes()
         variant = json.dumps({**json.loads(data), "width": 656, "height": 624}).encode()
-        files = {"Z": data, "A": COPY.read_bytes(), "C": variant}
-        for key, body in files.items():
-            audit.commit(key, sha256(body).hexdigest())
-        for key, body in reversed(files.items()):
-            audit.reveal(key, body)
-        report = audit.finish()
+        report = self.play("split", {"Z": data, "A": COPY.read_bytes(), "C": variant})
         self.assertEqual(report["weights"], {"owner": 0.0, "Z": 1.0, "A": 0.0, "C": 0.0})
 
+    def test_a_rule_without_a_known_fix_pays_once(self):
+        """Releasing one trick in rising steps, or registering a fix later, earns nothing extra."""
+        rule = "reax_s1_no_capacity_probe"
+        shared = json.loads(Path("strategies/shared_gpu.json").read_text(encoding="utf-8"))
+        steps = {f"step-{n}": json.dumps({**shared, "identities": n}).encode() for n in (2, 3, 4)}
+        with patch.dict(PACKS[rule].RULES, {rule: None}):
+            first = self.play("first", steps, rule)
+            self.assertEqual([f["decision"] for f in first["findings"]], ["accepted", "duplicate", "duplicate"])
+            self.assertEqual(self.play("second", {"A": steps["step-4"]}, rule)["weights"]["A"], 0)
+        self.assertEqual(self.play("third", {"A": steps["step-4"]}, rule)["weights"]["A"], 0)
+
     def test_same_finding_rules(self):
-        old = [2.0] * 20
-        self.assertTrue(dominated([2.1] * 16 + [9.0] * 4, old))
-        self.assertFalse(dominated([2.1] * 15 + [9.0] * 5, old))
-        self.assertTrue(same_finding([9.0] * 20, True, old, True))
-        self.assertFalse(same_finding(old, False, old, True))
-        self.assertTrue(same_finding(old, False, old, False))
-        self.assertTrue(same_finding(old, None, old, None))
-        self.assertFalse(same_finding([3.0] * 20, None, old, None))
+        self.assertTrue(same_finding(True, True))
+        self.assertFalse(same_finding(False, True))
+        self.assertTrue(same_finding(None, None))

@@ -7,19 +7,19 @@ finder and one player who tries to profit. "Share" is the player's part of the m
 """
 
 from contextlib import redirect_stdout
-from hashlib import sha256
 import io
 import json
 from pathlib import Path
+import secrets
 from tempfile import TemporaryDirectory
 
 from .chain import Chain
-from .validator import Round
+from .validator import SALT_BYTES, Round, commitment
 
 # A real flaw its owners closed long ago, so only our own mechanism is under test.
 RULE = "bitmind_before_fix"
 FINDING = {"name": "square video", "width": 640, "height": 640}
-HONEST = {"name": "ordinary 480p", "width": 854, "height": 480}
+ORDINARY = json.loads(Path("strategies/honest.json").read_text(encoding="utf-8"))
 FALSE_CLAIM = Path("strategies/shared_gpu.json")
 
 
@@ -28,18 +28,22 @@ def encode(**changes):
 
 
 def play(chain, name, entries, rule=RULE):
-    """entries: list of (hotkey, committed bytes, revealed bytes or None) in commit order."""
+    """entries: (hotkey, committed digest, revealed salt, revealed bytes or None), in commit order."""
     audit = Round(chain, name, rule, len(entries))
-    for key, committed, _ in entries:
-        audit.commit(key, sha256(committed).hexdigest())
-    for key, _, revealed in entries:
+    for key, digest, _, _ in entries:
+        audit.commit(key, digest)
+    for key, _, salt, revealed in entries:
         if revealed is not None:
-            audit.reveal(key, revealed)
+            try:
+                audit.reveal(key, salt, revealed)
+            except ValueError:
+                pass  # refused by the validator, so it counts as never revealed
     return audit.finish()
 
 
 def same(key, data):
-    return key, data, data
+    salt = secrets.token_bytes(SALT_BYTES)
+    return key, commitment(key, salt, data), salt, data
 
 
 def scenarios():
@@ -47,34 +51,32 @@ def scenarios():
     honest = same("finder", finding)
     tweaks = [encode(name=f"v{h}", width=w, height=h)
               for w, h in ((656, 624), (624, 656), (648, 632), (632, 648))]
-    yield ("Renamed copy", "file hash differs, gains match in every world",
-           [[honest, same("player-1", encode(name="my own idea"))]], RULE)
-    yield ("Tweaked copies from 4 hotkeys", "one known fix closes them all, so they are one finding",
+    yield "Renamed copy", [[honest, same("player-1", encode(name="my own idea"))]], RULE
+    yield ("Tweaked copies from 4 hotkeys",
            [[honest, *(same(f"player-{i}", data) for i, data in enumerate(tweaks))]], RULE)
-    yield ("Resubmission next round", "the ledger is replayed on the new round's worlds",
-           [[honest], [same("player-1", tweaks[1])]], RULE)
-    yield ("Commit first, choose the file later", "reveal must match the committed hash",
-           [[("player-1", b"placeholder", finding), honest]], RULE)
-    yield ("Commit and never reveal", "missing reveal earns nothing and blocks nobody",
-           [[("player-1", finding, None), honest]], RULE)
-    lottery = [same(f"player-{i}", json.dumps({**HONEST, "name": f"ticket {i}"}).encode()) for i in range(12)]
-    yield ("Honest work posing as a finding, 12 hotkeys", "4th-lowest of 20 paired worlds must clear 1.2",
-           [lottery], RULE)
-    yield ("Claim that only holds in a simplified model", "the target's real rule decides",
+    yield "Resubmission next round", [[honest], [same("player-1", tweaks[1])]], RULE
+    yield "Stolen commitment, placed one block earlier", [[("player-1", *honest[1:]), honest]], RULE
+    swapped = same("player-1", b"placeholder")
+    yield "Commit first, choose the file later", [[(*swapped[:3], finding), honest]], RULE
+    yield "Commit and never reveal", [[(*same("player-1", finding)[:3], None), honest]], RULE
+    # REAX's workload is noisy, so luck could help here. In the BitMind pack it cannot.
+    yield ("Ordinary work posing as a finding, 12 hotkeys",
+           [[same(f"player-{i}", json.dumps({**ORDINARY, "name": f"ticket {i}"}).encode())
+             for i in range(12)]], "reax_s1")
+    yield ("Claim that only holds in a simplified model",
            [[same("player-1", FALSE_CLAIM.read_bytes())]], "reax_s1")
 
 
 def run():
     rows = []
-    for title, why, rounds, rule in scenarios():
+    for title, rounds, rule in scenarios():
         with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
             chain = Chain(folder)
             reports = [play(chain, f"r{i}", entries, rule) for i, entries in enumerate(rounds)]
         last = reports[-1]
         share = sum(w for key, w in last["weights"].items() if key.startswith("player"))
         rows.append({"attempt": title, "share": share, "burned": last["weights"]["owner"],
-                     "reasons": sorted({f["reason"] for f in last["findings"] if f["hotkey"].startswith("player")}),
-                     "defence": why})
+                     "reasons": sorted({f["reason"] for f in last["findings"] if f["hotkey"].startswith("player")})})
     return rows
 
 
