@@ -75,7 +75,7 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 
 ## When a validator lies
 
-Every validator derives the same worlds from the same block, so honest validators should reach the same result. In our test on a [local subtensor node](localnet.md#three-validators-one-of-them-dishonest) three separate processes wrote byte-identical reports. That gives Yuma consensus something exact to compare a liar with.
+Every validator derives the same worlds from the same block, and each report names the hash of the pack it ran, so honest validators should reach the same result. In our test on a [local subtensor node](localnet.md#three-validators-one-of-them-dishonest) three separate processes wrote byte-identical reports. That gives Yuma consensus something exact to compare a liar with.
 
 | Case | Liar's stake | Copycat's incentive | Liar's dividends |
 | --- | ---: | ---: | ---: |

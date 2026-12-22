@@ -136,7 +136,7 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 | Rule | Public data |
 | --- | --- |
 | Alpha burned by a listing | [`AddStakeBurn` event](https://www.bittensor.com/docs/tx/stake-burn): payer's hotkey, TAO in, alpha burned |
-| Which rule it pays for | Hash of the target pack, published by the same key in the same transaction batch |
+| Which rule it pays for | Hash of the target pack (`pack_sha256` in every round report), published by the same key in the same transaction batch |
 | Minimum fee | Subnet registration cost, the target's emission split and moving price, all in chain storage |
 | Owner of a live rule | Subnet owner coldkey in chain storage |
 | Finding, order, seeds | Commit block, reveal, and a later block hash, as [today](incentive-design.md) |

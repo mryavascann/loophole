@@ -105,6 +105,10 @@ python -m loophole.search taoshi_after_fix
 
 Search finds the flaw and checking it is cheap. Richer rules need better searches, and that is the job this subnet pays for. [How this was measured](targets/taoshi_sn8/SOURCE.md).
 
+## Bring your own rule
+
+Copy `targets/TEMPLATE`, drop in your scoring code, and run `python -m loophole.check_pack my_rule`. It checks that validators would agree on the result, that broken strategy files cannot stop a round, and that each listed flaw is real and closed by its fix. Our fourth target, InfiniteQuant's (SN89) slot-copying rule of June 2026 and its fix, took a coding agent that already knew this repo 20 minutes from this template. [Add your rule](docs/add-your-rule.md).
+
 ## It also runs on a real subtensor node
 
 We built the official `subtensor` node (v601) from source and ran the same rounds on a private local chain: real registrations, commitments signed by each miner's hotkey, seeds from a real block hash, weights set by the validator and read back from chain storage. The finder ends with the full weight, the copycat with none. In the round without a finding, the weight goes to the subnet owner's UID.
@@ -125,7 +129,7 @@ A lying minority moves nothing and loses income. A majority still wins, because 
 
 | Real | Simulated |
 | --- | --- |
-| BitMind's reward files and Taoshi's position files before and after their fixes, and REAX's scoring and capacity files, byte for byte ([BitMind source](targets/bitmind_sn34/SOURCE.md), [Taoshi source](targets/taoshi_sn8/SOURCE.md), [REAX source](targets/reax_s1/upstream/SOURCE.md)) | The work itself: which challenges arrive, how fast a GPU answers, that a shared GPU's speed splits evenly, that every video passes verification, and for Taoshi the prices and the quality of the trading signal |
+| BitMind's reward files, Taoshi's position files and InfiniteQuant's validator files before and after their fixes, and REAX's scoring and capacity files, byte for byte ([BitMind source](targets/bitmind_sn34/SOURCE.md), [Taoshi source](targets/taoshi_sn8/SOURCE.md), [InfiniteQuant source](targets/infinitequant_sn89/SOURCE.md), [REAX source](targets/reax_s1/upstream/SOURCE.md)) | The work itself: which challenges arrive, how fast a GPU answers, that a shared GPU's speed splits evenly, that every video passes verification, for Taoshi the prices and the quality of the trading signal, and for InfiniteQuant the calls, whether they win, and the other miners |
 | The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain and block hashes. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
 | BitMind's published challenge mix and price table, which gives both the reward and the cost of a video | Prices are fixed at the values in the file, live price lookups are off |
 

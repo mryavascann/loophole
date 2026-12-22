@@ -47,6 +47,6 @@ The quarter is our assumption, set high on purpose. On 22 December 2026 (mainnet
 | The 38 assets, 72-hour holding time, 15-minute rule and 8-day window | Five other miners with one slot each. About 40 slots were paid in December |
 
 - **Every miner in the pool qualifies.** It wins 9 to 12 of the 16 calls in the window. Below 9 it would earn nothing with any number of slots.
-- **Independent miners never meet.** Each works its own part of the board, so nobody but the operator holds a trade twice. Independent miners who pick the same trade are outside this pack.
+- **Independent miners never meet.** Each works its own part of the board, so nobody but the operator holds a trade twice. Independent miners who pick the same trade are outside this pack. We narrowed the pool this way while building it: with random calls that overlap and eight or more other miners, the ordinary miner earned nothing in some worlds under the June fix, which leaves nothing to divide by.
 - **A copy has the same result as the original.** All copies go out within four hours.
 - Chain, encryption and price lookups are stubbed. Settings come from the file, not from environment variables.
