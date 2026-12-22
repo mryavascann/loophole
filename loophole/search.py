@@ -5,8 +5,8 @@
 The search is only told which rule to audit. A small strategy space is tried in full.
 A large one is sampled, and the best pick so far is then improved in small steps. All
 scoring is on worlds drawn from the search's own seed, never the validator's: those
-derive from a block that does not exist until commitments close. Beating it with a smarter search is the job of
-the miners on this subnet.
+derive from a block that does not exist until commitments close. Beating it with a
+smarter search is the job of the miners on this subnet.
 """
 
 import argparse

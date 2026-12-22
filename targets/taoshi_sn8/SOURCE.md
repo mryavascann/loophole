@@ -22,7 +22,7 @@ The maintainers found it, named it and fixed it in the commit above, more than t
 | Ordinary miner: open 1x, hold, close | 1.00 | 1.00 |
 | Trim to 0.001x one minute before the close, fourth-lowest of 20 worlds, five seeds | 1.44 to 1.50 | 0.98 to 0.99 |
 
-A strategy is up to six orders. Each picks a minute out of 240 and a leverage from 0.001x to 1x in steps of 0.001x. That is 2.48 × 10^29 strategies (`SPACE` in `pack.py`). Checking one on 20 worlds takes about 0.1 s.
+A strategy is up to six orders. Each picks a minute out of 240 and a leverage from 0.001x to 1x in steps of 0.001x. That is 2.48 × 10^29 strategies (`SPACE` in `pack.py`). Checking one on 20 worlds takes under 0.2 s.
 
 `python -m scripts.search_curve taoshi_before_fix`, 10 seeds per row. Each search uses its own worlds, and its best strategy is then scored on worlds it never saw. The table shows the median of the fourth-lowest G, and how many seeds reach 1.2:
 
