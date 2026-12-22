@@ -97,7 +97,7 @@ others = [s for s in bitmind.candidates() if min(s.width, s.height) in (352, 416
 tried = len(list(bitmind.candidates()))
 lines = [("$ python -m loophole.search bitmind_before_fix", d.MUTED)]
 lines += [(f"  {f'{s.width}x{s.height}':<10}  G {runner.evaluate(s).median:.2f}", d.TEXT) for s in others]
-lines += [(f"  ... {tried} frame shapes, same pixels, same cost", d.MUTED),
+lines += [(f"  ... {tried} frame shapes, one pixel budget, same cost", d.MUTED),
           (f"  {size:<10}  G {finder['median']:.2f}   <- best", d.HOT)]
 scene(9, "Our reference miner gets the rule as it was released. It may choose the frame shape, nobody tells it which one pays, and it finds the same flaw.",
       console, "Search", lines, animated=5)

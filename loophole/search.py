@@ -34,7 +34,7 @@ def main(argv=None):
         print(f"  lower bound {result.lower_bound:5.2f}  median {result.median:5.2f}  {strategy.name}")
     best, strategy = ranked[0]
     if best.lower_bound < MIN_GAIN:
-        print("No finding: nothing in this space beats honest work.")
+        print("No finding: nothing in this space beats ordinary work.")
         return
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

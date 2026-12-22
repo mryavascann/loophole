@@ -74,8 +74,6 @@ python -m unittest
 
 The first command writes the best strategy it finds. The second finds nothing. These first targets are small on purpose, so you can check every answer by hand. Richer rules need better searches, and that is the job this subnet pays for.
 
-<!-- LOCALNET -->
-
 ## What is real and what is simulated
 
 | Real | Simulated |

@@ -1,7 +1,4 @@
-"""Deterministic in-process stand-in used by the dependency-free demo and the tests.
-
-subtensor_chain.py offers the same interface against a real subtensor node.
-"""
+"""In-process stand-in for a chain, used by the dependency-free demo and the tests."""
 
 from hashlib import sha256
 import json
