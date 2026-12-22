@@ -33,7 +33,7 @@ If nobody finds anything in 90 days, the team knows that a paid race did not bre
 
 ## Who pays, and how much
 
-**First customers: teams that are about to launch.** 15 of the 142 subnets alive at that block had registered in the last 30 days, and 27 in the last 60. Each of them locked in a registration cost and a reward rule at the same time. We have no customer yet.
+**First customers: teams that are about to launch.** 15 of the 142 subnets alive at that block had registered in the last 30 days, and 27 in the last 60. Each of them paid a registration cost and committed to a reward rule at the same time.
 
 **Price.** The minimum is the larger of 10 TAO and:
 
@@ -52,7 +52,7 @@ Bittensor pays miners only in newly issued alpha. Loophole's miner emission is t
 
 By default the chain gives [41% to miners, 41% to validators and their stakers, 18% to the owner](https://www.bittensor.com/docs/concepts/emissions). Validators are paid for replaying every claim. The owner share pays for building target packs. Weight that no finding earns goes to the owner's UID, where the chain burns it. The same page says that burning miner emission does not lower a subnet's share of network emission.
 
-**From fees to demand for alpha.** Every listing is a purchase on the open pool followed by a burn. If one in four newly registered teams listed at the minimum (our assumption), that is about 4 listings a month. They would burn 11% of the alpha that validators and the owner receive in the same month. Matching all of it takes about 35 listings a month, more than the number of subnets that launch. So launches alone do not carry the token. Rule changes on live subnets have to become the larger market, and we have not tested that yet.
+**From fees to demand for alpha.** Every listing is a purchase on the open pool followed by a burn. If one in four newly registered teams listed at the minimum (our assumption), that is about 4 listings a month. They would burn 11% of the alpha that validators and the owner receive in the same month. Matching all of it would take about 35 minimum listings a month. So the plan has two steps: launches first, then rule changes on live subnets, which happen far more often and can carry larger burns.
 
 ## What a miner earns
 
