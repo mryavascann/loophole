@@ -10,7 +10,7 @@ import unittest
 from loophole import economics as e
 from loophole.budget import ALPHA, LIFE, OWNER, Listing, can_open, minimum_fee, weights
 from loophole.chain import Chain
-from loophole.selfaudit import FINDING, encode, play, same
+from loophole.selfaudit import FINDING, OTHER_FLAW, plan, play, same
 
 DOC = (Path(__file__).parent.parent / "docs" / "economics.md").read_text(encoding="utf-8")
 FEES = (10, 14.3, 50, 200, 1000)
@@ -79,18 +79,28 @@ class PlantedHoles(unittest.TestCase):
 
 class Payouts(unittest.TestCase):
     def test_copies_in_a_real_round_share_nothing(self):
-        copies = [same(f"player-{i}", encode(width=w, height=h))
+        copies = [same(f"player-{i}", plan(f"v{h}", *[(w, h)] * 3))
                   for i, (w, h) in enumerate(((656, 624), (624, 656), (648, 632)))]
         with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
-            report = play(Chain(folder), "r", [same("finder", encode(**FINDING)), *copies])
+            report = play(Chain(folder), "r", [same("finder", FINDING.read_bytes()), *copies])
         listing = Listing(1000, 0)
-        self.assertEqual(listing.settle(report, 1), [("finder", 400)])
-        self.assertEqual(listing.left, 400)
+        # Square video for everything shows two flaws, so it is two findings: 400, then half of the rest.
+        self.assertEqual(listing.settle(report, 1), [("finder", 400), ("finder", 200)])
+        self.assertEqual(listing.left, 200)
+
+    def test_two_flaws_cost_a_listing_the_same_from_one_miner_or_two(self):
+        files = {"one": [("a", FINDING)], "two": [("a", OTHER_FLAW), ("b", FINDING)]}
+        totals = {}
+        for name, entries in files.items():
+            with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+                report = play(Chain(folder), "r", [same(key, path.read_bytes()) for key, path in entries])
+            totals[name] = sum(amount for _, amount in Listing(1000, 0).settle(report, 1))
+        self.assertEqual(totals, {"one": 600, "two": 600})
 
     def test_ordinary_work_earns_nothing_and_the_slot_is_burned(self):
         with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
             report = play(Chain(folder), "r", [
-                same(f"player-{i}", encode(name=f"close {i}", width=854, height=480)) for i in range(4)])
+                same(f"player-{i}", plan(f"close {i}", (854, 480), (1280, 720), (1920, 1080))) for i in range(4)])
         debts = Listing(1000, 0).settle(report, 1)
         self.assertEqual(debts, [])
         self.assertEqual(weights(debts, 100), ({OWNER: 1.0}, []))

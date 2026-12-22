@@ -8,7 +8,7 @@ Loophole is not on mainnet and its alpha token does not exist yet. TAO and dolla
 
 1. **A listing is paid by burning Loophole alpha.** A team that wants its reward rule attacked buys our alpha with TAO and burns it, in one chain call.
 2. **At most 80% of the burned alpha can ever be paid to finders.** This is the listing's budget. The other 20% never comes back to anybody.
-3. **Each verified finding gets half of what is left in the budget.** So 40% of the burn, then 20%, then 10%. A budget lasts 90 days and follows the rule through its fixes.
+3. **Each verified finding gets half of what is left in the budget.** So 40% of the burn, then 20%, then 10%. A finding is one flaw, so a strategy that is first to show two flaws counts as two. A budget lasts 90 days and follows the rule through its fixes.
 4. **The finder is paid as fast as the chain allows**, with up to 100% of the miner weight per tempo, until the debt is settled. A quick fix by the owner does not stop the payment.
 5. **Everything else is burned.** No listing or no finding means no miner is paid. There is no top-up from emission.
 

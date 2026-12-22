@@ -48,12 +48,13 @@ class Listing:
         return self.left * FINDING[0] // FINDING[1]
 
     def settle(self, report, block):
-        """Turn a round report into debts: [(hotkey, rao)], at most one per finding."""
+        """Turn a round report into debts: [(hotkey, rao)], one per flaw it is first to show."""
         debts = []
         for row in report["findings"]:
-            if row["decision"] == "accepted" and (amount := self.offer(block)):
-                self.paid.append(amount)
-                debts.append((row["hotkey"], amount))
+            for _ in row.get("paid_for", ()):
+                if amount := self.offer(block):
+                    self.paid.append(amount)
+                    debts.append((row["hotkey"], amount))
         return debts
 
 

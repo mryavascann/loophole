@@ -121,7 +121,7 @@ lines = [("Round 1, in commit order", d.MUTED), *(decision(rounds[0], row, d.GOO
          *(decision(rounds[0], row, d.BAD) for row in copies),
          ("", d.TEXT), ("Round 3", d.MUTED), *(decision(rounds[2], row, d.BAD) for row in again)]
 scene(9, "Two different flaws, so both finders are paid. The copycats get nothing. Neither does a repeat, or a new plan that mixes both flaws.",
-      console, "Who gets paid", "Decisions from the saved run", lines, 0.8, animated=6)
+      console, "Who gets paid", "Decisions from the saved run", lines, 0.65, animated=6)
 scene(8, "Then both plans run against the fix BitMind shipped. What is left is below the 1.2 a claim needs, so the team can see that the fix holds.",
       chart, "Round 2", [("Miner 1", "released rule", first["median"], d.HOT),
                          ("Miner 1", "BitMind's fix", fixed[0]["median"], d.GOOD),
