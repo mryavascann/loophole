@@ -284,7 +284,8 @@ class Checks:
             index([*(load(folder) for folder in find() if folder != self.folder), pack])
         except Exception as error:
             raise Problem(f"does not fit next to the other packs: {error}", "Give each rule its own name") from error
-        return f"{sum(map(bool, rules.values()))} with a fix, {sum(map(len, flaws.values()))} flaws told apart"
+        apart = f", with {sum(map(len, flaws.values()))} flaws told apart" if flaws else ""
+        return f"{len(rules)} rules, {sum(map(bool, rules.values()))} of them fixed by another{apart}"
 
     def versions(self):
         """Every rule a validator may have to run: the public ones and those with a single flaw open."""
