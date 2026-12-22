@@ -21,7 +21,7 @@ python -m loophole.demo
 - **Square frames.** The rule read the resolution from the frame's shorter side. A 640x640 video has the pixels and the cost of 480p, but it was paid as 720p. The top two miner groups were sending only square video.
 - **The cheapest tier.** Sending 480p to every challenge earned the most per dollar. 99% of the top groups' videos ignored requests for 720p and 1080p.
 
-The demo gives two of our own example miners that released rule. A miner chooses which frame it sends for each requested resolution, and nobody tells it what pays.
+The demo plays it as a new customer would: one listing, two of our own example miners, and no known fix yet. A miner chooses which frame it sends for each requested resolution, and nobody tells it what pays.
 
 **G** is reward per dollar, compared with a miner that sends what each challenge asks for in ordinary 16:9 video. That miner is 1, and a claim is paid only from 1.2 up. Every run uses fresh random blocks, so the numbers move a little.
 
@@ -29,10 +29,11 @@ The demo gives two of our own example miners that released rule. A miner chooses
 | --- | --- | ---: | --- |
 | Search | Miner 1 tries 27 plans with ordinary frames and picks 480p for everything | 2.0 | not yet |
 | | Miner 2 tries 729 plans with more shapes and picks 640x640 | 3.6 | not yet |
-| Round 1 | Validator replays miner 1 on the released BitMind code | **2.0** | 50%, first to show the cheapest-tier flaw |
-| | Validator replays miner 2 | **3.6** | 50%, first to show the square-frame flaw |
-| | Two copycats commit tweaked versions right after | 2.0 and 3.6 | 0, same findings |
-| Round 2 | Both plans on the code BitMind shipped as the fix | **1.16** | 0, below the line |
+| Round 1 | Validator replays miner 1 on the released BitMind code | **2.0** | 1,455 alpha, first finding |
+| | Validator replays miner 2 | **3.6** | recorded, waits for the fix |
+| | Two copycats commit tweaked versions right after | 2.0 and 3.6 | 0, recorded behind them |
+| Round 2 | BitMind's fix arrives and shows that miner 2 found a different flaw | | 727 alpha to miner 2 |
+| | Both plans on the fixed code | **1.16** | 0, below the line |
 | Round 3 | Miner 1 resubmits, and someone mixes both flaws into a new plan | 2.0 and 2.8 | 0, both flaws are in the ledger |
 | Round 4 | A false claim: three REAX (SN92) identities share one GPU. A simplified model says 2.7 | **0.9** | 0, rejected |
 
@@ -42,7 +43,7 @@ Round 4 matters as much as round 1. REAX pays each identity in proportion to its
 
 Subnet teams about to launch or change a reward rule. In July BitMind had to change a new reward rule two days after releasing it, because its top two miner groups were already sending only square video, with real emissions at stake. We opened the scoring code of 15 random subnets, and 10 already carried their own anti-gaming measures.
 
-**Why a subnet and not a tool.** A tool replays the attacks its author thought of. Loophole pays an open field of miners for the one nobody listed, and any validator can check a claim by running it.
+**Why a subnet and not a tool.** A tool replays the attacks its author thought of. Loophole pays an open field of miners for the one nobody listed, among everything the target pack lets a miner do, and any validator can check a claim by running it.
 
 | Alternative | How Loophole differs |
 | --- | --- |
@@ -52,7 +53,7 @@ Subnet teams about to launch or change a reward rule. In July BitMind had to cha
 
 ## Who pays, and what miners earn
 
-A team burns Loophole alpha to list its rule. At most 80% of that burn can ever be paid out, so an owner who plants a hole loses money. Each finding earns half of what is left. No finding, no pay: the rest is burned. Miners search first and register only with a finding in hand.
+A team burns Loophole alpha to list its rule. At most 80% of that burn can ever be paid out, so an owner who plants a hole in its own listing loses money. Each flaw earns half of what is left, once. No finding, no pay: the rest is burned. Miners search first and register only with a finding in hand.
 
 | Example at mainnet prices of 22 December 2026 | TAO |
 | --- | ---: |
@@ -60,7 +61,7 @@ A team burns Loophole alpha to list its rule. At most 80% of that burn can ever 
 | First finding | 5.89 |
 | Owner who plants a hole and wins everything | -2.75 |
 
-The payout rule is code and simulated with `python -m loophole.economics`. It joins the round code with the testnet work. [The full economics](docs/economics.md) also covers when a miner is better off reporting a flaw than using it.
+The rounds pay with this rule, and `python -m loophole.economics` simulates it over many listings. Burns are simulated until testnet. [The full economics](docs/economics.md) also covers when a miner is better off reporting a flaw than using it.
 
 ## How a round works
 
@@ -69,7 +70,7 @@ The payout rule is code and simulated with `python -m loophole.economics`. It jo
 - **A commitment opens only for its owner.** It covers the miner's hotkey and a random salt, so copying a pending hash is useless.
 - **Strategies are data, not code.** A validator never executes anything a miner wrote.
 - **The test worlds do not exist until commitments close.** They come from a later block's hash.
-- **One root cause is paid once.** Each known flaw goes to the first strategy that still earns when only that flaw is left open. Tweaking a paid strategy or mixing paid flaws shows nothing new. While no fix exists, a rule version pays one finding.
+- **One root cause is paid once.** Each known flaw goes to the first strategy that still earns when only that flaw is left open. Tweaking a paid strategy or mixing paid flaws shows nothing new. While no fix exists, the first finding is paid and later ones are recorded. The fix then settles them in the order they were committed, so a copycat who waits for it gets nothing.
 - **An empty round pays nobody.** The weight goes to the subnet owner's slot, and Bittensor burns what lands there.
 
 ## We attack our own rule too
@@ -78,7 +79,7 @@ The payout rule is code and simulated with `python -m loophole.economics`. It jo
 python -m loophole.selfaudit
 ```
 
-Nine ways to earn from Loophole without finding anything new: renamed copies, tweaked copies from four hotkeys, resubmission, a stolen commitment, a late file swap, silent commits, two paid flaws mixed into new plans, ordinary work posing as a finding, and claims that hold only in a simplified model. All nine earn 0, and the tests fail if one ever does not. The [threat model](docs/incentive-design.md) covers six more.
+Fourteen ways to earn from Loophole without finding anything new (nine at Checkpoint 2): renamed copies, tweaked copies from four hotkeys, resubmission, a stolen commitment, a late file swap, silent commits, two paid flaws mixed into new plans, ordinary work posing as a finding, claims that hold only in a simplified model, copying a claim that waits for a fix, reselling a flaw on a half-fixed version, and three listing tricks. All fourteen earn 0, and the tests fail if one ever does not. The [threat model](docs/incentive-design.md) covers more, including attacks that still work.
 
 ## Run your own search
 

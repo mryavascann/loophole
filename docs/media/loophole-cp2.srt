@@ -20,11 +20,11 @@ The validator replays both claims on BitMind's own reward code, in 20 worlds tha
 
 6
 00:00:36,000 --> 00:00:45,000
-Two different flaws, so both finders are paid. The copycats get nothing. Neither does a repeat, or a new plan that mixes both flaws.
+Two different flaws, so both finders are paid, the second when the fix tells them apart. The copycats get nothing. Neither does a repeat, or a new plan that mixes both flaws.
 
 7
 00:00:45,000 --> 00:00:53,000
-Then both plans run against the fix BitMind shipped. What is left is below the 1.2 a claim needs, so the team can see that the fix holds.
+Then both plans run against the fix BitMind shipped. What is left is below the 1.2 a claim needs, so on the fixed rule neither plan is paid.
 
 8
 00:00:53,000 --> 00:01:03,000

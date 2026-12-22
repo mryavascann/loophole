@@ -1,8 +1,11 @@
 """Claims that wait for a fix: recorded, never forgotten, and settled in commit order when it arrives.
 
-The first class replays three attacks an outside reviewer ran against us, on BitMind's real code.
+The first class replays three attacks from a fresh review, on BitMind's real code.
 """
 
+from collections import Counter
+from contextlib import nullcontext
+from random import Random
 from unittest.mock import patch
 
 from loophole.budget import LIFE
@@ -66,6 +69,25 @@ class Waiting(Listings):
     def setUp(self):
         super().setUp()
         self.list()
+
+    def test_whenever_the_fix_arrives_each_flaw_pays_the_first_who_showed_it(self):
+        for seed in range(40):
+            rng, first = Random(seed), {}
+            self.reset()
+            self.list(alpha=10**6)
+            rounds = rng.randint(2, 4)
+            fixed_from = rng.randint(1, rounds)
+            for number in range(rounds):
+                shown = [rng.choice(("A", "B", "AB", "")) for _ in range(rng.randint(1, 4))]
+                files = [parts(a=0.3 * ("A" in flaws), b=rng.choice((0.25, 0.5)) * ("B" in flaws)) for flaws in shown]
+                with versions(TOY, self.unknown) if number < fixed_from else nullcontext():
+                    self.round(*files, who=f"round{number}-")
+                for i, flaws in enumerate(shown):
+                    for flaw in flaws:
+                        first.setdefault(flaw, f"round{number}-{i}")
+            self.round()  # settles what still waits
+            paid = Counter({claim["hotkey"]: len(claim["awards"]) for claim in read_ledger(self.chain)})
+            self.assertEqual(+paid, Counter(first.values()), f"seed {seed}")
 
     def test_the_first_payment_counts_as_one_of_the_flaws_it_shows(self):
         with versions(TOY, self.unknown):
