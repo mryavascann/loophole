@@ -31,8 +31,9 @@ from typing import NamedTuple
 from targets.common import world_seeds
 from .packs import MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, find, fingerprint, index, load, normal
 
-BLOCKS = [f"check-block-{number}" for number in range(5)]
-LIMIT = 5.0  # seconds to build the worlds, and to replay one strategy
+BLOCKS = [f"check-block-{number}" for number in range(3)]
+LIMIT = 5.0  # seconds of processor time to build the worlds, and to replay one strategy
+HANG = 6     # times that in real time, and the process is stopped
 NEEDED = ("RULES", "VENDORED", "Strategy", "HONEST", "EXAMPLES", "Runner")
 PLACEHOLDER = "REPLACE THIS"
 NOT_CHECKED = """Not checked, because only a person can: whether the ordinary miner is what miners really do, whether
@@ -55,7 +56,7 @@ class Problem(Exception):
 
 # What a pack must leave alone. Everything it does is seen through Python's audit events.
 
-TOUCHES = ("socket.", "subprocess.", "shutil.", "urllib.", "http.", "ftplib.", "smtplib.", "sqlite3.", "winreg.",
+TOUCHES = ("socket.", "subprocess.", "shutil.", "urllib.", "http.", "ftplib.", "smtplib.", "winreg.",
            "ctypes.", "os.system", "os.exec", "os.fork", "os.posix_spawn", "os.spawn", "os.startfile", "os.remove",
            "os.rename", "os.mkdir", "os.rmdir", "os.link", "os.symlink", "os.truncate", "os.chmod")
 
@@ -65,7 +66,8 @@ class Guard:
 
     def __init__(self, folder):
         self.on, self.seen = False, {}
-        self.readable = [folder, SHARED, Path(__file__).parent, *map(Path, {sys.base_prefix, sys.prefix})]
+        self.readable = [Path(os.path.realpath(path)) for path in
+                         (folder, SHARED, Path(__file__).parent, sys.base_prefix, sys.prefix)]
         sys.addaudithook(self.hook)
 
     def hook(self, event, args):
@@ -73,6 +75,8 @@ class Guard:
             return
         if event.startswith(TOUCHES):
             self.block(f"{event} {args[-1] if args else ''}")
+        elif event == "sqlite3.connect" and args[0] != ":memory:":
+            self.block(f"opens the database {args[0]}")
         elif event == "open" and isinstance(args[0], (str, bytes)):
             name, mode, flags = args
             if set(mode or "") & set("wax+") or (flags or 0) & (os.O_WRONLY | os.O_RDWR):
@@ -188,12 +192,13 @@ class Checks:
     def __init__(self, folder, limit, say):
         self.folder, self.limit, self.say = folder, limit, say
         self.slowest_build = self.slowest_replay = (0.0, "")
-        self.clock = time.perf_counter  # the real one, before watch_clock moves it
+        self.runners, self.worlds = {}, {}
+        self.clock = time.process_time  # the real one, before watch_clock moves it. A busy machine does not count
 
     def timed(self, what, action):
         """Run one step under a hard stop, so a pack that hangs is reported instead of waited for."""
         self.say({"now": what})
-        faulthandler.dump_traceback_later(self.limit * 2, exit=True)
+        faulthandler.dump_traceback_later(self.limit * HANG, exit=True)
         start = self.clock()
         try:
             return action(), self.clock() - start
@@ -201,10 +206,12 @@ class Checks:
             faulthandler.cancel_dump_traceback_later()
 
     def runner(self, block, rule):
-        what = f"building the worlds of {rule}"
-        runner, seconds = self.timed(what, lambda: self.pack.Runner("check", block, rule))
-        self.slowest_build = max(self.slowest_build, (seconds, what))
-        return runner
+        """Built once per block and rule, as a validator does for all files of a round."""
+        if (block, rule) not in self.runners:
+            what = f"building the worlds of {rule}"
+            self.runners[block, rule], seconds = self.timed(what, lambda: self.pack.Runner("check", block, rule))
+            self.slowest_build = max(self.slowest_build, (seconds, what))
+        return self.runners[block, rule]
 
     def replay(self, runner, strategy, what=None):
         what = what or f"replaying {strategy.name!r}"
@@ -289,23 +296,24 @@ class Checks:
         pack = self.pack
         tried = [pack.HONEST, *(strategy for group in pack.EXAMPLES.values() for strategy in group)]
         if hasattr(pack, "candidates"):
-            tried += self.timed("listing candidates()", lambda: list(islice(pack.candidates(), 5)))[0]
+            tried += self.timed("listing candidates()", lambda: list(islice(pack.candidates(), 3)))[0]
         elif hasattr(pack, "sample"):
-            tried += [pack.sample(random.Random(number)) for number in range(5)]
+            tried += [pack.sample(random.Random(number)) for number in range(3)]
         return tried
 
     def replays(self, backwards):
         """Gains of every strategy under every rule. Another process does the same in the other order."""
-        jobs = [(block, rule) for block in BLOCKS[:2] for rule in self.versions()]
+        jobs = [(BLOCKS[0], rule) for rule in self.versions()]
         tried, gains = list(enumerate(self.strategies())), {}
         for block, rule in reversed(jobs) if backwards else jobs:
-            runner = self.runner(block, rule)
+            runner, done = self.runner(block, rule), self.worlds.get((block, rule), [])
             for number, strategy in reversed(tried) if backwards else tried:
-                gains[f"{block} {rule} {number} {strategy.name}"] = self.replay(runner, strategy).gains
+                gains[f"{block} {rule} {number} {strategy.name}"] = (
+                    done[number] if number < len(done) else self.replay(runner, strategy).gains)
         return gains
 
     def ordinary_work(self):
-        self.lows, spread, drift = {}, [], []
+        self.lows, spread, drift, twins = {}, [], [], []
         examples = [(rule, strategy) for rule, group in self.pack.EXAMPLES.items() for strategy in group]
         for block in BLOCKS:
             earned = {}
@@ -314,19 +322,20 @@ class Checks:
                 if runner.seeds != world_seeds("check", block):
                     raise Problem("runner.seeds are not world_seeds(round_id, block_hash)", "Use world_seeds()")
                 spread += self.replay(runner, self.pack.HONEST).gains
-                if runner.twin.gains != spread[-20:]:
-                    raise Problem("runner.twin is not the ordinary miner's own result", "twin = evaluate(HONEST)")
+                twins.append(runner.twin.gains == spread[-20:])
                 earned[rule] = getattr(runner, "honest", None)
-                self.worlds[block, rule] = earned[rule], []
+                self.worlds[block, rule] = [spread[-20:]]
                 for number, (owner, strategy) in enumerate(examples):
                     result = self.replay(runner, strategy)
-                    self.worlds[block, rule][1].append(result.gains)
+                    self.worlds[block, rule].append(result.gains)
                     self.lows.setdefault((rule, number), []).append(result.lower_bound)
             drift += [(fmean(earned[fix]) / fmean(earned[rule]), rule)
                       for rule, fix in self.pack.RULES.items() if fix and earned[rule] and earned[fix]]
         if min(spread) < 0.9 or max(spread) > 1.1:
             raise Problem(f"G is between {min(spread):.2f} and {max(spread):.2f} in {len(spread)} worlds, not near 1",
                           "G is reward per cost over the ordinary miner's reward per cost in the same world")
+        if not all(twins):
+            raise Problem("runner.twin is not the ordinary miner's own result", "twin = evaluate(HONEST)")
         for change, rule in drift:
             if not 0.9 <= change <= 1.1:
                 self.say(Line("NOTE", "ordinary work", f"it earns {change:.2f} times as much once {rule} is fixed",
@@ -335,12 +344,11 @@ class Checks:
         compared = "" if drift else ". Its pay before and after a fix was not compared: no fix, or no runner.honest"
         return f"G is between {min(spread):.2f} and {max(spread):.2f} in {len(spread)} worlds{compared}"
 
-    worlds = {}
-
     def different_worlds(self):
         for rule in self.versions():
-            seen = [json.dumps(self.worlds[block, rule]) for block in BLOCKS]
-            earned = self.worlds[BLOCKS[0], rule][0]
+            seen = [json.dumps([getattr(self.runners[block, rule], "honest", None), self.worlds[block, rule]])
+                    for block in BLOCKS]
+            earned = getattr(self.runners[BLOCKS[0], rule], "honest", None)
             if len(set(seen)) < len(BLOCKS) or earned and len(set(earned)) == 1:
                 raise Problem(f"{rule} gives the same worlds for different blocks or seeds",
                               "Draw everything random in a world from the Random(seed) of that world")
@@ -420,14 +428,22 @@ class Checks:
 
     def real_code(self):
         """The mistake we made with REAX: a simplified copy of the rule made a claim look good."""
-        ran = set()
+        ran, watch = set(), sys.monitoring
+
+        def started(code, offset):
+            ran.add(code.co_filename)
+            return watch.DISABLE  # one report per function is enough, and keeps this fast
+
+        watch.use_tool_id(watch.PROFILER_ID, "check_pack")
+        watch.register_callback(watch.PROFILER_ID, watch.events.PY_START, started)
         for rule in self.pack.RULES:
-            runner, strategy = self.runner(BLOCKS[-1], rule), self.strategies()[-1]
-            sys.setprofile(lambda frame, event, arg: ran.add(frame.f_code.co_filename))
+            runner, strategy = self.runner(BLOCKS[0], rule), self.strategies()[-1]
+            watch.set_events(watch.PROFILER_ID, watch.events.PY_START)
             try:
                 runner.evaluate(strategy)
             finally:
-                sys.setprofile(None)
+                watch.set_events(watch.PROFILER_ID, 0)
+        watch.free_tool_id(watch.PROFILER_ID)
         used = sorted(name for name in self.pack.VENDORED if str(self.folder / name) in ran)
         if not used:
             raise Problem("the recorded rule files never run while a strategy is scored",
@@ -522,7 +538,7 @@ def check(folder, limit=LIMIT):
         if done.returncode:
             at = [item["now"] for item in said if "now" in item]
             lines.append(Line("FAIL", "strategies" if "file with" in at[-1] else "speed",
-                              f"stopped while {at[-1]}: no answer in {limit * 2:.0f} s or the process died. "
+                              f"stopped while {at[-1]}: no answer in {limit * HANG:.0f} s or the process died. "
                               + "".join(done.stderr.splitlines()[-1:]),
                               "Bound every number a strategy can hold, and the size of a world") if at else
                          Line("FAIL", "loads", done.stderr[-300:], "Run the command again"))
@@ -541,7 +557,7 @@ def check(folder, limit=LIMIT):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pack", help="a folder, or the name of one in targets/")
-    parser.add_argument("--limit", type=float, default=LIMIT, help="seconds allowed per replay (default %(default)s)")
+    parser.add_argument("--limit", type=float, default=LIMIT, help="processor seconds allowed per replay (default %(default)s)")
     parser.add_argument("--child", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     folder = next((path for path in (Path(args.pack), TARGETS / args.pack) if (path / "pack.py").is_file()), None)

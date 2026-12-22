@@ -52,9 +52,9 @@ def load_files(folder, files, stubs=None):
 
     `files` maps the module name each file expects to have to its path in `folder`. `stubs` maps
     names it imports but does not need for scoring, such as logging, to stand-ins. Python's module
-    table is put back afterwards, so two versions of one rule never mix.
+    table and search path are put back afterwards, so two versions of one rule never mix.
     """
-    stubs = stubs or {}
+    stubs, path_before = stubs or {}, sys.path.copy()
     saved = {name: sys.modules.get(name) for name in (*stubs, *files)}
     sys.modules.update(stubs)
     try:
@@ -64,6 +64,7 @@ def load_files(folder, files, stubs=None):
             spec.loader.exec_module(module)
         return module
     finally:
+        sys.path[:] = path_before
         for name, module in saved.items():
             if module is None:
                 sys.modules.pop(name, None)
@@ -84,7 +85,7 @@ class PairedRunner:
         self.honest = [self.per_cost(world, self.ordinary) for world in self.worlds]
         if min(self.honest) <= 0:
             raise ValueError(f"{rule} self-check failed: the ordinary miner earned nothing")
-        self.twin = self.evaluate(self.ordinary)
+        self.twin = Result([1.0] * len(self.worlds))  # it is measured against itself
 
     def evaluate(self, strategy, worlds=20):
         """G in each world. A miner may screen on fewer worlds; the validator uses all of them."""

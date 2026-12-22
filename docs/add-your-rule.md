@@ -1,0 +1,51 @@
+# Add your rule
+
+A target pack is one folder: your scoring code, unchanged, and a `pack.py` that runs it. Validators find it by its folder, so nothing else has to be edited.
+
+```console
+cp -r targets/TEMPLATE targets/my_rule
+python -m loophole.check_pack my_rule
+```
+
+The folder can also live outside the repository: `python -m loophole.check_pack path/to/my_rule`. The template is a small made-up rule with an obvious flaw and its fix. It passes the check as it is. A copy fails until every `REPLACE THIS` is gone.
+
+## What you replace
+
+| Part | What it says |
+| --- | --- |
+| Rule files | Your code, copied and not edited. `VENDORED` lists each file with its `git hash-object` id |
+| `RULES` | Each rule and the rule that fixes it. A new rule with no known flaw is `{"my_rule": None}`, with `EXAMPLES = {}` |
+| `Strategy` | What a miner can choose, as plain data. Check every field for type and range, because strangers write these files |
+| `HONEST` | The ordinary miner. Every result is measured against it, so ask first whether its habit is itself an exploit |
+| `EXAMPLES` | For each fixed flaw, a strategy that shows it and nothing else |
+| `Runner` | `load` the rule, draw a `world` from the given random source, and return reward `per_cost` |
+| `candidates()` | What our reference miner tries. Optional |
+| `SOURCE.md`, `LICENSE` | Repository, commits, what is real, what is simulated |
+
+If one fix closes several flaws, add `FLAWS` so each can be paid once. [BitMind's pack](../targets/bitmind_sn34/pack.py) shows how. Stub logging and network imports with `load_files(..., stubs=...)`. [InfiniteQuant's pack](../targets/infinitequant_sn89/pack.py) runs a whole validator file that way.
+
+## What the check covers
+
+- The ordinary miner scores about 1 in every world, and different blocks give different worlds.
+- Two processes with a different clock, time zone, environment, random seed and order of work get the same digits.
+- About a hundred broken or extreme strategy files are refused or scored quickly. None stops a round.
+- Each listed flaw is shown by an example and closed by its fix.
+- The recorded rule files are unchanged, and they really run while a strategy is scored.
+- No network, no writes, no reads outside the folder, and an answer within 5 seconds.
+
+A `NOTE` is not a failure. It marks something to look at, for example an ordinary miner that earns much less after the fix.
+
+## What it cannot tell you
+
+- **Whether the pack is fair.** Costs, the ordinary miner and the simulated part need a person who knows the subnet.
+- **Whether the files are the real ones.** Compare the ids with GitHub: `gh api "repos/ORG/REPO/contents/PATH?ref=COMMIT" --jq .sha`
+- **Whether another machine agrees.** Both processes run on yours. Use the same Python version everywhere.
+- **Whether the code is safe.** The check runs it and is not a sandbox. Read a stranger's pack first.
+
+## Did two validators run the same pack?
+
+`check_pack` prints a pack hash, and every round report holds it as `pack_sha256`. It covers all files in the folder and the shared `targets/common.py`, and it is the same on Windows and Linux. Any edit changes it, comments included. It does not cover Python or the rest of Loophole. A validator whose pack files change while it runs refuses to finish the round until it is restarted.
+
+## How long it takes
+
+The InfiniteQuant pack was our first one made from the template. On 22 December 2026 an AI coding agent that already knew this repository needed 20 minutes, from opening the pull request to a passing check. That includes one other candidate it looked at and dropped. The result is 155 lines of `pack.py` and 76 lines of tests. No outside team has done it yet. Expect most of the time to go into the ordinary miner and the costs, not into code.
