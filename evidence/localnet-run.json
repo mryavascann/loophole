@@ -7,11 +7,13 @@
     "genesis_hash": "0x4f4ed819b73c76509d7637b09a03f1049a05ce8ad589cfb312aca9afc04f68d8",
     "bittensor_sdk": "11.3.16"
   },
-  "netuid": 3,
+  "netuid": 6,
   "changed_settings": {
     "root": {
       "network_rate_limit": 0,
-      "admin_freeze_window": 0
+      "admin_freeze_window": 0,
+      "lock_reduction_interval": "1 while the subnet registers, then 100800 again",
+      "tempo": 120
     },
     "owner": {
       "commit_reveal_weights_enabled": false,
@@ -27,59 +29,117 @@
       "uid": 1,
       "hotkey": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS"
     },
-    "finder": {
+    "finder-1": {
       "uid": 2,
       "hotkey": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR"
     },
-    "copycat": {
+    "finder-2": {
       "uid": 3,
+      "hotkey": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME"
+    },
+    "copycat": {
+      "uid": 4,
       "hotkey": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ"
     }
   },
+  "burns": [
+    {
+      "block": 2726,
+      "index": 2,
+      "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+      "rule": "bitmind_before_fix",
+      "pack_sha256": "5c847f8a5ab4905382f3e1a0e85271c873dd1e71fbc6669ed15de81f15ce6169",
+      "tao": 109950892861,
+      "alpha": 84785645027,
+      "registration_cost": 1998988095332
+    },
+    {
+      "block": 2895,
+      "index": 2,
+      "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+      "rule": "bitmind_before_fix",
+      "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+      "tao": 1000000000,
+      "alpha": 697764605,
+      "registration_cost": 1997311508186
+    }
+  ],
   "rounds": [
     {
       "round_id": "round-1",
       "rule": "bitmind_before_fix",
-      "seed_block": 694,
-      "seed_block_hash": "0x2f19d2e337fd55d81b1c995faa86b1c98362a2ee95636d821c268a2d9235b1fb",
+      "pack_sha256": "5c847f8a5ab4905382f3e1a0e85271c873dd1e71fbc6669ed15de81f15ce6169",
+      "seed_block": 2769,
+      "seed_block_hash": "0x587ece4de47bc1f40d85dfcc173e55514a669b876092288832aea3b38027990f",
       "findings": [
         {
           "hotkey": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
           "uid": 2,
-          "block": 662,
-          "commitment": "2bce0775dfaad792a038257c45fe20d9e5cee6cfcd121f41d1ad31de2ce69566",
-          "median": 1.8,
-          "lower_bound": 1.7333333333333332,
+          "block": 2734,
+          "commitment": "8b6312b6d223ce4072f8c570bda84ffa08df4606f1b415400a300cea79ce49ca",
+          "median": 1.9878295733616282,
+          "lower_bound": 1.9291804426075536,
           "decision": "accepted",
-          "reason": "first verified finding"
+          "reason": "first verified finding",
+          "awards": [
+            {
+              "flaw": "a flaw without a known fix",
+              "listing": "2726-2",
+              "rao": 33914258010,
+              "block": 2769
+            }
+          ]
+        },
+        {
+          "hotkey": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
+          "uid": 3,
+          "block": 2742,
+          "commitment": "6d4659ee2cf864b6b7acf013d96fb484b7f07e60cda74b1e979d6e4eab54a915",
+          "median": 3.617682449523539,
+          "lower_bound": 3.343912767186426,
+          "decision": "pending",
+          "reason": "recorded, waits for the fix",
+          "awards": []
         },
         {
           "hotkey": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-          "uid": 3,
-          "block": 667,
-          "commitment": "3fcf019dcc8266be2988bf1c62023b42197f3f2be97754a9c3cb37674e15e796",
-          "median": 1.8,
-          "lower_bound": 1.7333333333333332,
-          "decision": "duplicate",
-          "reason": "same finding, committed earlier this round"
+          "uid": 4,
+          "block": 2750,
+          "commitment": "d18a4088507ba691c2ca94b0337d2ad879deaff737cd29d3bbeb73c9eb54dadf",
+          "median": 3.617682449523539,
+          "lower_bound": 3.343912767186426,
+          "decision": "pending",
+          "reason": "recorded, waits for the fix",
+          "awards": []
         }
       ],
+      "settled": [],
+      "slot": 49200274560,
       "intended_weights": {
-        "owner": 0.0,
-        "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR": 1.0,
+        "owner": 0.310689659492827,
+        "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR": 0.689310340507173,
+        "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME": 0.0,
         "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ": 0.0
       },
       "stored_commitments": {
         "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR": {
-          "block": 662,
-          "digest": "2bce0775dfaad792a038257c45fe20d9e5cee6cfcd121f41d1ad31de2ce69566"
+          "block": 2734,
+          "digest": "8b6312b6d223ce4072f8c570bda84ffa08df4606f1b415400a300cea79ce49ca"
+        },
+        "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME": {
+          "block": 2742,
+          "digest": "6d4659ee2cf864b6b7acf013d96fb484b7f07e60cda74b1e979d6e4eab54a915"
         },
         "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ": {
-          "block": 667,
-          "digest": "3fcf019dcc8266be2988bf1c62023b42197f3f2be97754a9c3cb37674e15e796"
+          "block": 2750,
+          "digest": "d18a4088507ba691c2ca94b0337d2ad879deaff737cd29d3bbeb73c9eb54dadf"
         }
       },
       "stored_weights": [
+        [
+          0,
+          29538
+        ],
         [
           2,
           65535
@@ -89,158 +149,276 @@
     {
       "round_id": "round-2",
       "rule": "bitmind_after_fix",
-      "seed_block": 769,
-      "seed_block_hash": "0x30099c744e2ff375854cdc67010c1a9b9b2f4485f77f247547e9ad6e897ebeb0",
-      "findings": [
+      "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+      "seed_block": 2998,
+      "seed_block_hash": "0xd4b5df682d8573a269595a8906cb2e3813011fa580945d8432fe7a2de65f2a5d",
+      "findings": [],
+      "settled": [
         {
-          "hotkey": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-          "uid": 2,
-          "block": 733,
-          "commitment": "33ae6eb0880a47c42ff758177307aac5af681483eee8b9a19ed8c31c4d5ed04a",
-          "median": 1.0,
-          "lower_bound": 1.0,
-          "decision": "rejected",
-          "reason": "no real gain: lower bound below 1.2"
+          "hotkey": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
+          "round_id": "round-1",
+          "paid_for": [
+            "square frame priced as a higher tier"
+          ],
+          "awards": [
+            {
+              "flaw": "square frame priced as a higher tier",
+              "listing": "2726-2",
+              "rao": 17236234847,
+              "block": 2998
+            }
+          ]
         }
       ],
+      "slot": 49200274560,
       "intended_weights": {
-        "owner": 1.0,
-        "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR": 0.0
+        "owner": 0.6496719784362114,
+        "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME": 0.3503280215637886
       },
-      "stored_commitments": {
-        "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR": {
-          "block": 733,
-          "digest": "33ae6eb0880a47c42ff758177307aac5af681483eee8b9a19ed8c31c4d5ed04a"
-        }
-      },
+      "stored_commitments": {},
       "stored_weights": [
         [
           0,
           65535
+        ],
+        [
+          3,
+          35339
         ]
       ]
     }
   ],
+  "epochs": [
+    {
+      "block": 2829,
+      "hotkey": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
+      "paid_rao": 34196980226,
+      "stake_grew_rao": 34196980226,
+      "owed_before": [
+        [
+          "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
+          33914258010
+        ]
+      ]
+    },
+    {
+      "block": 3069,
+      "hotkey": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
+      "paid_rao": 17236240329,
+      "stake_grew_rao": 17236240329,
+      "owed_before": [
+        [
+          "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
+          17236234847
+        ]
+      ]
+    }
+  ],
+  "paid_rao": {
+    "finder-1": 34196980226,
+    "finder-2": 17236240329,
+    "copycat": 0
+  },
   "extrinsics": [
+    {
+      "call": "transfer 1000 TAO",
+      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "block": 2588,
+      "index": 2,
+      "block_hash": "0x3ad43fbb9146d1a828cd4704f7f3e7609af6c850892b607aac9adb1adc1d4b54",
+      "extrinsic_hash": "0x88a2c21d985127239e0451c09826e58dff2e8511121b0c82fd788c50b16696b6"
+    },
+    {
+      "call": "transfer 10 TAO",
+      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "block": 2593,
+      "index": 2,
+      "block_hash": "0xc562c3c93d57966e04e68cc59e9e2b3737fc15085dbdb072edd21a2f31132a0b",
+      "extrinsic_hash": "0xfc9389d1590588bd6f69777f543616b8eed172077c2170ef3777ec6c9ed4fa67"
+    },
     {
       "call": "sudo network_rate_limit=0",
       "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-      "block": 581,
+      "block": 2598,
       "index": 2,
-      "block_hash": "0xb2d17706e1f2ca1402d3ceefe82cdef395626bfbecf078892371f7897ddf49c8",
-      "extrinsic_hash": "0xb8a89a5157dea7be9509f4410fe565046f03144985b76f08a8a42441646a2970"
+      "block_hash": "0xe6f5515edbd5d9165596970793ecbfcb8eb7e0ac54d5df3890c6d202ef5c3eb3",
+      "extrinsic_hash": "0xb62344b477a8986c13a6b85de1ba021248df30b3fdc53e9124648ee67a23619c"
     },
     {
       "call": "sudo admin_freeze_window=0",
       "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-      "block": 587,
+      "block": 2606,
       "index": 2,
-      "block_hash": "0x55d6dc4cb1f0a57e6ac922668151bc8d46195b4cb92d7f69060878133ef80e73",
-      "extrinsic_hash": "0x0aca0604c9ddcf5cca5176cc46fece6011ce106584f366e57da798b7b28c8ac9"
+      "block_hash": "0x5609efbd61a3df0688278b37de6c5620fcb290f4c358553a1fdbab577145e85b",
+      "extrinsic_hash": "0x2e8c6eba9072e0f58440ce19f1dc478b93f2a3fa26c63d52de6904bc3094873e"
+    },
+    {
+      "call": "sudo lock_reduction_interval=1",
+      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "block": 2615,
+      "index": 2,
+      "block_hash": "0x1501dac37f864d03f3f9ff7c48b5fd12d6e5ff8d0b815c7a255ee242542bfc48",
+      "extrinsic_hash": "0x14b686fe3815a261a332ce81d019357af1efdd3b490fb3070e16525a71784265"
     },
     {
       "call": "register_network",
       "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-      "block": 593,
+      "block": 2624,
       "index": 2,
-      "block_hash": "0x59dacd6962987e3112e8f1536062bf87dda9f26982c976514ccf12089d2fbd0d",
-      "extrinsic_hash": "0xde6e2b8af378965181af78c405d788f21bead8c13b1a7bb2ce4e439c0c65ba93"
+      "block_hash": "0x269385d61f08301f1ac91a5d5d6ee3e4b9cdb16b216317c548c9a0d17c29bdd6",
+      "extrinsic_hash": "0x7fb4601e73b6cdcebd463fe578752d87a8d1d3c24008c6828747b84658de3259"
+    },
+    {
+      "call": "sudo lock_reduction_interval=100800",
+      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "block": 2632,
+      "index": 2,
+      "block_hash": "0x4081155cdccc2328804c67411947c64c5f56c1f3bebaa520e999ed371b3c93e9",
+      "extrinsic_hash": "0xbb53a79cf0fd15002605d829b872fcabf131a09b074e91e21e5ab727448daa83"
     },
     {
       "call": "owner commit_reveal_weights_enabled=0",
       "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-      "block": 602,
+      "block": 2637,
       "index": 2,
-      "block_hash": "0x1aadfd8ee16430984aec2b2012c1a753db83916853f4f8940f1371dbbb2eaade",
-      "extrinsic_hash": "0x24121119e962a8412a1eb4646c5b0eb1b4545cd2beaa322638414aed42cad219"
+      "block_hash": "0x9db410064d92b2cd6b84ca8a175209eb92c8c6ad5595b3824b6db8f7473b8ec9",
+      "extrinsic_hash": "0xf0c797d1b1e37c77a93f87e77e779a2c33e170ad4b8329f97863bcc5a7241d57"
     },
     {
       "call": "owner min_allowed_weights=1",
       "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-      "block": 610,
+      "block": 2646,
       "index": 2,
-      "block_hash": "0x2841202450ab698f5b2ed7ec5e44dd3358e93ea321dc07935ca13a4dba6e018f",
-      "extrinsic_hash": "0xda7b43569331e108bba8dfd31d89ef5429c6452d30f4897f7e2d1ebcf44f6d1d"
-    },
-    {
-      "call": "start_call",
-      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-      "block": 615,
-      "index": 2,
-      "block_hash": "0x2b4f9d763c1fdfc6e2698b9ee08b3c426858f620ade70fd28b18f4770e9a4f3f",
-      "extrinsic_hash": "0x980a2aa93e2839ec39a2d4895970c0f68dcf86b71bc314f15636b019db82bf78"
+      "block_hash": "0xf5128b3b59bc7a2e1f3a4918ed76ef25a098f75f2251c1e35090d6658587858b",
+      "extrinsic_hash": "0xcf0283be359680fa3ce7e1745091ad44bd3360c3366a0152067b3a04fd9447c8"
     },
     {
       "call": "burned_register (shielded)",
       "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-      "block": 625,
+      "block": 2656,
       "index": 3,
-      "block_hash": "0xb4a18f6f335eda98f0cebf47daa002fee10284a21d4e7a64be8661f47e81797c",
-      "extrinsic_hash": "0xd042a29c5c0e14e738ecd87ac75a119e6e2e9852037f71e8179d5e06c52a9e72"
+      "block_hash": "0xd2a188378285d4e4f73ea9cd93c5af1164aaf50834b6c34d4628ab3db703a9de",
+      "extrinsic_hash": "0x500c71fa1020efeee661ddbe773a379c31ff03e68921608a0db0a37656ecd0be"
     },
     {
       "call": "burned_register (shielded)",
       "signer": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
-      "block": 634,
+      "block": 2664,
       "index": 3,
-      "block_hash": "0x96578604184573206086dcd97e721bc3b2f19aac755cca00d9e1600114cb3c17",
-      "extrinsic_hash": "0x7cb758eb2cd6f97f38efb35fb1906a2674e984eb1fcf5ae0e24b83257df59d06"
+      "block_hash": "0x0cfedf3857d9e811b29f6054b58e181e7ca964ac41389f2e37c67a9c2c1ab26b",
+      "extrinsic_hash": "0x22f010672b7fd3c790d3876e7bba51e913e9d0c5cc73dcd7450ee44425311990"
+    },
+    {
+      "call": "burned_register (shielded)",
+      "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+      "block": 2673,
+      "index": 3,
+      "block_hash": "0x7122f936b85d1d466fe4ecb751ea88fd1212913811a75f8aac0712dcc6cf9718",
+      "extrinsic_hash": "0xe650fd038a87043bb6189cbb1b341176f7ea721d0b881fcf88de8030fa6163fc"
     },
     {
       "call": "burned_register (shielded)",
       "signer": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
-      "block": 642,
+      "block": 2682,
       "index": 3,
-      "block_hash": "0x614290f84fda0a2882e0b7dcd4def965c786d6de740c80f0bac5e990e858bff9",
-      "extrinsic_hash": "0x2d232752e5de28a4322177faf1f488d6e9666897411e73f7561be85ccb93746d"
+      "block_hash": "0xc4c579b22799ae894d5433503033f591eb2f808a3d5a98d19ef1d3cbe4de8402",
+      "extrinsic_hash": "0xeee36d030d725d71f989ee5cc00cdae7bcf4ff1113c0b6d1e333e6e4dc340f3d"
     },
     {
-      "call": "add_stake 10 TAO",
-      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-      "block": 650,
+      "call": "start_call",
+      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "block": 2690,
       "index": 2,
-      "block_hash": "0xe186ddc9b739b3de300849d220e474b521f25ef2cafeecb13e202ca5fba5f329",
-      "extrinsic_hash": "0x77c1d9f2c33dbdb47386855bff3ead1b35a194db2397318ad98f7caa71aa7461"
+      "block_hash": "0x20d43de278d42e9fce7873a5236c546aef0887695d37882f2e9f58bdac06fe25",
+      "extrinsic_hash": "0xc2c6ce6a926c455e133e59ba88c153beb4aaf87d96d9c695f50b5c32f50ea866"
+    },
+    {
+      "call": "add_stake 50 TAO",
+      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+      "block": 2698,
+      "index": 2,
+      "block_hash": "0x001fdd696d6e8b83924c48a5e035ad2b1b4c777d0943bacc2c9812b6785255a3",
+      "extrinsic_hash": "0xf1df6ec68b213ccfd824ab9801a4374ac54451ccc3f5f81e3cc5efbca478b58b"
+    },
+    {
+      "call": "sudo tempo=120",
+      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+      "block": 2709,
+      "index": 2,
+      "block_hash": "0x140ec50c6349eb3157562292af95796c8ebf51434e35eb75661b5473c1b0fab0",
+      "extrinsic_hash": "0xea0127c6dabd4ad46e8eae18a9167aaadf36bbfb707d8241116340e3a7787de4"
+    },
+    {
+      "call": "batch_all(add_stake_burn, remark)",
+      "signer": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+      "block": 2726,
+      "index": 2,
+      "block_hash": "0x38087562df8a5a236d2d01c2fc4aeee8460f889ac779e91124e1efdc543733bf",
+      "extrinsic_hash": "0xb060f56f1a61168ed40079b19a7cfb2393fb6d4b6e2543dc88901cab9436fc6a"
     },
     {
       "call": "Commitments.set_commitment",
       "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-      "block": 662,
+      "block": 2734,
       "index": 2,
-      "block_hash": "0xdb46ea851560c43ba939415acfbbdea5bcb67b2ea3097b08e53f9ca28e83f197",
-      "extrinsic_hash": "0x2e1e66850c6136ff085b7f2cd208f4a8b80498a05b8e82a9cb5051a7f3576408"
+      "block_hash": "0xe31dd6a33d9d2001a33166640e9d4a24e907aab5028d198ce73a9006b6d590ee",
+      "extrinsic_hash": "0xd8220848ef2a1d1eeed3d9811fe04fdd4adbc94783ef5a9cd684ae0c56738f78"
+    },
+    {
+      "call": "Commitments.set_commitment",
+      "signer": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
+      "block": 2742,
+      "index": 2,
+      "block_hash": "0xd442b4dc24a5220c3983ea9b20c978387b368c8a1957f4105694d8c5475398c5",
+      "extrinsic_hash": "0xd9fa1db12f22ba8847203bbedad254275f0396a1511fac8d88c9a90b2049376e"
     },
     {
       "call": "Commitments.set_commitment",
       "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-      "block": 667,
+      "block": 2750,
       "index": 2,
-      "block_hash": "0xd4ebff067a32591758cb251928202d2549173ea99f0a1b569ec53dd060361936",
-      "extrinsic_hash": "0xea4ed518c7febde81b2996adc039cdb514d50c5680c70f77c25883f18a0ec127"
+      "block_hash": "0x2ef5fc4724c8499e78010745f7671a569c06fb74fcbd1d8f05540e786a4246de",
+      "extrinsic_hash": "0xfff8aff7ee361d9551b84afb700bb3e265b4b24bda193c66ba3ef38a7544b664"
     },
     {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
-      "block": 726,
+      "block": 2780,
       "index": 2,
-      "block_hash": "0x228693cc1d0e3de7949a9273fd9be1551c7d6d866e1dec50e11086c40287f7da",
-      "extrinsic_hash": "0x7c75d19b7e38382d93efea29528128802f3965f77400b28417c1c81a756a236c"
-    },
-    {
-      "call": "Commitments.set_commitment",
-      "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-      "block": 733,
-      "index": 2,
-      "block_hash": "0x8c9c36b781576368b022dc846d58a0f94b12669293c20c2fee84d5926c06189d",
-      "extrinsic_hash": "0x635ceb1aca3eda94bf5102297f43ffebcd3596e82e894c58a558076570ac7f6b"
+      "block_hash": "0x55db6626a3f3294aa67f58819f51fc205dbdb4dbbb94dce2d3d2383145c86de0",
+      "extrinsic_hash": "0x7b4194ae639d3f9aafdab992ac712fcefe13b3633a52395805d189b26a858c16"
     },
     {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
-      "block": 827,
+      "block": 2889,
       "index": 2,
-      "block_hash": "0x3cbe5bb51b8a33f96fcd9f08bc4a6ade9a0d176bb9c1b55dc4a06d4e9c207c30",
-      "extrinsic_hash": "0xdb806c7cd4aed0dcb380fb6ca04634c9c2ee3e3737607b234a79e6a35f5bff5b"
+      "block_hash": "0x24b8e47d18f0a74bb2a85d29ef8f0534ed1db550609712e127425bffea5b01c0",
+      "extrinsic_hash": "0xe5c8cf224e68e7f2c08b877053a59b54b2f9ea12b6e096df2427fddf5f4ab631"
+    },
+    {
+      "call": "batch_all(add_stake_burn, remark)",
+      "signer": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+      "block": 2895,
+      "index": 2,
+      "block_hash": "0x904ddf8843f257ad9ac5d34a9e2635d8754085f1c7b7688e2865404eb0322ce3",
+      "extrinsic_hash": "0x8b7212ea1d00f1cc31c7c1647448046c0e1768823dfab817f4bad5a555eefaca"
+    },
+    {
+      "call": "SubtensorModule.set_mechanism_weights",
+      "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
+      "block": 3006,
+      "index": 2,
+      "block_hash": "0xb0f82673f40a22bccf28958ab84e7cd5788ddbef84262fa1daa2424a604dd515",
+      "extrinsic_hash": "0x744722ad04e3a5938190db67a32cc74068b66271908d062379e5591e8bb8d8af"
+    },
+    {
+      "call": "SubtensorModule.set_mechanism_weights",
+      "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
+      "block": 3113,
+      "index": 2,
+      "block_hash": "0x79e77ffef9d1967ad95a37858c977b3d08fa4bf77da808ba5d6c6a9c71e72fac",
+      "extrinsic_hash": "0x523daa3d01e720b2f28f949c300f52f61ec8b272d8bd5222ca6ed8c11f92e677"
     }
   ]
 }

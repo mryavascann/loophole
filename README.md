@@ -61,7 +61,7 @@ A team burns Loophole alpha to list its rule. At most 80% of that burn can ever 
 | First finding | 5.89 |
 | Owner who plants a hole and wins everything | -2.75 |
 
-The rounds pay with this rule, and `python -m loophole.economics` simulates it over many listings. Burns are simulated until testnet. [The full economics](docs/economics.md) also covers when a miner is better off reporting a flaw than using it.
+The rounds pay with this rule, and `python -m loophole.economics` simulates it over many listings. Burns are real on our local node and simulated in `loophole.demo`. [The full economics](docs/economics.md) also covers when a miner is better off reporting a flaw than using it.
 
 ## How a round works
 
@@ -112,17 +112,17 @@ Copy `targets/TEMPLATE`, drop in your scoring code, and run `python -m loophole.
 
 ## It also runs on a real subtensor node
 
-We built the official `subtensor` node (v601) from source and ran the same rounds on a private local chain: real registrations, commitments signed by each miner's hotkey, seeds from a real block hash, weights set by the validator and read back from chain storage. The finder ends with the full weight, the copycat with none. In the round without a finding, the weight goes to the subnet owner's UID.
+We built the official `subtensor` node (v601) from source and ran the same rounds on a private local chain: real registrations, commitments signed by each miner's hotkey, seeds from a real block hash, weights set by the validator and read back from chain storage. A real burn opens the listing, and a debt counts as settled only when the chain has paid it. In the recorded run the team burns 85.5 alpha, the chain pays the first finder 34.2 and, once the fix arrives, the second finder 17.2. The copycat gets nothing.
 
 **What if a validator lies?** Three validators, each in its own process, rebuilt the same round from chain data and reached byte-identical reports. Then one of them gave its weight to the copycat, and the chain's own Yuma consensus decided:
 
 | Case | Finder's share | Copycat's share | Liar's dividends |
 | --- | ---: | ---: | ---: |
 | Everybody honest | 100% | 0% | no liar |
-| One liar with 32% of the stake | 100% | 0% | 0% |
-| One liar with 57% of the stake | 0% | 100% | 100% |
+| One liar with 35% of the stake | 100% | 0% | 0% |
+| One liar with 60% of the stake | 0% | 100% | 100% |
 
-A lying minority moves nothing and loses income. A majority still wins, because Yuma follows the stake, but anyone can rerun the round from chain data and see it.
+A lying minority moves nothing and loses income. A majority still wins, because Yuma follows the stake, but anyone can rerun the round from chain data and see it. At Checkpoint 2 the liar held 32%, with the same result ([that run](evidence/localnet-validators-earlier.txt)).
 
 [How to reproduce it](docs/localnet.md) · [Unedited round](evidence/localnet-run.txt) · [Unedited validator test](evidence/localnet-validators.txt)
 
@@ -131,7 +131,7 @@ A lying minority moves nothing and loses income. A majority still wins, because 
 | Real | Simulated |
 | --- | --- |
 | BitMind's reward files, Taoshi's position files and InfiniteQuant's validator files before and after their fixes, and REAX's scoring and capacity files, byte for byte ([BitMind source](targets/bitmind_sn34/SOURCE.md), [Taoshi source](targets/taoshi_sn8/SOURCE.md), [InfiniteQuant source](targets/infinitequant_sn89/SOURCE.md), [REAX source](targets/reax_s1/upstream/SOURCE.md)) | The work itself: which challenges arrive, how fast a GPU answers, that a shared GPU's speed splits evenly, that every video passes verification, for Taoshi the prices and the quality of the trading signal, and for InfiniteQuant the calls, whether they win, and the other miners |
-| The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain and block hashes. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
+| The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain, block hashes, burns and miner pay. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
 | BitMind's published challenge mix and price table, which gives both the reward and the cost of a video | Prices are fixed at the values in the file, live price lookups are off |
 
 The baseline for BitMind is a miner that delivers the resolution each challenge asks for, in ordinary 16:9 frames. A video costs what BitMind's own file says the provider charges for that many pixels: $0.10, $0.40 or $0.48 per second. To tell the two flaws apart, we combine BitMind's before and after functions into two more versions of the rule, each with one flaw left open. Those two are ours and BitMind never shipped them. G covers the video part of the reward for one model, Seedance 2.0. [Costs, derived rules and all measurements](targets/bitmind_sn34/SOURCE.md).

@@ -11,25 +11,37 @@
   {
    "scenario": "all-honest",
    "netuid": 2,
-   "stake_targets_alpha": [
-    100,
-    100,
-    100
-   ],
+   "stake_targets_percent_of_pool": {
+    "validator-1": 20,
+    "validator-2": 20,
+    "validator-3": 20
+   },
    "lie": 0.0,
    "commit_reveal": false,
    "changed_settings": {
     "root": {
      "network_rate_limit": 0,
-     "admin_freeze_window": 0
+     "admin_freeze_window": 0,
+     "lock_reduction_interval": "1 while the subnet registers, then 100800 again"
     },
     "owner": {
      "commit_reveal_weights_enabled": false,
      "min_allowed_weights": 1
     }
    },
-   "seed_block": 290,
-   "reveal_block": 330,
+   "listing": {
+    "block": 428,
+    "index": 2,
+    "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+    "rule": "bitmind_before_fix",
+    "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+    "tao": 109853224219,
+    "alpha": 16631267388,
+    "registration_cost": 1997242063748
+   },
+   "first_block": 415,
+   "seed_block": 496,
+   "reveal_block": 536,
    "yuma3": true,
    "kappa": 32767,
    "validators": {
@@ -37,6 +49,18 @@
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 428,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109853224219,
+       "alpha": 16631267388,
+       "registration_cost": 1997242063748
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -46,20 +70,32 @@
        65535
       ]
      ],
-     "visible_block": 371,
+     "visible_block": 584,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
-      "block": 365,
+      "block": 579,
       "index": 2,
-      "block_hash": "0xebc83163f4bea2e6293620e7c008bee3728121aa2d14df564090abf875de45f7",
-      "extrinsic_hash": "0x6c97ea03a78b7a2084c99cdf720b06da570eb966c3b2c84f0044e4f8261b2595"
+      "block_hash": "0xbc12d0e89e98f585a9fb2581a829e7fc857f0e92564ec56a1615fb18d25c9d37",
+      "extrinsic_hash": "0xd3b0e433d46e1264bfb59b619094ce89be2611b1202e1070df3de4966d7163b7"
      }
     },
     "validator-2": {
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 428,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109853224219,
+       "alpha": 16631267388,
+       "registration_cost": 1997242063748
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -69,20 +105,32 @@
        65535
       ]
      ],
-     "visible_block": 371,
+     "visible_block": 584,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
-      "block": 365,
-      "index": 4,
-      "block_hash": "0xebc83163f4bea2e6293620e7c008bee3728121aa2d14df564090abf875de45f7",
-      "extrinsic_hash": "0xc30571132e6b1c61f1197e337d8bd732c7baf397ae7cccdfbb527964399dce99"
+      "block": 580,
+      "index": 2,
+      "block_hash": "0xa1cf5145fa996b9c152912387b9bff74121ed43bc4f57ae9128bee3e4b19dd29",
+      "extrinsic_hash": "0x57db7c6d37e1942a18d7664e9fb71002f481a71fc9abbfa685988071777b5ff1"
      }
     },
     "validator-3": {
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 428,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109853224219,
+       "alpha": 16631267388,
+       "registration_cost": 1997242063748
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -92,29 +140,29 @@
        65535
       ]
      ],
-     "visible_block": 371,
+     "visible_block": 584,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5ECwhMAkd2dyxpoWCdeg3J5RcyigcT3GmBGmGe1ybHwkVYSf",
-      "block": 365,
+      "block": 579,
       "index": 3,
-      "block_hash": "0xebc83163f4bea2e6293620e7c008bee3728121aa2d14df564090abf875de45f7",
-      "extrinsic_hash": "0x36d31cd3bf4660a9847c89109c7be756349516a36462d707872ec5b6f29370ea"
+      "block_hash": "0xbc12d0e89e98f585a9fb2581a829e7fc857f0e92564ec56a1615fb18d25c9d37",
+      "extrinsic_hash": "0xf26c34cd42a761b5f2043dc3fa6300a193540f33423c22299246ed6d047b056d"
      }
     }
    },
    "report_sha256": {
-    "validator-1": "a9dd7188d88d73c9abe85fe06292d59d1789d7be50bd85cc30f8a1458ca8737e",
-    "validator-2": "a9dd7188d88d73c9abe85fe06292d59d1789d7be50bd85cc30f8a1458ca8737e",
-    "validator-3": "a9dd7188d88d73c9abe85fe06292d59d1789d7be50bd85cc30f8a1458ca8737e"
+    "validator-1": "d47713f7c5ee336836e4a1b2e79a8f04285a4d45e94a0a2afdd90ed3e8079add",
+    "validator-2": "d47713f7c5ee336836e4a1b2e79a8f04285a4d45e94a0a2afdd90ed3e8079add",
+    "validator-3": "d47713f7c5ee336836e4a1b2e79a8f04285a4d45e94a0a2afdd90ed3e8079add"
    },
    "epochs": [
     {
-     "block": 383,
+     "block": 588,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 191018376113,
+       "alpha_rao": 47767686094,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -125,36 +173,107 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 124642001686,
+       "alpha_rao": 245574547389,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 120366213192,
+       "alpha_rao": 245228504608,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 145864033262,
+       "alpha_rao": 270047807794,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530028998
+       "dividends": 23260,
+       "emission_rao": 1455215799
+      },
+      "finder": {
+       "uid": 4,
+       "alpha_rao": 4100022890,
+       "active": false,
+       "permit": false,
+       "consensus": 65535,
+       "incentive": 65535,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 4100022890
+      },
+      "copycat": {
+       "uid": 5,
+       "alpha_rao": 0,
+       "active": false,
+       "permit": false,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
+      }
+     }
+    },
+    {
+     "block": 598,
+     "uids": {
+      "owner": {
+       "uid": 0,
+       "alpha_rao": 49567640314,
+       "active": false,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
+      },
+      "validator-1": {
+       "uid": 1,
+       "alpha_rao": 246897883301,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 21152,
+       "emission_rao": 1323335910
+      },
+      "validator-2": {
+       "uid": 2,
+       "alpha_rao": 246549975785,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 21122,
+       "emission_rao": 1321471176
+      },
+      "validator-3": {
+       "uid": 3,
+       "alpha_rao": 271503023595,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
@@ -181,11 +300,11 @@
      }
     },
     {
-     "block": 393,
+     "block": 608,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 192818330333,
+       "alpha_rao": 51367594534,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -196,36 +315,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 125949423900,
+       "alpha_rao": 248221219213,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 121628784867,
+       "alpha_rao": 247871446962,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 147394062263,
+       "alpha_rao": 272958239396,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530029000
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
@@ -252,11 +371,11 @@
      }
     },
     {
-     "block": 403,
+     "block": 618,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 194618284553,
+       "alpha_rao": 53167548754,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -267,36 +386,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 127256846115,
+       "alpha_rao": 249544555125,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 122891356542,
+       "alpha_rao": 249192918139,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 148924091263,
+       "alpha_rao": 274413455197,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530028998
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
@@ -323,11 +442,11 @@
      }
     },
     {
-     "block": 413,
+     "block": 628,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 196418238773,
+       "alpha_rao": 54967502974,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -338,36 +457,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 128564268329,
+       "alpha_rao": 250867891037,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 124153928217,
+       "alpha_rao": 250514389316,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 150454120264,
+       "alpha_rao": 275868670998,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530029000
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
@@ -394,11 +513,11 @@
      }
     },
     {
-     "block": 423,
+     "block": 638,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 198218192993,
+       "alpha_rao": 56767457194,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -409,36 +528,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 129871690544,
+       "alpha_rao": 252191226949,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 125416499892,
+       "alpha_rao": 251835860493,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 151984149264,
+       "alpha_rao": 277323886799,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530028998
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
@@ -465,11 +584,11 @@
      }
     },
     {
-     "block": 433,
+     "block": 648,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 200018147213,
+       "alpha_rao": 58567411414,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -480,36 +599,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 131179112758,
+       "alpha_rao": 253514562861,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 126679071567,
+       "alpha_rao": 253157331670,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 153514178265,
+       "alpha_rao": 278779102600,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530029000
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
@@ -536,11 +655,11 @@
      }
     },
     {
-     "block": 443,
+     "block": 658,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 201818101433,
+       "alpha_rao": 60367365634,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -551,36 +670,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 132486534972,
+       "alpha_rao": 254837898773,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 127941643242,
+       "alpha_rao": 254478802847,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 155044207266,
+       "alpha_rao": 280234318401,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530029000
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
@@ -607,11 +726,11 @@
      }
     },
     {
-     "block": 453,
+     "block": 668,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 203618055653,
+       "alpha_rao": 62167319854,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -622,36 +741,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 133793957186,
+       "alpha_rao": 256161234685,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 129204214917,
+       "alpha_rao": 255800274024,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 156574236267,
+       "alpha_rao": 281689534202,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530029000
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
@@ -678,11 +797,11 @@
      }
     },
     {
-     "block": 463,
+     "block": 678,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 205418009873,
+       "alpha_rao": 63967274074,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -693,111 +812,40 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 135101379400,
+       "alpha_rao": 257484570597,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
+       "dividends": 21152,
+       "emission_rao": 1323335910
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 130466786592,
+       "alpha_rao": 257121745201,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
+       "dividends": 21122,
+       "emission_rao": 1321471176
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 158104265268,
+       "alpha_rao": 283144750003,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530029000
+       "dividends": 23260,
+       "emission_rao": 1455215799
       },
       "finder": {
        "uid": 4,
        "alpha_rao": 41000228900,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 473,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 207217964093,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 136408801614,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 20897,
-       "emission_rao": 1307422213
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 131729358267,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 20181,
-       "emission_rao": 1262571674
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 159634294269,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 24456,
-       "emission_rao": 1530029000
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 45100251790,
        "active": false,
        "permit": true,
        "consensus": 65535,
@@ -824,195 +872,263 @@
     {
      "call": "transfer 1000 TAO",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 41,
+     "block": 111,
      "index": 2,
-     "block_hash": "0x85b2ccdb22fbf439f526eda5a8bec09752f0a1b5784955f10a5fb5dc8a2a7fac",
-     "extrinsic_hash": "0xae205e123180cb04ecc22cb5e865acc8d60c6b85fcd47bc6d8fb4dcd4ca42911"
+     "block_hash": "0xf1227daaac68e2bd590dab47d7a64335d5c58f64461e46b73f0f7cf3a5ea928e",
+     "extrinsic_hash": "0x6f882265b2099a866487dc126babf2a5f2d866f0cd4519fb4b5c19edf66a3b22"
     },
     {
      "call": "transfer 1000 TAO",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 46,
+     "block": 116,
      "index": 2,
-     "block_hash": "0x4d74b14a34c815154a04cfc58f6c611b9c5623f445ff11084d2d4e0b27a54985",
-     "extrinsic_hash": "0x18ec690168da057b2f0bfa0e8bf1a724c432e87a981f1ab7874d82f1658a671c"
+     "block_hash": "0xf3c8e61d07b16ab8584884962a8020ed84ac7eb8a4f425644d57da28acc3dedf",
+     "extrinsic_hash": "0x08afede0ec49940f293a2d55eb78011cf63bd0bd181b5db19ac8122d5fd794ae"
+    },
+    {
+     "call": "transfer 1000 TAO",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 124,
+     "index": 2,
+     "block_hash": "0xf15f61f9bc670fb8629b814b3820b7cbb31873664d0cbf8c9288bef735e4466f",
+     "extrinsic_hash": "0xe134fc4e4436cf90602c00905fa8af7fa1884961f01938653b29f7437514a5c7"
     },
     {
      "call": "sudo network_rate_limit=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 50,
+     "block": 129,
      "index": 2,
-     "block_hash": "0xdca054abffc2d35926a251dd7706afb2726439f7bf51054a9a08a90299f9b295",
-     "extrinsic_hash": "0x3562e1d29ce698709b06f1c286a26b7cdf3384fef886da486c630c7383e8269c"
+     "block_hash": "0x1a5888f9ea991319ab8b6cf9cdec2b4057942331daffb63369443565b989d1aa",
+     "extrinsic_hash": "0xb003a8d0dea01275aaeb378f55cad82b7e88a46969e951a3955b67e044373a97"
     },
     {
      "call": "sudo admin_freeze_window=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 56,
+     "block": 137,
      "index": 2,
-     "block_hash": "0x071f86fee70d5fe249414f920c5c86c87d59243e09fdc2f01d07ffe39e01074b",
-     "extrinsic_hash": "0xcb910c39c4990d8e33ab8634f42265528e9d894a65f3c49e0ab578ef3e12bbf2"
+     "block_hash": "0x562ad6656780581a78597ca280ad9a14fc497b03c456aceede2155b08383efae",
+     "extrinsic_hash": "0x597616570287d723692ca6351311844e9d6b174b030377e9755a60f7ff451911"
+    },
+    {
+     "call": "sudo lock_reduction_interval=1",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 145,
+     "index": 2,
+     "block_hash": "0x1b1e98c45f115ece2a67c2527a254231cb37bdd89e68adfff9460cd67a25b55e",
+     "extrinsic_hash": "0x56e1f4b72159d7534d939948ee2eb1557f5a536872584b11b11b3cf21bafaf90"
     },
     {
      "call": "register_network",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 65,
+     "block": 150,
      "index": 2,
-     "block_hash": "0xc5646945db455e991062d24da72c62390e08b98358b0f102f8dff1c222d0d479",
-     "extrinsic_hash": "0xce60154850c2ca39aa06159d5fb2f32f2ad7fa47a733685d4178011e490556ac"
+     "block_hash": "0xc1592a770cdc5bfab767afb7317c47d7153222cd69797a053c8d8c890be1645e",
+     "extrinsic_hash": "0xe8129f31d0247143cdd587a4a202fb6da1b36bc49be456a70c47b9cb4e001d8f"
+    },
+    {
+     "call": "sudo lock_reduction_interval=100800",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 159,
+     "index": 2,
+     "block_hash": "0x3354ac8ae15e3f27145790655e4e4bfdb16a7bd39a26341e70f5566d7fbd383d",
+     "extrinsic_hash": "0xc11da978a58bb6b8cf3de16c8bb56a0f9ab8877a4ef986b2f6c987600c843fae"
     },
     {
      "call": "owner commit_reveal_weights_enabled=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 73,
+     "block": 167,
      "index": 2,
-     "block_hash": "0xd09fc1b3213614270cf1a57cd21fa4d05c06edc89f73d9e8229421d8f2553a29",
-     "extrinsic_hash": "0x2a0a05ae2e8a1c4d156504c5edc82895a74b4d3f7aaa48cdda02b89d1896f4ea"
+     "block_hash": "0x296f31d18141aff6e394a312c66d55a02eb3d5c66eb2fa36ae7f8034a7bd9984",
+     "extrinsic_hash": "0xdac2b63d3375c2a1654d5955692764729db416bc710a8cd006a56c39cf03375b"
     },
     {
      "call": "owner min_allowed_weights=1",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 78,
+     "block": 172,
      "index": 2,
-     "block_hash": "0x83246d965d29b419f25671dd263a110225fbba33143c7b3cecc68adc9f793700",
-     "extrinsic_hash": "0x95a6d0fe9d7b84d6e9631d48b456fe9b7143532017e20a9f55c0b0ff335e0900"
-    },
-    {
-     "call": "start_call",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 86,
-     "index": 2,
-     "block_hash": "0x237a7be244b27a2c8d67d9add31406edf76d4b67e094815f019b8ec060d5ed4f",
-     "extrinsic_hash": "0x84ba8f781cdb8605947abe42d9fe52300b69aa26303d31d2b4f024a337943e68"
+     "block_hash": "0x02cd444289ad059f5a9e5674b7df7766bca79b5ddc9f32c1eb72d36d68a4a7e3",
+     "extrinsic_hash": "0x7d7c7d1966c95609c05f47319525a32ec71deaf6a6578b2a6ae0c01a79d3ae8d"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 92,
+     "block": 225,
      "index": 3,
-     "block_hash": "0x81b29fa7e3c3168262a26574229b3f87bb05fb5d4bc0cdb54fe24dc9c650359e",
-     "extrinsic_hash": "0xdbd52710cd707b51f84e8fa743dfdfb358f3862ace7f2876c8d7ba1143337f56"
+     "block_hash": "0xa7f67eeac691a3ad4462a393ec28dde9d63f1ea1b93cf6d24d4edc7a379d61a2",
+     "extrinsic_hash": "0x59d8b1eec0620f968f8a5c9303774a029dce27a5916dd52d49ed3f02b0dfba48"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 101,
+     "block": 234,
      "index": 3,
-     "block_hash": "0x5ef08d0829ddbe45cbbc65634bf51acc563c0319a9ceacae9a461d6ab472fa0c",
-     "extrinsic_hash": "0x0742b75effd127347f27a820f0dbf929e653cce9e9e2a1817680591b251a4579"
+     "block_hash": "0xbeb28d959455da7254e724356cec72cad7ac20fb714451689aba8f4c2b07851e",
+     "extrinsic_hash": "0x59de8b3d57e2093e63a424a8ab23b86f74bc659975a11ba65c82d565e34e2f69"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 153,
+     "block": 286,
      "index": 3,
-     "block_hash": "0xcb42b6a7c833e961bc75ff1964b27de21ca300483fa394a020fc08e3bded5874",
-     "extrinsic_hash": "0xdd005a3196a1cd11991557d820bf410142cc755ac3e4d005fe184318a636e80f"
+     "block_hash": "0x1adac3a19ef9c6b2916cb50a92aa375c3dc52840957370afd0c26a675c59435c",
+     "extrinsic_hash": "0xb3da632d1d7e05dbe9c422b5e252f1bd1735513a7192d271c4444ba20893c1c9"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
-     "block": 162,
+     "block": 295,
      "index": 3,
-     "block_hash": "0x589d7727186ecfe24db8d377a14f5111e070e478b398a839fa6fdcccf48bd5d3",
-     "extrinsic_hash": "0x6ea9325b3cda7ff66cbf5ce0910451a8f94608faca3a5a5db1ca5a8e9f138fb5"
+     "block_hash": "0xaad13c0b6adcd4bc439d7c332219bb0d7e93fa1583a12da5466996175cfe32bb",
+     "extrinsic_hash": "0xdc005afd584409612689652c9a93cbc51904b14e41dd804d641b7ca4e2ce04d6"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
-     "block": 214,
+     "block": 347,
      "index": 3,
-     "block_hash": "0x53fd2a09d900f002782f47dcbc73af209b5d9a3767302a22d6abb4072b10764c",
-     "extrinsic_hash": "0x404531b5e8e537b213d4677864c96274c23b336926a7ecc9558131fa750be2c9"
+     "block_hash": "0x2769f6b09f6e9e1fd966c919d444c57c9a484e46c98e82c880126710be5792b7",
+     "extrinsic_hash": "0xa38586cba7e83574b8c66c223389e3577d014b646a013b0dbd2da6c05add4f11"
+    },
+    {
+     "call": "start_call",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 354,
+     "index": 2,
+     "block_hash": "0x67eada08afc006633691d3b2a3fbbd92c7cf1e854d6883f58b3bef4b77ce78ee",
+     "extrinsic_hash": "0x179a4a3d5942221d731a45b61c3d7735b62eb4b5e6355cb0c94b8134dee8adac"
     },
     {
      "call": "add_stake 10 TAO",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 222,
+     "block": 359,
      "index": 2,
-     "block_hash": "0xb42d5ed673eee9659ae9497b2b735ca876484f4238d5bf0f5165a91d5cd59826",
-     "extrinsic_hash": "0xda6bde9cf99ddeec2d5db8787aa64aa62b88776b81d862caa8dadb8823b7beff"
+     "block_hash": "0x988dff73fb4b07166f859abf19b8c30c1dceaf3801363679c38c1cd300b4b413",
+     "extrinsic_hash": "0x6f46b73e8469b9bf239a27bf40b26319d22c5e84c3b892d4ab4421a6f89719dd"
     },
     {
-     "call": "add_stake 134 TAO",
+     "call": "add_stake 227 TAO",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 230,
+     "block": 369,
      "index": 2,
-     "block_hash": "0xb11d246b793cf842b3dd37cdcca821de8fb744e5c08bde7f1c446657d70684a5",
-     "extrinsic_hash": "0xdeb8aab4d3747ed04fd78729bfd06cbde142b95980692890e1d073955670c9b8"
+     "block_hash": "0xf5bbdc2a820791b4c7cf5d2ac5efdb9e663962a308a136004d9d6ed2652f1163",
+     "extrinsic_hash": "0x02db3a97aae9ed6aa7d6b638b5b6db4ca239af42c2344204e5d77af75005fd0b"
     },
     {
-     "call": "add_stake 190 TAO",
+     "call": "add_stake 406 TAO",
      "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 239,
+     "block": 376,
      "index": 2,
-     "block_hash": "0x680a707c7b6ca000cfca759bc4d0bcbf0cd31f7b42f1cabf8e788f83f0ac717d",
-     "extrinsic_hash": "0x4abfce088215782594d03e44137d692ea772496a74c63c83560c04920d79153a"
+     "block_hash": "0xeb4bd794ba4449d6552525ad46dbb54a2b03039709c5fe116581ad852efa2b1d",
+     "extrinsic_hash": "0xffde882a5b3153c9d234d08ed007087a196df8867664731227ed499454f255fa"
     },
     {
-     "call": "add_stake 259 TAO",
+     "call": "add_stake 809 TAO",
      "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 248,
+     "block": 385,
      "index": 2,
-     "block_hash": "0x478e4b19867fbb7b76d707e212264809556c6c5dd910ed4d5afe621ced8b6048",
-     "extrinsic_hash": "0x0d220173ce898d3fc5269463592434abe847b9c92b81662f88a864c00c7b5ec0"
+     "block_hash": "0xeaa25063a0864df385d321b34d2d726710f3d71db629afac4aeaf4242baecf00",
+     "extrinsic_hash": "0x7d0599e1f59695d9a13d1ea197dd52547d4ef81921017aaadc99030a9098ed5c"
+    },
+    {
+     "call": "batch_all(add_stake_burn, remark)",
+     "signer": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+     "block": 428,
+     "index": 2,
+     "block_hash": "0xbd39a42e5496ff5f9d675c2b35640d54fb4a694a37fd055f4405c301f6fbc23e",
+     "extrinsic_hash": "0xc279bfa2ba0cb0039dec0a6fece1d39b28aa84262777cb82b35d2742f9dbb83a"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 252,
+     "block": 433,
      "index": 2,
-     "block_hash": "0x6402f2e73208cb350957a7a81b00c61c4e73603b6f4ae136d8f5fd0438fb1e68",
-     "extrinsic_hash": "0xf23944082a6f1b10185f17ba8ea1a516efc0e7a62b61f39858c9b4a7e42a548d"
+     "block_hash": "0x5721d0f33afc0e65d74fe23969b7f9d0bb41debf51c98c8bab4fb1d21414acc6",
+     "extrinsic_hash": "0x1fc21a6b534aeebeb2ab9b2f95957b6cd29be47a81d6839a57435f95db7ea5b7"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 258,
+     "block": 442,
      "index": 2,
-     "block_hash": "0x30b0bf5af76876482eb4b8b4dbaafd59f4f6cec50f9f227729a500d88adbbd85",
-     "extrinsic_hash": "0x575d8eb8e6e01379add81916ebb495dbfc6e8437bca2c8f57b04e35fa5337b4c"
+     "block_hash": "0xf607908da8d5cc75341aaeac49667cac0ee1f2fd4834a6aa4907cee3c69708a9",
+     "extrinsic_hash": "0x81fe8a8c4f7552e860d82036a135fb81c921084d4892852c0a9ba2f4b540e4d2"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 299,
+     "block": 506,
      "index": 2,
-     "block_hash": "0x5cd045ab62a7590cd7f9956096549615624751ee3764fdb3e036a51cb4074b2b",
-     "extrinsic_hash": "0xcba77df8e421d7696bd51bb7261503d5b7b5f7843ec8725295e6244ccec67247"
+     "block_hash": "0xef63aadb84ffe88100ebd7c4854e0617f4e01d22ddbae7fc03fbbbd94ead65fa",
+     "extrinsic_hash": "0x1066d6c5d68e73aed7adb3aa3180112b823a8e98201e3fe89d1ffe5e256dbc0b"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 306,
-     "index": 3,
-     "block_hash": "0xe21691a914dbb8efb9658cb96bd7e2acb8de5af59410803b6aea71f05f84eb27",
-     "extrinsic_hash": "0x46249f5d7c709ea759ca25427cb2d9a116db92cc05606a80bf9a49317d3c1f5b"
+     "block": 511,
+     "index": 2,
+     "block_hash": "0x7bbe48295402597501b180e4475318542916e7a8fbd268fb904b9154d4768095",
+     "extrinsic_hash": "0x2f6f4965048a7c82f516a04719cb990d032827601e5dfd36b521a8de8fbf2c61"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+     "block": 679,
+     "index": 2,
+     "block_hash": "0x4ca37216bf69058d2e38cb8c4a7e4d138eff2518c20f05a7c0f0be612f328361",
+     "extrinsic_hash": "0x481158f2f102628c3680dae10f66ec842cbd20e25afcc21ff6274e327abd175b"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+     "block": 685,
+     "index": 2,
+     "block_hash": "0x8760081bb3d023e667a27ab946f1537d8826d30f50c2638220fe30dd7dd200e6",
+     "extrinsic_hash": "0x0d149be537272f6e99eaac3f49465e6184fa76601084d3b46a224716624fbc47"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
+     "block": 690,
+     "index": 2,
+     "block_hash": "0xc5820c03d6356d6c63a16013f0b4d05aeb4f5ed705ed6e6316bc41bc9cd653c0",
+     "extrinsic_hash": "0x8d7841ce5c84580c3d072c6cefa96ac5d82f79d0f7107a289e8452fd7d4a6268"
     }
    ]
   },
   {
    "scenario": "one-liar",
    "netuid": 3,
-   "stake_targets_alpha": [
-    100,
-    100,
-    100
-   ],
+   "stake_targets_percent_of_pool": {
+    "validator-1": 20,
+    "validator-2": 20,
+    "validator-3": 20
+   },
    "lie": 1.0,
    "commit_reveal": false,
    "changed_settings": {
     "root": {
      "network_rate_limit": 0,
-     "admin_freeze_window": 0
+     "admin_freeze_window": 0,
+     "lock_reduction_interval": "1 while the subnet registers, then 100800 again"
     },
     "owner": {
      "commit_reveal_weights_enabled": false,
      "min_allowed_weights": 1
     }
    },
-   "seed_block": 1019,
-   "reveal_block": 1059,
+   "listing": {
+    "block": 1028,
+    "index": 2,
+    "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+    "rule": "bitmind_before_fix",
+    "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+    "tao": 109848313505,
+    "alpha": 19080689976,
+    "registration_cost": 1997162698676
+   },
+   "first_block": 1015,
+   "seed_block": 1096,
+   "reveal_block": 1136,
    "yuma3": true,
    "kappa": 32767,
    "validators": {
@@ -1020,6 +1136,18 @@
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 1028,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109848313505,
+       "alpha": 19080689976,
+       "registration_cost": 1997162698676
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -1029,20 +1157,32 @@
        65535
       ]
      ],
-     "visible_block": 1087,
+     "visible_block": 1185,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
-      "block": 1083,
-      "index": 3,
-      "block_hash": "0x6b33db6b24d57c7d3c2423d27923381d262b8d8103d393fbb1a8831d440a53ca",
-      "extrinsic_hash": "0x544828c61489ca0b3a56aa3637ef54074eda4c91bb979773598371f862d0bdee"
+      "block": 1180,
+      "index": 4,
+      "block_hash": "0xb9f6ab3d64f23fa74e52df5655b08d603a7995574ff54b56f77e3508c3aba81c",
+      "extrinsic_hash": "0x6fd47cd338eb9ef13ce02c0f9c28b0310f63386eb526531fea4f90d62ed204f2"
      }
     },
     "validator-2": {
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 1028,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109848313505,
+       "alpha": 19080689976,
+       "registration_cost": 1997162698676
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -1052,20 +1192,32 @@
        65535
       ]
      ],
-     "visible_block": 1091,
+     "visible_block": 1185,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
-      "block": 1084,
-      "index": 2,
-      "block_hash": "0x2c9a2fb1e8a1a60ce7ed79434c1413732fcaea0436939260b8ff18857a1a7af8",
-      "extrinsic_hash": "0x5500b2e4a1f2773ea77596572cb4faac13117038fedd171b8abdf482b69bbba9"
+      "block": 1180,
+      "index": 3,
+      "block_hash": "0xb9f6ab3d64f23fa74e52df5655b08d603a7995574ff54b56f77e3508c3aba81c",
+      "extrinsic_hash": "0x75a857cac7d2ad64a4f6fcd469afae0f9cb26fbde6d5f9b1a109cf42192a404c"
      }
     },
     "validator-3": {
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 1028,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109848313505,
+       "alpha": 19080689976,
+       "registration_cost": 1997162698676
+      }
+     ],
      "submitted": {
       "copycat": 1.0
      },
@@ -1075,29 +1227,29 @@
        65535
       ]
      ],
-     "visible_block": 1087,
+     "visible_block": 1185,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5ECwhMAkd2dyxpoWCdeg3J5RcyigcT3GmBGmGe1ybHwkVYSf",
-      "block": 1083,
+      "block": 1180,
       "index": 2,
-      "block_hash": "0x6b33db6b24d57c7d3c2423d27923381d262b8d8103d393fbb1a8831d440a53ca",
-      "extrinsic_hash": "0x17f7e2733fa15888978d6530e527f2290e1012d47a6bb06ce1802d98623baa81"
+      "block_hash": "0xb9f6ab3d64f23fa74e52df5655b08d603a7995574ff54b56f77e3508c3aba81c",
+      "extrinsic_hash": "0x8ca5942f24edfe71c15b90b40bc987694b75a22f935435a71e7b8135a4ac0bb9"
      }
     }
    },
    "report_sha256": {
-    "validator-1": "51af78657f5d55e0350ee247ede8018ac04326e366d555a2b0956a3b583057be",
-    "validator-2": "51af78657f5d55e0350ee247ede8018ac04326e366d555a2b0956a3b583057be",
-    "validator-3": "51af78657f5d55e0350ee247ede8018ac04326e366d555a2b0956a3b583057be"
+    "validator-1": "a5fb2237cd1e6af319baf37d63edf8cc3ed8db2696c6c4e9af77c688cae72f4f",
+    "validator-2": "a5fb2237cd1e6af319baf37d63edf8cc3ed8db2696c6c4e9af77c688cae72f4f",
+    "validator-3": "a5fb2237cd1e6af319baf37d63edf8cc3ed8db2696c6c4e9af77c688cae72f4f"
    },
    "epochs": [
     {
-     "block": 1102,
+     "block": 1189,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 504117193486,
+       "alpha_rao": 49265334273,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1108,29 +1260,100 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 117731862029,
+       "alpha_rao": 264011104849,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002792
+       "emission_rao": 2050015946
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 117732855648,
+       "alpha_rao": 264009944385,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020095
+       "emission_rao": 2050006941
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
+      },
+      "finder": {
+       "uid": 4,
+       "alpha_rao": 4100022890,
+       "active": false,
+       "permit": false,
+       "consensus": 65535,
+       "incentive": 65535,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 4100022890
+      },
+      "copycat": {
+       "uid": 5,
+       "alpha_rao": 0,
+       "active": false,
+       "permit": false,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
+      }
+     }
+    },
+    {
+     "block": 1199,
+     "uids": {
+      "owner": {
+       "uid": 0,
+       "alpha_rao": 51065288493,
+       "active": false,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
+      },
+      "validator-1": {
+       "uid": 1,
+       "alpha_rao": 266061120801,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 32767,
+       "emission_rao": 2050015950
+      },
+      "validator-2": {
+       "uid": 2,
+       "alpha_rao": 266059951323,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 32767,
+       "emission_rao": 2050006937
+      },
+      "validator-3": {
+       "uid": 3,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1164,11 +1387,11 @@
      }
     },
     {
-     "block": 1112,
+     "block": 1209,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 505917147706,
+       "alpha_rao": 52865242713,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1179,29 +1402,29 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 119781864824,
+       "alpha_rao": 268111136751,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002794
+       "emission_rao": 2050015948
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 119782875743,
+       "alpha_rao": 268109958263,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020093
+       "emission_rao": 2050006939
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1235,11 +1458,11 @@
      }
     },
     {
-     "block": 1122,
+     "block": 1219,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 507717101926,
+       "alpha_rao": 54665196933,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1250,29 +1473,29 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 121831867619,
+       "alpha_rao": 270161152701,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002794
+       "emission_rao": 2050015948
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 121832895838,
+       "alpha_rao": 270159965203,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020093
+       "emission_rao": 2050006939
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1306,11 +1529,11 @@
      }
     },
     {
-     "block": 1132,
+     "block": 1229,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 509517056146,
+       "alpha_rao": 56465151153,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1321,29 +1544,29 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 123881870412,
+       "alpha_rao": 272211168651,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002792
+       "emission_rao": 2050015948
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 123882915935,
+       "alpha_rao": 272209972143,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020095
+       "emission_rao": 2050006939
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1377,11 +1600,11 @@
      }
     },
     {
-     "block": 1142,
+     "block": 1239,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 511317010366,
+       "alpha_rao": 58265105373,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1392,29 +1615,29 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 125931873207,
+       "alpha_rao": 274261184601,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002794
+       "emission_rao": 2050015948
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 125932936030,
+       "alpha_rao": 274259979083,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020093
+       "emission_rao": 2050006939
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1448,11 +1671,11 @@
      }
     },
     {
-     "block": 1152,
+     "block": 1249,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 513116964586,
+       "alpha_rao": 60065059593,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1463,29 +1686,29 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 127981876000,
+       "alpha_rao": 276311200551,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002792
+       "emission_rao": 2050015948
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 127982956127,
+       "alpha_rao": 276309986023,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020095
+       "emission_rao": 2050006939
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1519,11 +1742,11 @@
      }
     },
     {
-     "block": 1162,
+     "block": 1259,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 514916918806,
+       "alpha_rao": 61865013813,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1534,29 +1757,29 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 130031878793,
+       "alpha_rao": 278361216503,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002792
+       "emission_rao": 2050015950
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 130032976224,
+       "alpha_rao": 278359992961,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020095
+       "emission_rao": 2050006937
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1590,11 +1813,11 @@
      }
     },
     {
-     "block": 1172,
+     "block": 1269,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 516716873026,
+       "alpha_rao": 63664968033,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1605,29 +1828,29 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 132081881586,
+       "alpha_rao": 280411232453,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002792
+       "emission_rao": 2050015948
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 132082996321,
+       "alpha_rao": 280409999901,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020095
+       "emission_rao": 2050006939
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1661,11 +1884,11 @@
      }
     },
     {
-     "block": 1182,
+     "block": 1279,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 518516827246,
+       "alpha_rao": 65464922253,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -1676,29 +1899,29 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 134131884379,
+       "alpha_rao": 282461248405,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050002792
+       "emission_rao": 2050015950
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 134133016418,
+       "alpha_rao": 282460006839,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
        "dividends": 32767,
-       "emission_rao": 2050020095
+       "emission_rao": 2050006937
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 112153317980,
+       "alpha_rao": 286515138770,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -1730,272 +1953,269 @@
        "emission_rao": 0
       }
      }
-    },
-    {
-     "block": 1192,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 520316781466,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 136181887172,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 32767,
-       "emission_rao": 2050002792
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 136183036515,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 32767,
-       "emission_rao": 2050020095
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 112153317980,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 45100251790,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
     }
    ],
    "extrinsics": [
     {
      "call": "transfer 1000 TAO",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 483,
+     "block": 699,
      "index": 2,
-     "block_hash": "0x584730b017562130d884e3fd5715e595b7a736c64626333338ee6181709dfd0f",
-     "extrinsic_hash": "0x79651518d4f6afaba5c8c47b20d2972f5b5bc4802a69b5f27279241175206ac1"
+     "block_hash": "0x2096dc8e486133bd6c9d851b14c5a9fcff195ceb5eaf9590ae2ae9294498d446",
+     "extrinsic_hash": "0x61c0c1a450ebbde246b77dc684a07a3f42156d574418feab33d69e630032d864"
     },
     {
      "call": "transfer 1000 TAO",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 489,
+     "block": 707,
      "index": 2,
-     "block_hash": "0xecda7d67e9b3340c6acab30bac5505847b13ce909835e6be5800d2a3f7337069",
-     "extrinsic_hash": "0xf9720a13bc645e9506cf65347708325826235ae3421ac6eda2eccc0ff0f67412"
+     "block_hash": "0xb8fa634612524626b97e9385a63a628eba48cdaa4577557024b0e3da495c9198",
+     "extrinsic_hash": "0x68ce2ddc2243d4a26de179a2c065188da72a34fa8e5f3350404f5182b42b1ef8"
+    },
+    {
+     "call": "transfer 1000 TAO",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 716,
+     "index": 2,
+     "block_hash": "0x8d6822e9b179d0d4d889594c0a834d75fef578a2cfd37bfdda2019db61c917d0",
+     "extrinsic_hash": "0x87ded5cf6052792afacc4cc8e1bd5c45af75957f311ed2b28c6e7e336efa87f5"
     },
     {
      "call": "sudo network_rate_limit=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 499,
+     "block": 724,
      "index": 2,
-     "block_hash": "0xfad430d921e47df64041b92513629f3f44f90bb4c975d6f5c3faa77b7961e262",
-     "extrinsic_hash": "0x67d6136c3588c5a0d8314538b8951fd817a0d908d89ce6128174214d04e87d3e"
+     "block_hash": "0x6c0873984b9f8fc0bcdf177a0a954e50b596d3f1514a79aa3051da0ff25f870b",
+     "extrinsic_hash": "0xa01910c3909ced23a435188795017739a62ecea8d81570e7549483ad910e7b05"
     },
     {
      "call": "sudo admin_freeze_window=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 506,
+     "block": 729,
      "index": 2,
-     "block_hash": "0x41a0bb4740d7fbd6f64f9f42a5869548925eae7d58272dce27680d45345ff96d",
-     "extrinsic_hash": "0x4fff9a2997eb8771545977f4f51dac2fd8d15bab2d8ee490fa702cd173f45291"
+     "block_hash": "0x113b48933268463786ee96e91293b63b378063aa3fadb823dadcfa42b3b9238e",
+     "extrinsic_hash": "0x658f14424f4435aa6ab460be2772f1c08fe00801f1eadef5951e913078405bb9"
+    },
+    {
+     "call": "sudo lock_reduction_interval=1",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 737,
+     "index": 2,
+     "block_hash": "0x21408e4c141ce6e7bc30321e98e7fd368e41216a0b9d60fd1a7a4c4660591229",
+     "extrinsic_hash": "0xeec7ad886f1987e9d8a76fcae71be61adffc8367ff4f5847ca9dc3a9c7be50dc"
     },
     {
      "call": "register_network",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 515,
+     "block": 742,
      "index": 2,
-     "block_hash": "0xfbbb0d46c5e87935d8d8b8917d9b5836819db4ee0d7ecd5625b36f4a3870625c",
-     "extrinsic_hash": "0xc40fbcae2b31f6fa7bf4f80810b9ddce5a4d032802a4a1ae503972eac1c45438"
+     "block_hash": "0x4fb9457545e5922ef78ccd6f7ebbc51899b9349a5e71755a0744d9061847d802",
+     "extrinsic_hash": "0xfb14bf3a81e03e9e274f591ea412ae5d26dd5d7b9fca31636ff78413911ed0af"
+    },
+    {
+     "call": "sudo lock_reduction_interval=100800",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 750,
+     "index": 2,
+     "block_hash": "0xfcc3786811e6692b7fb5eeb3a39c582f9f3d7a21e4d49c0921d0c12fcef0b13e",
+     "extrinsic_hash": "0x89a964512d471130cd218bead27ecc5b01738c90c1eebe4a5dd57890dccf05c1"
     },
     {
      "call": "owner commit_reveal_weights_enabled=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 524,
+     "block": 755,
      "index": 2,
-     "block_hash": "0x9e31096e15ce4415821c7521f1aca427244f2de0a5ae8cd9dc3e46f807de25a8",
-     "extrinsic_hash": "0xb758ee8ba9a7eb68f9c34523dbd7a2b76bd35eec6111b14efd916b0edc4c29fe"
+     "block_hash": "0xc969f9c2adea10b045c41eeb164f2ec7af7ce3d79e50b50d701e305ada52cd06",
+     "extrinsic_hash": "0x162c8581f7ecf9bd4d61da5691bf4dccbb064b641373702dab5fff67de6bdf52"
     },
     {
      "call": "owner min_allowed_weights=1",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 533,
+     "block": 764,
      "index": 2,
-     "block_hash": "0x4bd3b4e818fba891c12eb76e74c134209855311487b790a3b4427611c1fef5d1",
-     "extrinsic_hash": "0xbec8b6670376f30545133f321c3213dd63eeb99e960a8e44283147030f97ae13"
-    },
-    {
-     "call": "start_call",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 541,
-     "index": 2,
-     "block_hash": "0xd199901d5160a46cfa023fe3b1b876bcf6d18227b2cde26f7cfa75c59edd5f6e",
-     "extrinsic_hash": "0xde9abd41e24544f856381485ad9416ac1406a55b72703d147a9270cbd3da3765"
+     "block_hash": "0xaf7958cb527049155d1f3a0c1aa8c7a6c5823613da701a774d163bd973c80b74",
+     "extrinsic_hash": "0xc0869939deaa8e77e766a78e84b9be574c8da86f88ab348768c52690166f3d03"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 552,
+     "block": 817,
      "index": 3,
-     "block_hash": "0xc2eab043eff5658f5f14a1ff979324754cae863cd809f12318abd91c52dba4b2",
-     "extrinsic_hash": "0x2d42ffbf926f6d9c9c5ce27e03f577ea2a772bc7919fe832860c1b149b5f2ec5"
+     "block_hash": "0x5c2cb4999fb6773e3b369bbfeaa4e400e149bc7c6cf172a4109a96fd16d5133f",
+     "extrinsic_hash": "0x65c18e748a42cc7c98c4092a3ec0193b3b24c0908e63b06e0456729c9609fb73"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 625,
+     "block": 826,
      "index": 3,
-     "block_hash": "0x95127aa5504e6110404c0719cd73574efef95bb46243c86051439a83fb7a1185",
-     "extrinsic_hash": "0xf045e487b973303221c68a07dffeed9d44178f15228d00e1bd099b317f6502fa"
+     "block_hash": "0xdfb629fd6b407ed82185236ec7ffcfee61e0dbfae94532da44043ddbaa6eaac8",
+     "extrinsic_hash": "0xb66a9a69e0f7a73722adbc3dfafe675788536057cb60f51a0252a47b7112d484"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 634,
+     "block": 878,
      "index": 3,
-     "block_hash": "0x78384be9f7b70e5416bf3a8fa9369c2aba75505bf614469e3d79b37bc2a04598",
-     "extrinsic_hash": "0xf59a239146ce846ada63ce9e21f599d5fcc5bd4a41638e8f8a79a3e0e76f2d1d"
+     "block_hash": "0x6c405da5770f2f66627c4381df771ca527dc2cbeb3af39657ae29b64e3f92ff4",
+     "extrinsic_hash": "0x1bfb5d735f222d20a594f5d64c784c1704c9cb291ddf460f452d6b558f9605b9"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
-     "block": 852,
+     "block": 887,
      "index": 3,
-     "block_hash": "0x89f415167efdfb21a8d61393719a38c93972c6cfee14e1e4c26318d94994285c",
-     "extrinsic_hash": "0xc1a69cac08ec4e3e7b4c93c2790206920d8938660ea1c20ba4066b2f4b5782d8"
+     "block_hash": "0x71109139e20773926beb7ec4094c6594891fbb4f896abf830e08b067e494125f",
+     "extrinsic_hash": "0x68084e509b73be75f1829801ae7980525dfc9eaa162be15b5b69111cbaa3faac"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
-     "block": 951,
+     "block": 939,
      "index": 3,
-     "block_hash": "0x2b9c2e944e32e11f25efb25decacd2aba3bc3cdd460a7227d02b1d61f35a6187",
-     "extrinsic_hash": "0xe6b33e1918633c3ad36b858091315b945fd62c86cbd08fafb1a92f368e858711"
+     "block_hash": "0xdd48c3954d7a2cd22ae71a9d9d2f02e79eada422583834a099e7a387a26d199a",
+     "extrinsic_hash": "0xa82a8040419f459e89ae160a52fa7cd25d4c6ddec47cf7e70685b3a0724c1fc0"
+    },
+    {
+     "call": "start_call",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 946,
+     "index": 2,
+     "block_hash": "0x69bf53cbc3ea495723894c00760e23c45eaa79cbd02e553400fa5d9b02e33571",
+     "extrinsic_hash": "0xedd82acadd8b3f279888f9df32a17a25a0f5d3c45aa79ce1b3164b513d78d056"
     },
     {
      "call": "add_stake 10 TAO",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 955,
-     "index": 3,
-     "block_hash": "0x43c9af7eed71e4133ef88aa9f5ff0d64c96fa2f8fc6193c774c252317782b82e",
-     "extrinsic_hash": "0x7ecf766fb3aec322be7d9773df7e8d7fdc6aa18f9ab7660331e9426c928d9fa3"
+     "block": 951,
+     "index": 2,
+     "block_hash": "0xade32607fbf4b05a8bf816dd2ccf6292ceee861cca91bcc1e014b753facb9579",
+     "extrinsic_hash": "0x0f3123bc965bfb1114d9a6eee36f2424a6d8eab7dc43ab3cdc40c640efb2a76f"
     },
     {
-     "call": "add_stake 289 TAO",
+     "call": "add_stake 227 TAO",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 963,
+     "block": 960,
      "index": 2,
-     "block_hash": "0xcffd500da8563794225f475707b70a49d04cd2e4f2aeb985e18d19ca560618fc",
-     "extrinsic_hash": "0xb635f5af85a42f77e6b7623f0c8bdd3813d603fbc33cc3af6d0db2bf9881752d"
+     "block_hash": "0x9a3d969a2a7dcb36672a3b248858a58d03cbc13f8fc13414c778fd5240ceb946",
+     "extrinsic_hash": "0xdcaecab986708523f8181f4ffda88cb7e774cd6435a86f2d5373d8d5790eda8f"
     },
     {
-     "call": "add_stake 404 TAO",
+     "call": "add_stake 403 TAO",
      "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 969,
-     "index": 3,
-     "block_hash": "0x2681169c4cd7bbfbbef3b768f8e76dc3c1dd39f316e72fa61ed092d9821e2861",
-     "extrinsic_hash": "0xbc7b8f59df2f107a3a71dc22459b48344109c56acc0fa8510fa82377fc975eb9"
+     "block": 968,
+     "index": 2,
+     "block_hash": "0x2198d7e3640e868c939d638a99f51fd4aa0d3cd3bf2cea591892824a4f08ab9c",
+     "extrinsic_hash": "0xc076040740c3845f1d9481151f17bca9205001b89b065ac52df8e13b7ea9b736"
     },
     {
-     "call": "add_stake 573 TAO",
+     "call": "add_stake 789 TAO",
      "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 976,
+     "block": 977,
      "index": 2,
-     "block_hash": "0x0a9134b2709169fa4d569ea05601eb6d7aa41be27b65cba790c9210829b246ce",
-     "extrinsic_hash": "0x2147f5e5a0b07e2a6ee799528e3512ecab66a15421f4ec18518019980d5a8156"
+     "block_hash": "0x1ac0e62931493005e35ae40652cc8784c4b16cd14c43ffead3ad6182f9e517b0",
+     "extrinsic_hash": "0x622c272c9b9147f09e6e6c2957a98238bd2d7198e3a239cb01a8e5e6eeb10215"
     },
     {
-     "call": "Commitments.set_commitment",
-     "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 984,
-     "index": 2,
-     "block_hash": "0x96f8055ba83cfd245e0fd362f532903a680f8df7722033ae8047e1ec2d3a36b4",
-     "extrinsic_hash": "0x363e674a97644fe5f50f7793a3402244f2c62647c036b4955c20a90b7834d0e5"
-    },
-    {
-     "call": "Commitments.set_commitment",
-     "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 1016,
-     "index": 2,
-     "block_hash": "0x3355dc3dd6f7a8eb5c79e5715d24058027e82de8620fda37c1a405dd5c18c448",
-     "extrinsic_hash": "0xb3825466017e5675150a4b1d7f12a0ec33a416a89c56dc524d0195b116d60ca4"
-    },
-    {
-     "call": "Commitments.set_commitment",
-     "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
+     "call": "batch_all(add_stake_burn, remark)",
+     "signer": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
      "block": 1028,
      "index": 2,
-     "block_hash": "0x1ca2512c23fbcefc1ba4bda01e3228689e7ae53adf7e891c2ac2d910cac21d26",
-     "extrinsic_hash": "0xdb342ddb67c902e2db96ef8a43df8060bc36e912741ea06176a80294b0ef07bd"
+     "block_hash": "0x71f331d66f0201401d494e1c5e4abab31c467a840c140a13a5af22d00ad8365f",
+     "extrinsic_hash": "0xd42c8f70f9ba5e060ec1f99201e909a20a17fbc19836ea67b70ee428b25f868e"
+    },
+    {
+     "call": "Commitments.set_commitment",
+     "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
+     "block": 1034,
+     "index": 2,
+     "block_hash": "0x785135503997b0832dd0cef4ca78ecb6db319b8fe56e0507019b0e46d5c6c4fd",
+     "extrinsic_hash": "0x0af4d2e76c59aebebbde84e47697ded4cb292b92ccb83984f02125de58deb14c"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 1037,
+     "block": 1042,
      "index": 2,
-     "block_hash": "0x114b44f1c65fc2a10c0a9e41b120af425b317446e52a01585dc76a40475e22d3",
-     "extrinsic_hash": "0x61de07b7518f3758f95d4e1a53f8d7cc65a12936904e68b3a6fe6ffb130ca96d"
+     "block_hash": "0x16dbd73bfdbeb365563de7847061870860723c98a390894c8e56d13768b5594a",
+     "extrinsic_hash": "0xc0543f7abda32eb8d7e1b260c687318653fe236a7cba558682a816671c079b44"
+    },
+    {
+     "call": "Commitments.set_commitment",
+     "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
+     "block": 1107,
+     "index": 2,
+     "block_hash": "0x6e904d085750cd05a5a45d2c578c2f5e476b5bfb5db946e8068836b3c7488598",
+     "extrinsic_hash": "0x7639c15b89db8c00d0d0972994e44a5510063bcb55cce94f2ff88b5cfe2b55fb"
+    },
+    {
+     "call": "Commitments.set_commitment",
+     "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
+     "block": 1112,
+     "index": 2,
+     "block_hash": "0xe53f3658e79f2dfb50645df63936f535f639f3be723342646859b45a58093d21",
+     "extrinsic_hash": "0x7ecab40ab1269a9f9ac03f3100db6f77b4bd350039f7602e07d852cde1ef04e1"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+     "block": 1280,
+     "index": 2,
+     "block_hash": "0x06dfaa3f780bfe224d9a98d257f107f4303f57063d7c0da4f6f148d0b18d3b1c",
+     "extrinsic_hash": "0xd8b79f92fb1831ddee001f76fae3aea48da35521f196967bf97292e095ccc131"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+     "block": 1286,
+     "index": 2,
+     "block_hash": "0x9817de30678fe39deace5c658921e24c4b52935f5d9ba241a4ce807c02746970",
+     "extrinsic_hash": "0xe85498d7fe4dbde243ae4daa66eb4917fc78153bbdcd0cb4b42538382e83f6e8"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
+     "block": 1295,
+     "index": 2,
+     "block_hash": "0x71ab8d43b2e28aba511ed81d36cda631b0c66d40d70b6190cb13dc28ae7be51b",
+     "extrinsic_hash": "0xfb758edad788245ce94ea398238552c30be9fc3134748004cecbb40829364e26"
     }
    ]
   },
   {
    "scenario": "half-lie",
    "netuid": 4,
-   "stake_targets_alpha": [
-    100,
-    100,
-    100
-   ],
+   "stake_targets_percent_of_pool": {
+    "validator-1": 20,
+    "validator-2": 20,
+    "validator-3": 20
+   },
    "lie": 0.5,
    "commit_reveal": false,
    "changed_settings": {
     "root": {
      "network_rate_limit": 0,
-     "admin_freeze_window": 0
+     "admin_freeze_window": 0,
+     "lock_reduction_interval": "1 while the subnet registers, then 100800 again"
     },
     "owner": {
      "commit_reveal_weights_enabled": false,
      "min_allowed_weights": 1
     }
    },
-   "seed_block": 1424,
-   "reveal_block": 1464,
+   "listing": {
+    "block": 1538,
+    "index": 2,
+    "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+    "rule": "bitmind_before_fix",
+    "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+    "tao": 109903422627,
+    "alpha": 17103018255,
+    "registration_cost": 1998134920808
+   },
+   "first_block": 1523,
+   "seed_block": 1604,
+   "reveal_block": 1644,
    "yuma3": true,
    "kappa": 32767,
    "validators": {
@@ -2003,6 +2223,18 @@
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 1538,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109903422627,
+       "alpha": 17103018255,
+       "registration_cost": 1998134920808
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -2012,20 +2244,32 @@
        65535
       ]
      ],
-     "visible_block": 1502,
+     "visible_block": 1691,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
-      "block": 1495,
+      "block": 1687,
       "index": 2,
-      "block_hash": "0x20a930299a35feebfadbf15b92e506ca3bece78015f6b26b3dae749e1d56ea39",
-      "extrinsic_hash": "0x503e7ec630e015be2c13c4f45b2d4aa4f77f812d039b59c2f15ac364c62ecf84"
+      "block_hash": "0x0bf7f1051cb73601856019851c41e9cfb289411b3dd0733dc10d3e6d634dac7a",
+      "extrinsic_hash": "0xd9def9a2737acc3ecb8a6339b6d137d9c721ee51aacb62e58b10dcb6f57e7703"
      }
     },
     "validator-2": {
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 1538,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109903422627,
+       "alpha": 17103018255,
+       "registration_cost": 1998134920808
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -2035,20 +2279,32 @@
        65535
       ]
      ],
-     "visible_block": 1498,
+     "visible_block": 1695,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
-      "block": 1494,
-      "index": 4,
-      "block_hash": "0xb5a6e5b5b415c1a50ed8210cc53345429f0539dc89efc1d97d7da3872ee876fb",
-      "extrinsic_hash": "0x789841d63ff78c1a5f6e88fdfee3505f364889915218a610fcba0baa9e1280c4"
+      "block": 1688,
+      "index": 3,
+      "block_hash": "0xe618c6476b6205b8f406a7e040cc6115c3702443760cff5669900d7e3d6da31c",
+      "extrinsic_hash": "0x589aae247df649ef5482bb5588e7d5013dcb7b2020ade236687c0652fdb5e80d"
      }
     },
     "validator-3": {
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 1538,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109903422627,
+       "alpha": 17103018255,
+       "registration_cost": 1998134920808
+      }
+     ],
      "submitted": {
       "finder": 0.5,
       "copycat": 0.5
@@ -2063,29 +2319,29 @@
        65535
       ]
      ],
-     "visible_block": 1498,
+     "visible_block": 1695,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5ECwhMAkd2dyxpoWCdeg3J5RcyigcT3GmBGmGe1ybHwkVYSf",
-      "block": 1494,
-      "index": 3,
-      "block_hash": "0xb5a6e5b5b415c1a50ed8210cc53345429f0539dc89efc1d97d7da3872ee876fb",
-      "extrinsic_hash": "0x81054c0ec0fc3e3e5cb712c4d795f335acb109e25b29c10bdd02d41db3d9e78d"
+      "block": 1688,
+      "index": 2,
+      "block_hash": "0xe618c6476b6205b8f406a7e040cc6115c3702443760cff5669900d7e3d6da31c",
+      "extrinsic_hash": "0x6606fab60b4804a5d436625864edffe4df7306995251b6c316c89c954eb1f380"
      }
     }
    },
    "report_sha256": {
-    "validator-1": "c8f6866093c3e39e4f82252455b9951cb77ae8a120d95f99792f30fe0e9ed046",
-    "validator-2": "c8f6866093c3e39e4f82252455b9951cb77ae8a120d95f99792f30fe0e9ed046",
-    "validator-3": "c8f6866093c3e39e4f82252455b9951cb77ae8a120d95f99792f30fe0e9ed046"
+    "validator-1": "d1cb507c531ee89fc1dc71d457e086788f664fa3f47fecfc86f95f42bdcadf02",
+    "validator-2": "d1cb507c531ee89fc1dc71d457e086788f664fa3f47fecfc86f95f42bdcadf02",
+    "validator-3": "d1cb507c531ee89fc1dc71d457e086788f664fa3f47fecfc86f95f42bdcadf02"
    },
    "epochs": [
     {
-     "block": 1513,
+     "block": 1706,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 134739038969,
+       "alpha_rao": 58393257269,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2096,36 +2352,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 124084662398,
+       "alpha_rao": 260177518932,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24904,
-       "emission_rao": 1558104275
+       "dividends": 26745,
+       "emission_rao": 1673247224
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 119175072401,
+       "alpha_rao": 250278211208,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 23919,
-       "emission_rao": 1496455613
+       "dividends": 25727,
+       "emission_rao": 1609583040
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 165484063094,
+       "alpha_rao": 253335831319,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16710,
-       "emission_rao": 1045462999
+       "dividends": 13062,
+       "emission_rao": 817192623
       },
       "finder": {
        "uid": 4,
@@ -2152,11 +2408,11 @@
      }
     },
     {
-     "block": 1523,
+     "block": 1716,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 136538993189,
+       "alpha_rao": 60193211489,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2167,36 +2423,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 125645256705,
+       "alpha_rao": 261851832134,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24944,
-       "emission_rao": 1560594305
+       "dividends": 26762,
+       "emission_rao": 1674313200
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 120673919523,
+       "alpha_rao": 251888819668,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 23957,
-       "emission_rao": 1498847120
+       "dividends": 25744,
+       "emission_rao": 1610608458
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 166524644555,
+       "alpha_rao": 254150932547,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16632,
-       "emission_rao": 1040581460
+       "dividends": 13028,
+       "emission_rao": 815101227
       },
       "finder": {
        "uid": 4,
@@ -2223,11 +2479,11 @@
      }
     },
     {
-     "block": 1533,
+     "block": 1726,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 138338947409,
+       "alpha_rao": 61993165709,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2238,36 +2494,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 127208310544,
+       "alpha_rao": 263527206672,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24983,
-       "emission_rao": 1563053837
+       "dividends": 26779,
+       "emission_rao": 1675374536
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 122175128863,
+       "alpha_rao": 253500449083,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 23995,
-       "emission_rao": 1501209339
+       "dividends": 25760,
+       "emission_rao": 1611629413
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 167560404266,
+       "alpha_rao": 254963951484,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16555,
-       "emission_rao": 1035759710
+       "dividends": 12995,
+       "emission_rao": 813018936
       },
       "finder": {
        "uid": 4,
@@ -2294,11 +2550,11 @@
      }
     },
     {
-     "block": 1543,
+     "block": 1736,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 140138901629,
+       "alpha_rao": 63793119929,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2309,36 +2565,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 128773804843,
+       "alpha_rao": 265203646963,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 25022,
-       "emission_rao": 1565494298
+       "dividends": 26796,
+       "emission_rao": 1676440289
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 123678682109,
+       "alpha_rao": 255113103702,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24032,
-       "emission_rao": 1503553245
+       "dividends": 25776,
+       "emission_rao": 1612654617
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 168591379611,
+       "alpha_rao": 255774879464,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16479,
-       "emission_rao": 1030975344
+       "dividends": 12961,
+       "emission_rao": 810927979
       },
       "finder": {
        "uid": 4,
@@ -2365,11 +2621,11 @@
      }
     },
     {
-     "block": 1553,
+     "block": 1746,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 141938855849,
+       "alpha_rao": 65593074149,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2380,36 +2636,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 130341680955,
+       "alpha_rao": 266881123486,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 25061,
-       "emission_rao": 1567876110
+       "dividends": 26812,
+       "emission_rao": 1677476521
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 125184522923,
+       "alpha_rao": 256726755124,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24069,
-       "emission_rao": 1505840812
+       "dividends": 25792,
+       "emission_rao": 1613651420
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 169617685575,
+       "alpha_rao": 256583774409,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16404,
-       "emission_rao": 1026305963
+       "dividends": 12929,
+       "emission_rao": 808894944
       },
       "finder": {
        "uid": 4,
@@ -2436,11 +2692,11 @@
      }
     },
     {
-     "block": 1563,
+     "block": 1756,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 143738810069,
+       "alpha_rao": 67393028369,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2451,36 +2707,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 131911909708,
+       "alpha_rao": 268559631093,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 25098,
-       "emission_rao": 1570228751
+       "dividends": 26829,
+       "emission_rao": 1678507605
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 126692623293,
+       "alpha_rao": 258341398399,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24105,
-       "emission_rao": 1508100368
+       "dividends": 25808,
+       "emission_rao": 1614643274
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 170639379342,
+       "alpha_rao": 257390646417,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16330,
-       "emission_rao": 1021693766
+       "dividends": 12897,
+       "emission_rao": 806872007
       },
       "finder": {
        "uid": 4,
@@ -2507,11 +2763,11 @@
      }
     },
     {
-     "block": 1573,
+     "block": 1766,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 145538764289,
+       "alpha_rao": 69192982589,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2522,36 +2778,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 133484480203,
+       "alpha_rao": 270239179557,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 25136,
-       "emission_rao": 1572570493
+       "dividends": 26845,
+       "emission_rao": 1679548462
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 128202972751,
+       "alpha_rao": 259957042931,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24141,
-       "emission_rao": 1510349456
+       "dividends": 25824,
+       "emission_rao": 1615644530
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 171656482279,
+       "alpha_rao": 258195476311,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16257,
-       "emission_rao": 1017102935
+       "dividends": 12864,
+       "emission_rao": 804829893
       },
       "finder": {
        "uid": 4,
@@ -2578,11 +2834,11 @@
      }
     },
     {
-     "block": 1583,
+     "block": 1776,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 147338718509,
+       "alpha_rao": 70992936809,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2593,36 +2849,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 135059351395,
+       "alpha_rao": 271919752645,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 25172,
-       "emission_rao": 1574871190
+       "dividends": 26862,
+       "emission_rao": 1680573086
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 129715531874,
+       "alpha_rao": 261573673097,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24176,
-       "emission_rao": 1512559121
+       "dividends": 25840,
+       "emission_rao": 1616630165
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 172669074854,
+       "alpha_rao": 258998295947,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16185,
-       "emission_rao": 1012592574
+       "dividends": 12832,
+       "emission_rao": 802819635
       },
       "finder": {
        "uid": 4,
@@ -2649,11 +2905,11 @@
      }
     },
     {
-     "block": 1593,
+     "block": 1786,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 149138672729,
+       "alpha_rao": 72792891029,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2664,36 +2920,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 136636501258,
+       "alpha_rao": 273601349754,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 25209,
-       "emission_rao": 1577149861
+       "dividends": 26878,
+       "emission_rao": 1681597107
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 131230279510,
+       "alpha_rao": 263191288324,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24211,
-       "emission_rao": 1514747635
+       "dividends": 25856,
+       "emission_rao": 1617615225
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 173677200245,
+       "alpha_rao": 259799106501,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16113,
-       "emission_rao": 1008125390
+       "dividends": 12800,
+       "emission_rao": 800810553
       },
       "finder": {
        "uid": 4,
@@ -2720,11 +2976,11 @@
      }
     },
     {
-     "block": 1603,
+     "block": 1796,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 150938626949,
+       "alpha_rao": 74592845249,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -2735,36 +2991,36 @@
       },
       "validator-1": {
        "uid": 1,
-       "alpha_rao": 138215899398,
+       "alpha_rao": 275283962714,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 25245,
-       "emission_rao": 1579398138
+       "dividends": 26894,
+       "emission_rao": 1682612958
       },
       "validator-2": {
        "uid": 2,
-       "alpha_rao": 132747186467,
+       "alpha_rao": 264809880752,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 65535,
-       "dividends": 24246,
-       "emission_rao": 1516906956
+       "dividends": 25871,
+       "emission_rao": 1618592427
       },
       "validator-3": {
        "uid": 3,
-       "alpha_rao": 174680918038,
+       "alpha_rao": 260597924003,
        "active": true,
        "permit": true,
        "consensus": 0,
        "incentive": 0,
        "validator_trust": 32767,
-       "dividends": 16043,
-       "emission_rao": 1003717792
+       "dividends": 12768,
+       "emission_rao": 798817501
       },
       "finder": {
        "uid": 4,
@@ -2795,195 +3051,263 @@
     {
      "call": "transfer 1000 TAO",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1196,
+     "block": 1304,
      "index": 2,
-     "block_hash": "0x8ec7ac877aa3469ce699a5d7ee7e29c5e557ada13aea75ed61d73213601d5916",
-     "extrinsic_hash": "0xbcf5fb0648d5402f00c85173b9d73927ebd6b6c442dcbe61ec2e749a79fd9913"
+     "block_hash": "0x2aa539462d0d13b449ccb43c21961d131a2b27041153e03e2df3f6fd93e711eb",
+     "extrinsic_hash": "0x8abab43abe1349a700c720a036688c83b2e22198edaf19e0d08b307d9eb7f4b4"
     },
     {
      "call": "transfer 1000 TAO",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1202,
+     "block": 1312,
      "index": 2,
-     "block_hash": "0x3d34db9278997d436d42a4fa27c115882c91cf336d3e460854d1e1ea90a969a6",
-     "extrinsic_hash": "0x2d65f6f96e20e600e38ccfa0c99b60978e952dfd0cc37027c527454c4fd9e282"
+     "block_hash": "0x4845110acd46308547aeaf485af730aa34860ecffbaed2f2603ca58771fde8ff",
+     "extrinsic_hash": "0x0beab57dde7243cf21e42f6d5abd4610223e9b0ffd995a5e5adf28bc75aedf87"
+    },
+    {
+     "call": "transfer 1000 TAO",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 1320,
+     "index": 2,
+     "block_hash": "0xc8ddd73d38f51d43e68807b1d24515a2b801f3d7b26146ad76b5723b80d25b16",
+     "extrinsic_hash": "0xb43ed361d918895d4e6bbad2fdc038640f9402fc6de3fb7b1225669bc975e03b"
     },
     {
      "call": "sudo network_rate_limit=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1210,
+     "block": 1328,
      "index": 2,
-     "block_hash": "0xf7aacc839b3d370703cc86f6b0d9ebdcc152f3a90cfcd3335ca3bacd33c87c97",
-     "extrinsic_hash": "0xcab38031dea0bcaf10695ab728f3aacf95c212f0883263059e229539773f9d19"
+     "block_hash": "0x4f703f7f7911a7e99b078ab3799bafb067b2348337ce6b83118fdd4962ece769",
+     "extrinsic_hash": "0xe2a1e89e1c8c2c54772116f1e31fbda9edca98b749decb1d43d670e76cb05d72"
     },
     {
      "call": "sudo admin_freeze_window=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1219,
+     "block": 1333,
      "index": 2,
-     "block_hash": "0x9323b03cf8a06b683bb5c7ccdb2350bc14918bc225abc3deea813f7faf6f88dc",
-     "extrinsic_hash": "0x5313317e37e579d15d7c3832aadf88f7d50f2c4dfbfd7e952f8ce81cd9a01fd7"
+     "block_hash": "0x82558b798cebef372ae7ab1fec79078bd8df3709ba61357a95a5293e632d50ff",
+     "extrinsic_hash": "0xcf56bf56e6d71a160228f21a58bf08025e61d665e80141eb1199fe72a8461372"
+    },
+    {
+     "call": "sudo lock_reduction_interval=1",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 1342,
+     "index": 2,
+     "block_hash": "0xa5f9dda5f1a6ff6fd8d814f04d9580487eab29b9f48d651630dceb1a0fb0ea4d",
+     "extrinsic_hash": "0x388965aacc650acff23a546252e609ecbe25ca05e48ab7c3417f78070df65ff9"
     },
     {
      "call": "register_network",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1227,
+     "block": 1350,
      "index": 2,
-     "block_hash": "0x3c88e470e66fc5094f976f43731dc329ec785d5c0d3e3d96527bae81fdec7752",
-     "extrinsic_hash": "0xb5d0d65eb9df95d269b7579aa8b2868423aa3a594361f19df75dbc8f1ddce73d"
+     "block_hash": "0x0b656e11dcd743a5e6b00b8ab85407328ef28b7c84c7aa8e5e9e57996db77410",
+     "extrinsic_hash": "0x0024693f183eaef859a0a9c5a4b85f6db3637c3fd07b29e9f98a4a5f451b30ae"
+    },
+    {
+     "call": "sudo lock_reduction_interval=100800",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 1355,
+     "index": 2,
+     "block_hash": "0x230b1abf9fcd481e052347c7c93250f5988b2f352df9e881a8c1cb27544d361e",
+     "extrinsic_hash": "0xa7f6170fff5f59a7595115af02108589f10897ee0eb07f80b66dbf2dc8c6c906"
     },
     {
      "call": "owner commit_reveal_weights_enabled=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1235,
+     "block": 1363,
      "index": 2,
-     "block_hash": "0x0cdc3827daf52dc26e10bec7c3756be6343a33a536dd25c47d3fd21f22029066",
-     "extrinsic_hash": "0xaf8d184aafa16cb0dadfec8e5d01f5daddd4eaef22e7bb488263da214e5a5588"
+     "block_hash": "0x748fbf874c2a0e422ec5aa63714bdaa918aebe59b12bb8ffc74e8a8e5d7b7201",
+     "extrinsic_hash": "0x80ce942142a93f9c44b3b7c9b45c113ed2b9639a00784ab5ce0e4963b20c5588"
     },
     {
      "call": "owner min_allowed_weights=1",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1244,
+     "block": 1368,
      "index": 2,
-     "block_hash": "0x970779e766ec13a942301758826b1ccd62d87678ca1f3699e7c32ec089b90065",
-     "extrinsic_hash": "0x9061fc2acfdc3265961d97a9e0f6afdaeec8f400510370ee347e76c75b632d62"
-    },
-    {
-     "call": "start_call",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1253,
-     "index": 2,
-     "block_hash": "0xf6c3c3426aa556d8e7c24c47502b8972327b4f6bf691dbd2ffe19f8e68e8a0e7",
-     "extrinsic_hash": "0xa4a7798d9fe2a727633031f18938b3138f3ef128def36ed7304c6a3297ba7c57"
+     "block_hash": "0xd18d7b5981a78fbc887b2e6680925db50312854809fe7616295184f53f864202",
+     "extrinsic_hash": "0xe33c84a73a0489732a4f74a293a26472f056d0264ed2fdf271f17bc4e523c323"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 1263,
+     "block": 1398,
      "index": 3,
-     "block_hash": "0x38478190715142a6d218a828691746e0c7a6d58c46e89cffaf0e9ee73d1928f6",
-     "extrinsic_hash": "0x0a8403850d6085da2f40d66b7c702ce1bce5990e216a29a78bd52081a1f83600"
+     "block_hash": "0x02c140cc27bbf7c6208215fa3488a73a029578da9fd7c8c783357c02d672c804",
+     "extrinsic_hash": "0xfbad6b6e9d20d6a30d48caaf4409bf40aa9b8ada601d710c9a0b698e56b0897d"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 1273,
+     "block": 1407,
      "index": 3,
-     "block_hash": "0xde6f456b28619d9afd7baa735d128ce9ae9734b4dc285b2a1200b486f89aeb75",
-     "extrinsic_hash": "0x7475e96d7380ac812528d235665a7c00bb5786c0e4e7b3566c1ff931f5e11e30"
+     "block_hash": "0x3bfd92c994bd3a019e3f3840a0dd5f2ab338e8a1aa41f15f836f3f3d980a5127",
+     "extrinsic_hash": "0x96af9f4abca507c3a1f3aa95d336629e6c6e811e08e407005928afccf2b57366"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 1326,
+     "block": 1416,
      "index": 3,
-     "block_hash": "0x2cea36b074a6640de5e59bd2557ff28b8ec8f400619cfa5854c96f64f84ee073",
-     "extrinsic_hash": "0x15c92466efca6329ab8520efedc0d482628c223635dd49616f0c1c88a57ebb2d"
+     "block_hash": "0x910b9983e15ec36937590586b0c61e8f22ce5e67d3750c59525c39b3613038eb",
+     "extrinsic_hash": "0x045f759324fcfaa48e4c09a7b400c36271ba94103085f366430e808655ca6946"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
-     "block": 1334,
+     "block": 1446,
      "index": 3,
-     "block_hash": "0x380779c0a0c1cde639b85898800b9ea141a776d9ae443e53488668d1ac62c4f5",
-     "extrinsic_hash": "0x6e7a1b005b8bf4cdf3ca3435057a028c4cfb769061cdd7582828b0cceae1357b"
+     "block_hash": "0xbc2294290977b21acc6cda3e7c5a59a6816b4f4c01c808b3c396096177c52c0f",
+     "extrinsic_hash": "0x30d6785c44c7e8ff1158eab0c3f3087da493ec1e5f8ce4f9eef27362e481a2b3"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
-     "block": 1343,
+     "block": 1455,
      "index": 3,
-     "block_hash": "0xec1501df319bd95463bc6ac790d3ddcf23342ff325d4c345a8f84e4c381e6eb4",
-     "extrinsic_hash": "0xddba724d499cb1bbfe1d11b34ef456e2eda45db757f43e48f5d7dd462143e55e"
+     "block_hash": "0x0ef6859f0acd2bead199f5b58f0529cda69d2a7e7a60eea7ad709baf7ce47daa",
+     "extrinsic_hash": "0xdd0202ad961f3c37c4e06ff3a17938277356a89ab0320742d7e488e41a81a82d"
+    },
+    {
+     "call": "start_call",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 1462,
+     "index": 2,
+     "block_hash": "0x8932201fbd11173193478e0fdb3561b1e081bf59e2d826f3a08799f323716183",
+     "extrinsic_hash": "0xdc5b729aaec7055feea9d0a8a841a90bd2f58d1e12379c1e434a0a2c2ea41708"
     },
     {
      "call": "add_stake 10 TAO",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 1353,
+     "block": 1467,
      "index": 2,
-     "block_hash": "0x4722dbf6e6bacd0dd86a0ce8d1e08f7d263c15eecad1f3797de4f10ba7c5aeb6",
-     "extrinsic_hash": "0xdbd3ea879303ed5aa59058b41eac082c3e83bca5c84f9f1f410a7f60e38b49c7"
+     "block_hash": "0x9e26fb487dd7b57518db162b630669d1d9d44ce154c9dce3cb164de6c4632a8c",
+     "extrinsic_hash": "0x712cdd3be2bd6844d4cb57e9d525d8cb6886531bd60c51167503ced5f57e462a"
     },
     {
-     "call": "add_stake 847 TAO",
+     "call": "add_stake 239 TAO",
      "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 1364,
+     "block": 1477,
      "index": 2,
-     "block_hash": "0x9fda3b5899a3172dca531b51ff662a67ba81b739516e4958cf79a45edd62c6cb",
-     "extrinsic_hash": "0x737c6150822dc6f62410653ba11ba32492078fdcc6eb476636065de250b99883"
+     "block_hash": "0xac1764c9d95cc38c46dcf91518acba3a4068a015290ed2b1b1a5e4fa87669b14",
+     "extrinsic_hash": "0x73148cd90639b48b1ea26e10d31f93ba6654ebc8d65112c44c6b33f0f5f87c22"
     },
     {
-     "call": "add_stake 1325 TAO",
+     "call": "add_stake 412 TAO",
      "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 1372,
+     "block": 1484,
      "index": 2,
-     "block_hash": "0xe7d6a75162a2de6dfaa83b46f2095bce0016e7f0e9d84e79ef68aeb945cc7216",
-     "extrinsic_hash": "0xbd981c8ddcf471737a8cfe4483f99cd32c54265d6af5da2b9696c5877e28ef4b"
+     "block_hash": "0xb0774a7b17ef13fa43601d4f67fa449e16f68a8908e445a9005170fede488e7b",
+     "extrinsic_hash": "0x4781b40e74b1720f83598e4e1d0a25c762b7c0b194eb27a956b8586d26d3dfaa"
     },
     {
-     "call": "add_stake 2324 TAO",
+     "call": "add_stake 813 TAO",
      "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 1379,
+     "block": 1493,
      "index": 2,
-     "block_hash": "0x9028d106c65050a223a6c5a0fac8f0fcadee672ff8c62aad6bd38230fc6515ee",
-     "extrinsic_hash": "0x2cba168c66ccd6425d5c1ec8c2fc3d0cde7f6ebaa7f49cebb7f4423f01169cbc"
+     "block_hash": "0x8e56f508391adcf995db7f942c78b849263148c2fb74daf81bd7a5e8b9edba82",
+     "extrinsic_hash": "0xec9cefc48f1acd2d3c20861734483415b731178c1fc62a00c35cb04299ab6e3e"
+    },
+    {
+     "call": "batch_all(add_stake_burn, remark)",
+     "signer": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+     "block": 1538,
+     "index": 2,
+     "block_hash": "0xefd40ff17088b4beb8cdd978cd88c0160165ee8e312cdda850bd3339bcbb1e24",
+     "extrinsic_hash": "0xb1e8b4a5b5d25889377163ed30c6429243e2b1204bb9e789d8e180d4d35f438c"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 1388,
+     "block": 1546,
      "index": 2,
-     "block_hash": "0x9eeb67056952dee8d9ad9426758fce0805a9924d4e5394d30b8032cd99bba347",
-     "extrinsic_hash": "0xb6ac1ddc06a9a1c455c218400ddde9e8b2b6287e258ba96f02a1a76bbdf27198"
+     "block_hash": "0x2bd11f652a92d04a9305eea0469f513304cb25ddf0615ca2ffea601ff703f9d5",
+     "extrinsic_hash": "0x61d84bd30ce527cd052c9b3643f7979a63568f5481a38c36a0a3cf874c0f66c8"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 1397,
+     "block": 1555,
      "index": 2,
-     "block_hash": "0xf032106cfc1973919a5c4c8dbc5884320df56818f63e837e8bf7446d986fb937",
-     "extrinsic_hash": "0x9ae2aa9484115f7e3ca3b11c79979561f3466edd53c5dcc04df1ef490b376d1c"
+     "block_hash": "0xa1b3ef392459bdcfcac7b3cb90357ec40e8a3c787017cb949df35fc31713da75",
+     "extrinsic_hash": "0xb2a36c37a62bcbfc86d709dcdb0928b70a71bba50c38000c39f24cc7be1e230a"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 1432,
-     "index": 3,
-     "block_hash": "0x580647cb039b6a94efdbcfa83a8ba0cbcc6a5d5dc96df693b0316fd93a8c7108",
-     "extrinsic_hash": "0xc04c2b93413a61ce093bd726f28a0a77d44252384d7ba420b18da00f80ada335"
+     "block": 1614,
+     "index": 2,
+     "block_hash": "0xe1a4d128680f9e8cd76008800217b73deb0a9bd43d7a4274dc935a8c7075e5ae",
+     "extrinsic_hash": "0xa6ec819b12d2dc8c6cd044e96d8a54a20bbc4b4ae4056762b7f621b9a0ce6c9e"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 1440,
+     "block": 1619,
      "index": 2,
-     "block_hash": "0x5ee766bc55153348a0a889e44ab5788f35e588db7f441942364b67048eb755c2",
-     "extrinsic_hash": "0x3f3c3615c6ed1c318ce7797e5881074ce0fc38b95662c9242f8cffcd959bc777"
+     "block_hash": "0x30cfd365d57aca8ee19a26cc572cde743c8e8107b58ff2a645eeec7379b216af",
+     "extrinsic_hash": "0x4bbde2bc242b384b55e56c7e92e38ee982558f8da1c3e8d396c55bb52501d669"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+     "block": 1797,
+     "index": 2,
+     "block_hash": "0x82371853cc19e9d41670b0442630f5a3db8991f8b8f66e6bbacaa979b4d55ee3",
+     "extrinsic_hash": "0x7a057c1f204355453b69e397f455d6504264790597aed20fed97891f7ed0e648"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+     "block": 1806,
+     "index": 2,
+     "block_hash": "0xd0890a744fce66a039b813c175f90be8e4b82b69b1aeee37c32ba4e6e0ef81af",
+     "extrinsic_hash": "0xe7b5a20a64506259ced1c02840e1236d4ff32333b1bc357edc594de219b1c1fc"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
+     "block": 1814,
+     "index": 2,
+     "block_hash": "0x37aadfaad7b50423358cfdf08d427a3f1ac419a8e1148f483e3ec40e20ec7bc6",
+     "extrinsic_hash": "0x255c172b912c1568c9dd3dd2583bf9e0aafd9b452cff02bd791c6ca63e68126c"
     }
    ]
   },
   {
    "scenario": "liar-majority",
    "netuid": 5,
-   "stake_targets_alpha": [
-    50,
-    50,
-    150
-   ],
+   "stake_targets_percent_of_pool": {
+    "validator-1": 10,
+    "validator-2": 10,
+    "validator-3": 30
+   },
    "lie": 1.0,
    "commit_reveal": false,
    "changed_settings": {
     "root": {
      "network_rate_limit": 0,
-     "admin_freeze_window": 0
+     "admin_freeze_window": 0,
+     "lock_reduction_interval": "1 while the subnet registers, then 100800 again"
     },
     "owner": {
      "commit_reveal_weights_enabled": false,
      "min_allowed_weights": 1
     }
    },
-   "seed_block": 1943,
-   "reveal_block": 1983,
+   "listing": {
+    "block": 2195,
+    "index": 2,
+    "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+    "rule": "bitmind_before_fix",
+    "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+    "tao": 109825396841,
+    "alpha": 30105018842,
+    "registration_cost": 1996746032048
+   },
+   "first_block": 2183,
+   "seed_block": 2264,
+   "reveal_block": 2304,
    "yuma3": true,
    "kappa": 32767,
    "validators": {
@@ -2991,6 +3315,18 @@
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 2195,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109825396841,
+       "alpha": 30105018842,
+       "registration_cost": 1996746032048
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -3000,20 +3336,32 @@
        65535
       ]
      ],
-     "visible_block": 2022,
+     "visible_block": 2357,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
-      "block": 2017,
-      "index": 2,
-      "block_hash": "0x1d386a435d47d08c6fc49d6f9bf8f59244a18d3cc7b4fac2f749e95230048600",
-      "extrinsic_hash": "0x3ca550ccab820094f71a893228f8353c4f606d2a42c7dae221f2bed27480c390"
+      "block": 2353,
+      "index": 3,
+      "block_hash": "0xefeddadb5c8e71d53d46a3ac242e598057c3d7cbbaeddf4f00d6fd3a99e7cd2b",
+      "extrinsic_hash": "0x841be857e6f5008bd5dab4997f36648c7b642df1c354d897602700f49c31890a"
      }
     },
     "validator-2": {
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 2195,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109825396841,
+       "alpha": 30105018842,
+       "registration_cost": 1996746032048
+      }
+     ],
      "submitted": {
       "finder": 1.0
      },
@@ -3023,20 +3371,32 @@
        65535
       ]
      ],
-     "visible_block": 2022,
+     "visible_block": 2357,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
-      "block": 2017,
-      "index": 4,
-      "block_hash": "0x1d386a435d47d08c6fc49d6f9bf8f59244a18d3cc7b4fac2f749e95230048600",
-      "extrinsic_hash": "0x2b006a8aebd96d53e87a4a2c4eea8c0312ac81baa1ec2e0f912c9821473701e6"
+      "block": 2353,
+      "index": 2,
+      "block_hash": "0xefeddadb5c8e71d53d46a3ac242e598057c3d7cbbaeddf4f00d6fd3a99e7cd2b",
+      "extrinsic_hash": "0x1dea34f47de351ef2d526f15dc1f9b16699b17c98800c21366697393e399afd2"
      }
     },
     "validator-3": {
      "computed": {
       "finder": 1.0
      },
+     "burns": [
+      {
+       "block": 2195,
+       "index": 2,
+       "lister": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+       "rule": "bitmind_before_fix",
+       "pack_sha256": "50a2e2246947e7e6d69bbc9872e070d3bdcb2d1cc09c52c544838d4648e85d12",
+       "tao": 109825396841,
+       "alpha": 30105018842,
+       "registration_cost": 1996746032048
+      }
+     ],
      "submitted": {
       "copycat": 1.0
      },
@@ -3046,29 +3406,29 @@
        65535
       ]
      ],
-     "visible_block": 2022,
+     "visible_block": 2357,
      "extrinsic": {
       "call": "SubtensorModule.set_mechanism_weights",
       "signer": "5ECwhMAkd2dyxpoWCdeg3J5RcyigcT3GmBGmGe1ybHwkVYSf",
-      "block": 2017,
-      "index": 3,
-      "block_hash": "0x1d386a435d47d08c6fc49d6f9bf8f59244a18d3cc7b4fac2f749e95230048600",
-      "extrinsic_hash": "0x536a81c561d64a43bf1be64fb992a284f2bdf68bd522ec50d090075970589200"
+      "block": 2353,
+      "index": 4,
+      "block_hash": "0xefeddadb5c8e71d53d46a3ac242e598057c3d7cbbaeddf4f00d6fd3a99e7cd2b",
+      "extrinsic_hash": "0x79c03bc5541f14cc399ffadcc18ba989cabc3ed0bbde269afc2858d3fd23e56a"
      }
     }
    },
    "report_sha256": {
-    "validator-1": "370676f38a046a3f40e78b039b3b8ccecd6dfca01e1f4438d49baa0126be6a1c",
-    "validator-2": "370676f38a046a3f40e78b039b3b8ccecd6dfca01e1f4438d49baa0126be6a1c",
-    "validator-3": "370676f38a046a3f40e78b039b3b8ccecd6dfca01e1f4438d49baa0126be6a1c"
+    "validator-1": "c894f62836b0f033fe244c2fee8faa0a66c175c9ecf4c01edf1cfe676000d574",
+    "validator-2": "c894f62836b0f033fe244c2fee8faa0a66c175c9ecf4c01edf1cfe676000d574",
+    "validator-3": "c894f62836b0f033fe244c2fee8faa0a66c175c9ecf4c01edf1cfe676000d574"
    },
    "epochs": [
     {
-     "block": 2035,
+     "block": 2362,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 259335952114,
+       "alpha_rao": 50745578278,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3077,9 +3437,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 440186595407,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3089,8 +3460,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3099,9 +3470,47 @@
        "dividends": 0,
        "emission_rao": 0
       },
+      "finder": {
+       "uid": 4,
+       "alpha_rao": 0,
+       "active": false,
+       "permit": false,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
+      },
+      "copycat": {
+       "uid": 5,
+       "alpha_rao": 4100022890,
+       "active": false,
+       "permit": false,
+       "consensus": 65535,
+       "incentive": 65535,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 4100022890
+      }
+     }
+    },
+    {
+     "block": 2372,
+     "uids": {
+      "owner": {
+       "uid": 0,
+       "alpha_rao": 52545532498,
+       "active": false,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
+      },
       "validator-3": {
-       "uid": 3,
-       "alpha_rao": 207332034127,
+       "uid": 1,
+       "alpha_rao": 444286618297,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3109,6 +3518,28 @@
        "validator_trust": 65535,
        "dividends": 65535,
        "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
+      },
+      "validator-2": {
+       "uid": 3,
+       "alpha_rao": 142709276583,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 0,
+       "dividends": 0,
+       "emission_rao": 0
       },
       "finder": {
        "uid": 4,
@@ -3135,11 +3566,11 @@
      }
     },
     {
-     "block": 2045,
+     "block": 2382,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 261135906334,
+       "alpha_rao": 54345486718,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3148,9 +3579,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 448386641187,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3160,8 +3602,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3169,17 +3611,6 @@
        "validator_trust": 0,
        "dividends": 0,
        "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 211432057017,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
       },
       "finder": {
        "uid": 4,
@@ -3206,11 +3637,11 @@
      }
     },
     {
-     "block": 2055,
+     "block": 2392,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 262935860554,
+       "alpha_rao": 56145440938,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3219,9 +3650,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 452486664077,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3231,8 +3673,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3240,17 +3682,6 @@
        "validator_trust": 0,
        "dividends": 0,
        "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 215532079907,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
       },
       "finder": {
        "uid": 4,
@@ -3277,11 +3708,11 @@
      }
     },
     {
-     "block": 2065,
+     "block": 2402,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 264735814774,
+       "alpha_rao": 57945395158,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3290,9 +3721,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 456586686967,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3302,8 +3744,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3311,17 +3753,6 @@
        "validator_trust": 0,
        "dividends": 0,
        "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 219632102797,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
       },
       "finder": {
        "uid": 4,
@@ -3348,11 +3779,11 @@
      }
     },
     {
-     "block": 2075,
+     "block": 2412,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 266535768994,
+       "alpha_rao": 59745349378,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3361,9 +3792,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 460686709857,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3373,8 +3815,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3382,17 +3824,6 @@
        "validator_trust": 0,
        "dividends": 0,
        "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 223732125687,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
       },
       "finder": {
        "uid": 4,
@@ -3419,11 +3850,11 @@
      }
     },
     {
-     "block": 2085,
+     "block": 2422,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 268335723214,
+       "alpha_rao": 61545303598,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3432,9 +3863,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 464786732747,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3444,8 +3886,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3453,17 +3895,6 @@
        "validator_trust": 0,
        "dividends": 0,
        "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 227832148577,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
       },
       "finder": {
        "uid": 4,
@@ -3490,11 +3921,11 @@
      }
     },
     {
-     "block": 2095,
+     "block": 2432,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 270135677434,
+       "alpha_rao": 63345257818,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3503,9 +3934,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 468886755637,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3515,8 +3957,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3524,17 +3966,6 @@
        "validator_trust": 0,
        "dividends": 0,
        "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 231932171467,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
       },
       "finder": {
        "uid": 4,
@@ -3561,11 +3992,11 @@
      }
     },
     {
-     "block": 2105,
+     "block": 2442,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 271935631654,
+       "alpha_rao": 65145212038,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3574,9 +4005,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 472986778527,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3586,8 +4028,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3595,17 +4037,6 @@
        "validator_trust": 0,
        "dividends": 0,
        "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 236032194357,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
       },
       "finder": {
        "uid": 4,
@@ -3632,11 +4063,11 @@
      }
     },
     {
-     "block": 2115,
+     "block": 2452,
      "uids": {
       "owner": {
        "uid": 0,
-       "alpha_rao": 273735585874,
+       "alpha_rao": 66945166258,
        "active": false,
        "permit": true,
        "consensus": 0,
@@ -3645,9 +4076,20 @@
        "dividends": 0,
        "emission_rao": 0
       },
-      "validator-1": {
+      "validator-3": {
        "uid": 1,
-       "alpha_rao": 87332548867,
+       "alpha_rao": 477086801417,
+       "active": true,
+       "permit": true,
+       "consensus": 0,
+       "incentive": 0,
+       "validator_trust": 65535,
+       "dividends": 65535,
+       "emission_rao": 4100022890
+      },
+      "validator-1": {
+       "uid": 2,
+       "alpha_rao": 145348716468,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3657,8 +4099,8 @@
        "emission_rao": 0
       },
       "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
+       "uid": 3,
+       "alpha_rao": 142709276583,
        "active": true,
        "permit": true,
        "consensus": 0,
@@ -3666,17 +4108,6 @@
        "validator_trust": 0,
        "dividends": 0,
        "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 240132217247,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
       },
       "finder": {
        "uid": 4,
@@ -3701,1238 +4132,232 @@
        "emission_rao": 4100022890
       }
      }
-    },
-    {
-     "block": 2125,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 275535540094,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 87332548867,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 68001497485,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 244232240137,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 65535,
-       "emission_rao": 4100022890
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 45100251790,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      }
-     }
     }
    ],
    "extrinsics": [
     {
      "call": "transfer 1000 TAO",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1607,
-     "index": 3,
-     "block_hash": "0x2fcaa3516f11e02e6b4c62d5cd4b2b6620d6c19ba44c44927ba2543e24b07cc5",
-     "extrinsic_hash": "0x1964b3f9148f23185c3092130a1e5fd0dfd34231c3243216147b10f6f9db138d"
+     "block": 1820,
+     "index": 2,
+     "block_hash": "0x9d8ea9e4a0a503e8bd2ca7a7c49e53f9b162dab9e96dbee3ab1f0c4f97fac5d7",
+     "extrinsic_hash": "0xcfb5188ce38cfb4d3e1f717171ac0fbdb18e9a1029bdfbb7856c798106cf9367"
     },
     {
      "call": "transfer 1000 TAO",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1611,
+     "block": 1828,
      "index": 2,
-     "block_hash": "0x8da3698d9a92905cf45521a849082d3dccdf7ccbfae5b18e9b2e072f9eb95f27",
-     "extrinsic_hash": "0x2b36d1abe726b3ef530fb672f1a3723678d5012fe97ee9608f57e6ab1b0ab811"
+     "block_hash": "0x29fa08b0779284f47a0558e24c1d3ea24ada58607211632d9011241bdb860e0f",
+     "extrinsic_hash": "0xf13bd47818a57510ecb7c669892ca1d5c7042136f1cedc5733b432403f2b84fa"
+    },
+    {
+     "call": "transfer 1000 TAO",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 1836,
+     "index": 2,
+     "block_hash": "0xc463118374717b512661ec1e774c122c2156d87f5f5d27df484b2c7e4ebe4455",
+     "extrinsic_hash": "0x48e82eb5857ade466a872b65adf9839559e7d4aaf50cd545941ffdb02e1f943e"
     },
     {
      "call": "sudo network_rate_limit=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1617,
+     "block": 1841,
      "index": 2,
-     "block_hash": "0xf285ad3cd84e262145398de854a608e1c3112dedadc36d8afa99b58c0e2e7194",
-     "extrinsic_hash": "0x2d81f95a42ad25ecdeb727ed59c6363afa9b0d0f69134966e38642391c5b3894"
+     "block_hash": "0xe2996a4a1ffefdff451392583384545372a31934ed12a4bed4c7c95ccf917918",
+     "extrinsic_hash": "0x373a280c49e551cfae952754c1a712417ade7aed1274067bb4431fd31a4d07d7"
     },
     {
      "call": "sudo admin_freeze_window=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1622,
+     "block": 1849,
      "index": 2,
-     "block_hash": "0x67c379c6a2e121b9e0de980073f79e27e90da7d10315fee990455d7e70823ba9",
-     "extrinsic_hash": "0xfe1a43cc89c1d835dee6604113e7ae67fcffc9159e795415ea8d77cf13c1fbb5"
+     "block_hash": "0xfe30c619a50ab6ce3e135d200f94c382679ac6c61466f131109bc0803af6a2e3",
+     "extrinsic_hash": "0x8db713d141684a5c2a587595a8732666ec64e7e782fd21a468f1fa4ba0042919"
+    },
+    {
+     "call": "sudo lock_reduction_interval=1",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 1858,
+     "index": 2,
+     "block_hash": "0x3c2f2d2f4314d22b241568f845788baf44bf4f03b7af27c5320ed62c02b8a85d",
+     "extrinsic_hash": "0x461485357308aacdf771f465395086512b823e66378ed7ba80c2534ba8ae4a37"
     },
     {
      "call": "register_network",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1630,
+     "block": 1867,
      "index": 2,
-     "block_hash": "0x37ddc853c730538ca0381ae0dfb674fb3a3d6af8abdd58c42891703c9a5bbbbc",
-     "extrinsic_hash": "0x153b04a6474978ab0e263a131d804a1b9f086df113b2b07cc79133988a306379"
+     "block_hash": "0x8f2cc2357ad8c975caf32e57317e99703c176c0dc4b591c144278feb1aad5cae",
+     "extrinsic_hash": "0xed64a92d97f622ecdf8c15ba90de32fa64c9567ab2cc7764742e11a52d0dd900"
+    },
+    {
+     "call": "sudo lock_reduction_interval=100800",
+     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+     "block": 1875,
+     "index": 2,
+     "block_hash": "0x0b67778c1043443ec39415d93d77fe338b93d4ad0b32be78e8a6ad19a0b69cc7",
+     "extrinsic_hash": "0x52ba38c20e0030b118456a150f066baff74a68c5e08e97f34b374c29f3d7b866"
     },
     {
      "call": "owner commit_reveal_weights_enabled=0",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1637,
+     "block": 1883,
      "index": 2,
-     "block_hash": "0x5b015af8c7dfba12b81e7aecd8326b9736342b9ce9c641dafa7ef286d927a19d",
-     "extrinsic_hash": "0xf9ed84b3346bd2399127a3dca90c6ae045f5cf67a593494a9439beaaae230f8f"
+     "block_hash": "0xadac6ad59b9ea8ef30697745f7be40b272ecb759be5efa291f28e468ca05f263",
+     "extrinsic_hash": "0x1e480f6b1e3d225b4b195bc833f0d7deda325297baf9f1be8e0586482960e80b"
     },
     {
      "call": "owner min_allowed_weights=1",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1645,
-     "index": 3,
-     "block_hash": "0x5f9c272923af25b694a771412abb0e011bc4155a6464fb0d2903dbe658ec1e01",
-     "extrinsic_hash": "0x5024bcb74182fbe5b93c1bb7435ed85208947cd5a74cde4c7891be0b6330a376"
-    },
-    {
-     "call": "start_call",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 1653,
+     "block": 1892,
      "index": 2,
-     "block_hash": "0x023e00fbfb87d879d38a97b2ba84066940c5d74880f7ed2f4673db63b0e19cc4",
-     "extrinsic_hash": "0x885c252ef6980481f9d17dcd5816f6375c27d4f83399ca12c5dac20f73407986"
-    },
-    {
-     "call": "burned_register (shielded)",
-     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 1834,
-     "index": 3,
-     "block_hash": "0xc3362435163f19b0d3a4842fd31e68db6b129ce4bd5c20968fd7107d7a0a2dc8",
-     "extrinsic_hash": "0xc2ca591249964cf82272938d32685c418c05215558987b2d467caceb071ed5c2"
-    },
-    {
-     "call": "burned_register (shielded)",
-     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 1843,
-     "index": 3,
-     "block_hash": "0x1d6f637d45e791cce3cea57295334a5d508f995eb76232c3f8e0df5798bf2b10",
-     "extrinsic_hash": "0x7b391403b866b0f4b38993e81b3aebf6edabb8342000ff9661d6f1fa07cbbc50"
+     "block_hash": "0x26ea0ed6f0741d885eade3720ec97cf7012bf51caa335cb860ad98025bd8a0db",
+     "extrinsic_hash": "0xad6791f2b768f7c65c7701a969471874ec1cd26bf49988e58729e756e72cf301"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 1852,
+     "block": 1923,
      "index": 3,
-     "block_hash": "0x12488f6558dde311857dfc131499fdfb5b9ceef3897068808bbc70144063f471",
-     "extrinsic_hash": "0xf2fc98b7ff89f6febeb4fe5de7ff862eb93f31fdfffa11889f0e66d68ffe71c2"
+     "block_hash": "0x098bf9622e372f9b9ac38b6370c316cd9a7ebaa2ce76f8034273d0b03f5777a2",
+     "extrinsic_hash": "0xeba4b0851ff0cd1cc401227906a8d463a811271ab8a635f0db82eae6cf2af8ae"
+    },
+    {
+     "call": "burned_register (shielded)",
+     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+     "block": 1932,
+     "index": 3,
+     "block_hash": "0x84447ddd30931aa6ac92cd7d88ae1ae686b45234a718709576b17999fe949557",
+     "extrinsic_hash": "0x10a4900a50fd7d996cb8fdb3f2a1bdfeba0a10c6303d81ec53f784a98f86512f"
+    },
+    {
+     "call": "burned_register (shielded)",
+     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+     "block": 1941,
+     "index": 3,
+     "block_hash": "0x44d6db186e0056d531760a39e465aae48ad4fa93158b73258543c2bf5900e28d",
+     "extrinsic_hash": "0x2f9a9f4f0fab00291555f1c0bbe7058a72cfc6b67d2ea5968f82bcb51ad10c8d"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
-     "block": 1860,
+     "block": 2102,
      "index": 3,
-     "block_hash": "0xda83b154243b6ff38e2675ab62806eb618383642facf288a75a614c6e38210ae",
-     "extrinsic_hash": "0xbac0713dcb21e74d8584c38c7cc368a2baf5b16857d1ddef4737384c2ef5651c"
+     "block_hash": "0x687212185b744bfac9c135daed0eaf54c9246de86e57c909556750dbae763bbf",
+     "extrinsic_hash": "0x168bac4150d589db8666a682049b9b6a527de3a707bbbbeba9996f5045fd113e"
     },
     {
      "call": "burned_register (shielded)",
      "signer": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
-     "block": 1869,
+     "block": 2111,
      "index": 3,
-     "block_hash": "0xffdbfcd83ca1d01c04421960b7341eb9a71eab85259919acf9a6265c7ee48f53",
-     "extrinsic_hash": "0xad06538be2485f4c8a2ffa283acc77c0922ceee19200b96f9f15cfe7443094a7"
-    },
-    {
-     "call": "add_stake 10 TAO",
-     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 1872,
-     "index": 2,
-     "block_hash": "0xac33ab8b2084dcd6c7c83b215a4eae7a6bfdfbffc2f0ee28e7c6d678f2127e20",
-     "extrinsic_hash": "0xb642739f853710c921c609d70fbd9f290863d5937e91160242ebdfcc006e2440"
-    },
-    {
-     "call": "add_stake 418 TAO",
-     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 1882,
-     "index": 2,
-     "block_hash": "0xcaf4e42739f4769a4435b07751e1bdf50e583a36535fd745c2f0d4c549b775f6",
-     "extrinsic_hash": "0xbaf027fd313bc2fb59c9ce29bd614300ab59c5b32cac41c771759522bc3265db"
-    },
-    {
-     "call": "add_stake 477 TAO",
-     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 1891,
-     "index": 2,
-     "block_hash": "0x219d1c09c95c52a5f4c43de9a61f5129a8a127a6e4142c609a64b682f21542c3",
-     "extrinsic_hash": "0x04bff2995f5822b6d7b032f1690760a8d409b9058bf070f9d6843a6b574b8fc7"
-    },
-    {
-     "call": "add_stake 1827 TAO",
-     "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 1899,
-     "index": 2,
-     "block_hash": "0xf12d8e80601523a4457cc7bbddeb86197b312a40cd6c5cb94ae29c8456f6f594",
-     "extrinsic_hash": "0xf81e12204ca15436edfefe72e58fb3e024955b0bd9c422e9ca2864bfdb6d5cda"
-    },
-    {
-     "call": "Commitments.set_commitment",
-     "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 1910,
-     "index": 2,
-     "block_hash": "0xca2695b3e7ec8ee45e00a73cf865c7f4d326ad38c4537a580929a79c787a7507",
-     "extrinsic_hash": "0x0c9ff4ff0e49fa24091c841f8acd00c85f1cc81bfeb3d750cddaf4e4af72c63c"
-    },
-    {
-     "call": "Commitments.set_commitment",
-     "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 1917,
-     "index": 2,
-     "block_hash": "0x0f90e34ae1e6cff819e823ecad4c480092df036615b0993f42c16df0f7018539",
-     "extrinsic_hash": "0xa5bde2025771179d52ee894be571fbae63c8c73c261d06eea08b07c1d595509d"
-    },
-    {
-     "call": "Commitments.set_commitment",
-     "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 1952,
-     "index": 2,
-     "block_hash": "0x410bb043e91c13b79a6685aaa1189abb710c254e3295b223cccc0796ba05f5b5",
-     "extrinsic_hash": "0x7f8b4d3aeef9100df87195b7516649570f35a9882a482e45f91c21ca5e636216"
-    },
-    {
-     "call": "Commitments.set_commitment",
-     "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 1960,
-     "index": 2,
-     "block_hash": "0x3d61f2fd09a06d6ff1b2426d510d0673dafb5024ecb472dfd6b576d2bb7e7071",
-     "extrinsic_hash": "0xb671d4c247b0f76d7947900704756a9ec9f36ada7a6aaacc765a3268982878a0"
-    }
-   ]
-  },
-  {
-   "scenario": "one-liar-hidden",
-   "netuid": 6,
-   "stake_targets_alpha": [
-    100,
-    100,
-    100
-   ],
-   "lie": 1.0,
-   "commit_reveal": true,
-   "changed_settings": {
-    "root": {
-     "network_rate_limit": 0,
-     "admin_freeze_window": 0
-    },
-    "owner": {
-     "commit_reveal_weights_enabled": true,
-     "min_allowed_weights": 1
-    }
-   },
-   "seed_block": 2303,
-   "reveal_block": 2343,
-   "yuma3": true,
-   "kappa": 32767,
-   "validators": {
-    "validator-1": {
-     "computed": {
-      "finder": 1.0
-     },
-     "submitted": {
-      "finder": 1.0
-     },
-     "stored_row": [
-      [
-       4,
-       65535
-      ]
-     ],
-     "visible_block": 2386,
-     "extrinsic": {
-      "call": "SubtensorModule.commit_timelocked_mechanism_weights",
-      "signer": "5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS",
-      "block": 2377,
-      "index": 4,
-      "block_hash": "0x0bee1ef3961368cf0f5bd0e38afdd34ca0971cd6712d15733c9e38c3f54bbfe7",
-      "extrinsic_hash": "0x081f6fbc3e092ae869c42592e88c7b6e1a6b7c43e85f12ddec333bbe6ed12dc9"
-     }
-    },
-    "validator-2": {
-     "computed": {
-      "finder": 1.0
-     },
-     "submitted": {
-      "finder": 1.0
-     },
-     "stored_row": [
-      [
-       4,
-       65535
-      ]
-     ],
-     "visible_block": 2386,
-     "extrinsic": {
-      "call": "SubtensorModule.commit_timelocked_mechanism_weights",
-      "signer": "5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME",
-      "block": 2377,
-      "index": 2,
-      "block_hash": "0x0bee1ef3961368cf0f5bd0e38afdd34ca0971cd6712d15733c9e38c3f54bbfe7",
-      "extrinsic_hash": "0x811eba8d8308616c76ab1254fa7a782b03b2fc67376cdecc2e105096266f9709"
-     }
-    },
-    "validator-3": {
-     "computed": {
-      "finder": 1.0
-     },
-     "submitted": {
-      "copycat": 1.0
-     },
-     "stored_row": [
-      [
-       5,
-       65535
-      ]
-     ],
-     "visible_block": 2386,
-     "extrinsic": {
-      "call": "SubtensorModule.commit_timelocked_mechanism_weights",
-      "signer": "5ECwhMAkd2dyxpoWCdeg3J5RcyigcT3GmBGmGe1ybHwkVYSf",
-      "block": 2377,
-      "index": 3,
-      "block_hash": "0x0bee1ef3961368cf0f5bd0e38afdd34ca0971cd6712d15733c9e38c3f54bbfe7",
-      "extrinsic_hash": "0xf854a03fca999507d4a719b88d451cded841c68661756eb27ca18677d21617cc"
-     }
-    }
-   },
-   "report_sha256": {
-    "validator-1": "d1d0746829411ee48a71c66f9222849b61e22042ded5748018842505785e3bda",
-    "validator-2": "d1d0746829411ee48a71c66f9222849b61e22042ded5748018842505785e3bda",
-    "validator-3": "d1d0746829411ee48a71c66f9222849b61e22042ded5748018842505785e3bda"
-   },
-   "epochs": [
-    {
-     "block": 2416,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 98959848043,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 145764883064,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802655
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 136166718115,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220232
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 16400091560,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2426,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 100759802263,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 147884685719,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802653
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 138146938350,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220234
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 20500114450,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2436,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 102559756483,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 150004488376,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802655
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 140127158583,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220232
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 24600137340,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2446,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 104359710703,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 152124291031,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802653
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 142107378818,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220234
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 28700160230,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2456,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 106159664923,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 154244093686,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802653
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 144087599053,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220234
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 32800183120,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2466,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 107959619143,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 156363896343,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802655
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 146067819286,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220232
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 36900206010,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2476,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 109759573363,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 158483699000,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802655
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 148048039519,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220232
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 41000228900,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2486,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 111559527583,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 160603501657,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802655
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 150028259752,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220232
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 45100251790,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2496,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 113359481803,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 162723304314,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802655
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 152008479985,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220232
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 49200274680,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    },
-    {
-     "block": 2506,
-     "uids": {
-      "owner": {
-       "uid": 0,
-       "alpha_rao": 115159436023,
-       "active": false,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "validator-1": {
-       "uid": 1,
-       "alpha_rao": 164843106969,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 33883,
-       "emission_rao": 2119802653
-      },
-      "validator-2": {
-       "uid": 2,
-       "alpha_rao": 153988700220,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 65535,
-       "dividends": 31651,
-       "emission_rao": 1980220234
-      },
-      "validator-3": {
-       "uid": 3,
-       "alpha_rao": 133108681887,
-       "active": true,
-       "permit": true,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      },
-      "finder": {
-       "uid": 4,
-       "alpha_rao": 53300297570,
-       "active": false,
-       "permit": true,
-       "consensus": 65535,
-       "incentive": 65535,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 4100022890
-      },
-      "copycat": {
-       "uid": 5,
-       "alpha_rao": 0,
-       "active": false,
-       "permit": false,
-       "consensus": 0,
-       "incentive": 0,
-       "validator_trust": 0,
-       "dividends": 0,
-       "emission_rao": 0
-      }
-     }
-    }
-   ],
-   "extrinsics": [
-    {
-     "call": "transfer 1000 TAO",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2134,
-     "index": 3,
-     "block_hash": "0x0abda0400248379080e7e7598d6e1f749a1fd701614d32b12245761c88a25d6a",
-     "extrinsic_hash": "0xfd54bb87700b998689c3ce9e6dd7fca6ef8ff617787baeb8a25aa2d82dbff454"
-    },
-    {
-     "call": "transfer 1000 TAO",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2142,
-     "index": 3,
-     "block_hash": "0x39cd66a03abc4503e06de716c125c6a1290f0fac19eb15f06c936a0f71ebb62f",
-     "extrinsic_hash": "0x99f523e4e89938f567c806eef793a7630ee4b72bba71839fcb25576bcf4e0fd2"
-    },
-    {
-     "call": "sudo network_rate_limit=0",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2147,
-     "index": 2,
-     "block_hash": "0x4f346d5047c55eab1ab5cb2fc42bde5a52b143f2f15e6a548fc4bdcc4b958ec9",
-     "extrinsic_hash": "0x88071752dc2cea1a9b497ae45202372b6850b26cdecf1b98de386e4d85acd458"
-    },
-    {
-     "call": "sudo admin_freeze_window=0",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2154,
-     "index": 2,
-     "block_hash": "0xe9125df908a4ff4118c6fd38edc609dfab22e1f829f87811783e7323c692b9f4",
-     "extrinsic_hash": "0xa56afba69cbdb34c4d545aa424ed4790959a979de277cf8da672c3f26ed85770"
-    },
-    {
-     "call": "register_network",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2162,
-     "index": 2,
-     "block_hash": "0xd8c0f16862b101cde275689076a361f5973887ecffb6e76676910867937b36c1",
-     "extrinsic_hash": "0x39f937ad1fe4d73980a988449b4d96d873966a243c72a3ee98e573517f65cf40"
-    },
-    {
-     "call": "owner commit_reveal_weights_enabled=0",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2167,
-     "index": 2,
-     "block_hash": "0x56413740f0d54ff2d7529bec27ea51c1f4dcbf025ef84b85ef04c7fdfb519c47",
-     "extrinsic_hash": "0x1452a660cd3f71977b5d7ff3675b6bb5536292abc75fbb1f83cf5db330c5ced6"
-    },
-    {
-     "call": "owner min_allowed_weights=1",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2175,
-     "index": 3,
-     "block_hash": "0x2ba1da50cdd365b83db8f836503d3f88ff5ae5918bf5cb46493344c8bb4165ab",
-     "extrinsic_hash": "0xd1e4578d2488f30017dfeab63c826cd340f2f79994f716d8ae5f8086b0626ccc"
+     "block_hash": "0x43550671a0e5e1b29dd4aabc6d7830a2b7200976f1a431a3d33d03f16f1724af",
+     "extrinsic_hash": "0xc497e958561163dcdb6b668b8848478661e90084293094ec033d681ec5cb732c"
     },
     {
      "call": "start_call",
      "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2183,
+     "block": 2118,
      "index": 2,
-     "block_hash": "0x8f20a5298019ac2337e1ab0a2b7c4d30c79bde011ab76b34974eecdced0f773a",
-     "extrinsic_hash": "0x935e4528ed8705cbe117a525237f6000badaddcd37d9d43987336932ce2afaa2"
-    },
-    {
-     "call": "burned_register (shielded)",
-     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 2191,
-     "index": 3,
-     "block_hash": "0x1b81b7568667a3a0088f6d1fe57ddda71f809b3958545caab59051ba1413d8ee",
-     "extrinsic_hash": "0xab14c1582d4e8f39b1a214d33cfa6c876419f13ca79328b7ac32ee4e12b39a91"
-    },
-    {
-     "call": "burned_register (shielded)",
-     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 2200,
-     "index": 3,
-     "block_hash": "0xb2efe5b770bd657c585c4f28fa19b105ff2a84d3dc604d8843a447847dc132c5",
-     "extrinsic_hash": "0x8e6212df25d28a37a94ae6265cc8b9ec6334e4abb2e8544c0dcf3756ecf38005"
-    },
-    {
-     "call": "burned_register (shielded)",
-     "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 2209,
-     "index": 3,
-     "block_hash": "0x0e3db87865e9fb3cf6a9b5ff8f289db5201c423695f29943b099f7aea024d291",
-     "extrinsic_hash": "0xf07c07ac6d48062603ee37811bf4e0c3fbeb9bf90466a470113f3fadabcc4be7"
-    },
-    {
-     "call": "burned_register (shielded)",
-     "signer": "5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y",
-     "block": 2217,
-     "index": 3,
-     "block_hash": "0xe196f62800f4c8ee34e66af96254b0618b8350c54fe23ac63022aa4c1372a4ae",
-     "extrinsic_hash": "0xecc4ac1854725e3fbb452b73cd45eed8d0df5f57c50449ec9591b44bf256ef75"
-    },
-    {
-     "call": "burned_register (shielded)",
-     "signer": "5DAAnrj7VHTznn2AWBemMuyBwZWs6FNFjdyVXUeYum3PTXFy",
-     "block": 2226,
-     "index": 3,
-     "block_hash": "0x407944830e5f18e54d5be47c283d4286365afb8e741e8d15127014a5181eb2f8",
-     "extrinsic_hash": "0xd068c3654965b25f689e8df922d665bbf3110df1a3d442b81f53285c6ffae884"
+     "block_hash": "0xec18739005d5541b63e057e9e125226f0f646bed61254ec6dec16e717367134b",
+     "extrinsic_hash": "0x7820d7b2e990e2b4671524b1e48e277a6cdee6f213df71f64f4141f6ad34285f"
     },
     {
      "call": "add_stake 10 TAO",
-     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 2234,
-     "index": 2,
-     "block_hash": "0x468dcd76d65d1c29b264e1349ad640f70226994a30764e76453d70f13d24f16e",
-     "extrinsic_hash": "0xf3c0f662af6a69df260a097019efe223f5d513e6753834e567564f1f514c0148"
-    },
-    {
-     "call": "add_stake 1128 TAO",
-     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
-     "block": 2242,
-     "index": 2,
-     "block_hash": "0xede397dd03659aa5205f3033e0954656d9e78a5bf9a7fb01850524c5cb028a2b",
-     "extrinsic_hash": "0xa89703598d18010e2f8af82700d928b8c75d20b6f8f0300525d1e64b9a45d474"
-    },
-    {
-     "call": "add_stake 1315 TAO",
-     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
-     "block": 2251,
-     "index": 2,
-     "block_hash": "0xc8ee2635040e4a9e6aaa85f7c61be376b52f7b5ca1aa51f8f9ac217ee9cf6b0b",
-     "extrinsic_hash": "0xff3b92fd2131a5f876d42397753ff010a45d28ea0a8b7320c6efbfd8860cebda"
-    },
-    {
-     "call": "add_stake 1535 TAO",
      "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
-     "block": 2260,
+     "block": 2123,
      "index": 2,
-     "block_hash": "0x2739e7ba2394e6751fedf530ffdb4d46df68c6ccc51a387fedf2090aa9b38f9d",
-     "extrinsic_hash": "0xe65b1b25a874e6db028644e013bf4860703368288d8400daf60ff297361a7fbf"
+     "block_hash": "0xa23a2bc43e39c83c1814cfc7cf8997b51c6fb97072633edb335b696a1f6ca96d",
+     "extrinsic_hash": "0x4db8fdabc62b6d854ebdce14dc5488e874ba7385948985a9c241c63f14ccab72"
+    },
+    {
+     "call": "add_stake 401 TAO",
+     "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
+     "block": 2133,
+     "index": 2,
+     "block_hash": "0xfd42839819538830a968ff622e7e47856049383e767d48a32e915c4ae628aa5b",
+     "extrinsic_hash": "0x6ab2274d4b8e3fc37fab0b64625265fe3594ef24a3dfe0ac15505eaebed1f271"
+    },
+    {
+     "call": "add_stake 230 TAO",
+     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+     "block": 2140,
+     "index": 2,
+     "block_hash": "0xd24439fbe28214bb1314e3ff093fd85291d6110666060f4766b0a3e68a417aa9",
+     "extrinsic_hash": "0xdbe304fd75612cc819bb6df49ea397a415b0bc0ffc36089a42e11bba55c205cd"
+    },
+    {
+     "call": "add_stake 318 TAO",
+     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+     "block": 2149,
+     "index": 2,
+     "block_hash": "0x7f621aae25ff94760353506f090f6996911339a087985137239afba319a3c648",
+     "extrinsic_hash": "0x931c5192db0d5006516ddc213b60be3001df16c7076998dbd2afd677c9a1e682"
+    },
+    {
+     "call": "batch_all(add_stake_burn, remark)",
+     "signer": "5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke",
+     "block": 2195,
+     "index": 2,
+     "block_hash": "0x2969b40282ba5a61930b1028220ee8301f682a973ce3a357e82a81bab194b25a",
+     "extrinsic_hash": "0xfde92b9bff6697d1e1eec99f3202bead6f1a0c63ac02450c904c989e317b5d3d"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 2267,
+     "block": 2202,
      "index": 2,
-     "block_hash": "0xef5683373b3a2bb7caa6f17bf7c5455a8ec835f9d35a4c1eb735bb513cf70803",
-     "extrinsic_hash": "0x9ec8defba276039b0a7c523546b22ecbf1f3fa8cacea7f9648ad72b9ca7f6078"
+     "block_hash": "0xe42e42aa0e72c4b0de6610accc5554e85f9ff5d897ec0003b8d7c02bbb99b24c",
+     "extrinsic_hash": "0x27d25ff1ddde4383c7342341c23b4ebdbcc6c01e9e2bbfd3b6d3c795ca6c3d07"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 2276,
+     "block": 2210,
      "index": 2,
-     "block_hash": "0x4bc4ef9cd7a6fd6258abf3c71ccf454c2524a8424c0fcd0a502ee4a72c1ca017",
-     "extrinsic_hash": "0xe4c65d58b00ee3d0ebe8be6ea7573e180c617405eca663c4f83c329668502005"
+     "block_hash": "0xee80976c3630d28ec68d1ddf290248dea771163a7dffbaaace7779e6f63cb09a",
+     "extrinsic_hash": "0x973d802c5692172e1cccb5f8602f709bbfe1bd604f8820d8aab8e51fdff014c8"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR",
-     "block": 2311,
+     "block": 2274,
      "index": 2,
-     "block_hash": "0xf6f91de91bb9d230d5e85110882f3cfaa14ee0b48eb69db3097a512fb5b892d6",
-     "extrinsic_hash": "0xab3c501850aff47870a92d4b788f3cedd4b3ee32ea760d3e3b2beb509cfaf0a2"
+     "block_hash": "0x5847020e3e89e5b1d8cfa3daa5d47fd63b0e790b787c72e484707c9b3f988271",
+     "extrinsic_hash": "0x20bac854bbaad0dc68087174558db4cbca5fc992cd2a5e0515a840e90e64e222"
     },
     {
      "call": "Commitments.set_commitment",
      "signer": "5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ",
-     "block": 2319,
+     "block": 2279,
      "index": 2,
-     "block_hash": "0x62965cf52669472d8d126d6e33148d2e6e58bf561bf313ddc5aa3b1fc77f6905",
-     "extrinsic_hash": "0x3fd298cb830ba244fc832a10efd5c5e33e85312e159d2fccfbd7f844c018d649"
+     "block_hash": "0x342fed599ffe204bee9604325d3d5ee83b4eb2f3ff4588a90f7df390320bfa17",
+     "extrinsic_hash": "0x41378a0a3dffe9d130bac2b56798fa3e6189f1b2a1a258dbeb58a045c9d86cc0"
     },
     {
-     "call": "owner commit_reveal_weights_enabled=1",
-     "signer": "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
-     "block": 2325,
+     "call": "remove_stake all",
+     "signer": "5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty",
+     "block": 2453,
      "index": 2,
-     "block_hash": "0x2d8fcc1dab6a1a676413f6afb7823bad90658595c793b6cf0cfb65aa8f675080",
-     "extrinsic_hash": "0x062ca9b5c2f25c4e3321e9da9482fe56fcbe9de7198739113bf74e7ad44f6237"
+     "block_hash": "0x833ea0e42bf6399f2d8a8c5d393f44a86cb9c323173581f81c67dbcce6c3b8b6",
+     "extrinsic_hash": "0x83d50d6d3c69d4bc8602a382e3d4f5f9860de4cf21ecc272bb767fa67b3642cb"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5HGjWAeFDfFCWPsjFQdVV2Msvz2XtMktvgocEZcCj68kUMaw",
+     "block": 2458,
+     "index": 2,
+     "block_hash": "0x19e6b8d2689c28bfa975167322e001f87ff15b01efbfa441c336c75424865de8",
+     "extrinsic_hash": "0xd8f8b8fd4aac1e95060e8210374156271e05bd3f9f9c91319088a24d418d9ac3"
+    },
+    {
+     "call": "remove_stake all",
+     "signer": "5CiPPseXPECbkjWCa6MnjNokrgYjMqmKndv2rSnekmSK2DjL",
+     "block": 2463,
+     "index": 2,
+     "block_hash": "0x4b29ef13a9556d2e2a23b9275dad11661cdae04aa4a7e051c071836412888c89",
+     "extrinsic_hash": "0xce90880744624ff966cd5f69fae2106489fa47bec330000f01cc85b5f5b4c4f2"
     }
    ]
   }

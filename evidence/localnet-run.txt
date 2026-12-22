@@ -6,43 +6,68 @@ genesis_hash   0x4f4ed819b73c76509d7637b09a03f1049a05ce8ad589cfb312aca9afc04f68d
 bittensor_sdk  11.3.16
 
 Subnet setup
-  sudo network_rate_limit=0               block 581-2  0xb8a89a5157dea7be9509f4410fe565046f03144985b76f08a8a42441646a2970
-  sudo admin_freeze_window=0              block 587-2  0x0aca0604c9ddcf5cca5176cc46fece6011ce106584f366e57da798b7b28c8ac9
-  register_network                        block 593-2  0xde6e2b8af378965181af78c405d788f21bead8c13b1a7bb2ce4e439c0c65ba93
-  owner commit_reveal_weights_enabled=0   block 602-2  0x24121119e962a8412a1eb4646c5b0eb1b4545cd2beaa322638414aed42cad219
-  owner min_allowed_weights=1             block 610-2  0xda7b43569331e108bba8dfd31d89ef5429c6452d30f4897f7e2d1ebcf44f6d1d
-  start_call                              block 615-2  0x980a2aa93e2839ec39a2d4895970c0f68dcf86b71bc314f15636b019db82bf78
-  burned_register (shielded)              block 625-3  0xd042a29c5c0e14e738ecd87ac75a119e6e2e9852037f71e8179d5e06c52a9e72
-  burned_register (shielded)              block 634-3  0x7cb758eb2cd6f97f38efb35fb1906a2674e984eb1fcf5ae0e24b83257df59d06
-  burned_register (shielded)              block 642-3  0x2d232752e5de28a4322177faf1f488d6e9666897411e73f7561be85ccb93746d
-  add_stake 10 TAO                        block 650-2  0x77c1d9f2c33dbdb47386855bff3ead1b35a194db2397318ad98f7caa71aa7461
-  netuid 3
+  transfer 1000 TAO                       block 2588-2  0x88a2c21d985127239e0451c09826e58dff2e8511121b0c82fd788c50b16696b6
+  transfer 10 TAO                         block 2593-2  0xfc9389d1590588bd6f69777f543616b8eed172077c2170ef3777ec6c9ed4fa67
+  sudo network_rate_limit=0               block 2598-2  0xb62344b477a8986c13a6b85de1ba021248df30b3fdc53e9124648ee67a23619c
+  sudo admin_freeze_window=0              block 2606-2  0x2e8c6eba9072e0f58440ce19f1dc478b93f2a3fa26c63d52de6904bc3094873e
+  sudo lock_reduction_interval=1          block 2615-2  0x14b686fe3815a261a332ce81d019357af1efdd3b490fb3070e16525a71784265
+  register_network                        block 2624-2  0x7fb4601e73b6cdcebd463fe578752d87a8d1d3c24008c6828747b84658de3259
+  sudo lock_reduction_interval=100800     block 2632-2  0xbb53a79cf0fd15002605d829b872fcabf131a09b074e91e21e5ab727448daa83
+  owner commit_reveal_weights_enabled=0   block 2637-2  0xf0c797d1b1e37c77a93f87e77e779a2c33e170ad4b8329f97863bcc5a7241d57
+  owner min_allowed_weights=1             block 2646-2  0xcf0283be359680fa3ce7e1745091ad44bd3360c3366a0152067b3a04fd9447c8
+  burned_register (shielded)              block 2656-3  0x500c71fa1020efeee661ddbe773a379c31ff03e68921608a0db0a37656ecd0be
+  burned_register (shielded)              block 2664-3  0x22f010672b7fd3c790d3876e7bba51e913e9d0c5cc73dcd7450ee44425311990
+  burned_register (shielded)              block 2673-3  0xe650fd038a87043bb6189cbb1b341176f7ea721d0b881fcf88de8030fa6163fc
+  burned_register (shielded)              block 2682-3  0xeee36d030d725d71f989ee5cc00cdae7bcf4ff1113c0b6d1e333e6e4dc340f3d
+  start_call                              block 2690-2  0xc2c6ce6a926c455e133e59ba88c153beb4aaf87d96d9c695f50b5c32f50ea866
+  add_stake 50 TAO                        block 2698-2  0xf1df6ec68b213ccfd824ab9801a4374ac54451ccc3f5f81e3cc5efbca478b58b
+  sudo tempo=120                          block 2709-2  0xea0127c6dabd4ad46e8eae18a9167aaadf36bbfb707d8241116340e3a7787de4
+  netuid 6
   owner     uid 0  5CSdARNi5KzHjDuA49zrvsZrPGmS2nLFFzW4LpWJ6ox4hFpN
   validator uid 1  5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS
-  finder    uid 2  5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR
-  copycat   uid 3  5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ
+  finder-1  uid 2  5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR
+  finder-2  uid 3  5DcVKjmgPbhepR8H6bZaywrEQUdZACdYqAdZsHQ7GGVA3oME
+  copycat   uid 4  5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ
+  team      no uid 5Fmued74BBWS3S4kX2kvSxvsvwrE7CNEjNfZDmSZZ39R5nke
 
-round-1: rule bitmind_before_fix, finder = square_video.json, copycat = square_video_copy.json
-  commit window is blocks 654 to 693
-  Commitments.set_commitment              block 662-2  0x2e1e66850c6136ff085b7f2cd208f4a8b80498a05b8e82a9cb5051a7f3576408
-  Commitments.set_commitment              block 667-2  0xea4ed518c7febde81b2996adc039cdb514d50c5680c70f77c25883f18a0ec127
-  seed block 694  0x2f19d2e337fd55d81b1c995faa86b1c98362a2ee95636d821c268a2d9235b1fb
-  waiting for block 725 (weights rate limit)
-  SubtensorModule.set_mechanism_weights   block 726-2  0x7c75d19b7e38382d93efea29528128802f3965f77400b28417c1c81a756a236c
-  finder   uid 2  G 1.80  accepted: first verified finding
-  copycat  uid 3  G 1.80  duplicate: same finding, committed earlier this round
-  read back from chain storage:
-    CommitmentOf[3, finder] = 2bce0775dfaad792a038257c45fe20d9e5cee6cfcd121f41d1ad31de2ce69566 (block 662)
-    CommitmentOf[3, copycat] = 3fcf019dcc8266be2988bf1c62023b42197f3f2be97754a9c3cb37674e15e796 (block 667)
-    Weights[3, validator] = [(2, 65535)]  (uid, u16)
+The team lists its rule bitmind_before_fix. No fix is known, so the pack has none
+  batch_all(add_stake_burn, remark)       block 2726-2  0xb060f56f1a61168ed40079b19a7cfb2393fb6d4b6e2543dc88901cab9436fc6a
+    109.95 TAO bought and burned 84.79 alpha, for bitmind_before_fix, pack 5c847f8a5ab4
 
-round-2: rule bitmind_after_fix, finder = square_video.json
-  commit window is blocks 729 to 768
-  Commitments.set_commitment              block 733-2  0x635ceb1aca3eda94bf5102297f43ffebcd3596e82e894c58a558076570ac7f6b
-  seed block 769  0x30099c744e2ff375854cdc67010c1a9b9b2f4485f77f247547e9ad6e897ebeb0
-  waiting for block 826 (weights rate limit)
-  SubtensorModule.set_mechanism_weights   block 827-2  0xdb806c7cd4aed0dcb380fb6ca04634c9c2ee3e3737607b234a79e6a35f5bff5b
-  finder   uid 2  G 1.00  rejected: no real gain: lower bound below 1.2
+round-1: finder-1 = always_480p.json, finder-2 = square_video.json, copycat = square_video_copy.json
+  commit window is blocks 2729 to 2768
+  Commitments.set_commitment              block 2734-2  0xd8220848ef2a1d1eeed3d9811fe04fdd4adbc94783ef5a9cd684ae0c56738f78
+  Commitments.set_commitment              block 2742-2  0xd9fa1db12f22ba8847203bbedad254275f0396a1511fac8d88c9a90b2049376e
+  Commitments.set_commitment              block 2750-2  0xfff8aff7ee361d9551b84afb700bb3e265b4b24bda193c66ba3ef38a7544b664
+  seed block 2769  0x587ece4de47bc1f40d85dfcc173e55514a669b876092288832aea3b38027990f
+  finder-1  uid 2  G 1.99  accepted: first verified finding
+  finder-2  uid 3  G 3.62  pending: recorded, waits for the fix
+  copycat   uid 4  G 3.62  pending: recorded, waits for the fix
+  finder-1  is owed 33.914258 alpha for: a flaw without a known fix
+  SubtensorModule.set_mechanism_weights   block 2780-2  0x7b4194ae639d3f9aafdab992ac712fcefe13b3633a52395805d189b26a858c16
   read back from chain storage:
-    CommitmentOf[3, finder] = 33ae6eb0880a47c42ff758177307aac5af681483eee8b9a19ed8c31c4d5ed04a (block 733)
-    Weights[3, validator] = [(0, 65535)]  (uid, u16)
+    CommitmentOf[6, finder-1] = 8b6312b6d223ce4072f8c570bda84ffa08df4606f1b415400a300cea79ce49ca (block 2734)
+    CommitmentOf[6, finder-2] = 6d4659ee2cf864b6b7acf013d96fb484b7f07e60cda74b1e979d6e4eab54a915 (block 2742)
+    CommitmentOf[6, copycat] = d18a4088507ba691c2ca94b0337d2ad879deaff737cd29d3bbeb73c9eb54dadf (block 2750)
+    Weights[6, validator] = [(0, 29538), (2, 65535)]  (uid, u16)
+  waiting for block 2880 (weights rate limit)
+  epoch at block 2829 paid finder-1 34.196980 alpha, its stake grew by 34.196980
+  SubtensorModule.set_mechanism_weights   block 2889-2  0xe5c8cf224e68e7f2c08b877053a59b54b2f9ea12b6e096df2427fddf5f4ab631
+  still owed 0.000000 alpha, weights are now [(0, 65535)]
+
+The team has a fix. The pack that holds it has a new hash, named with a burn of 1 TAO
+  batch_all(add_stake_burn, remark)       block 2895-2  0x8b7212ea1d00f1cc31c7c1647448046c0e1768823dfab817f4bad5a555eefaca
+    1.00 TAO bought and burned 0.70 alpha, for bitmind_before_fix, pack 50a2e2246947
+
+round-2: no new claims, the old ones are judged again with bitmind_after_fix
+  waiting for block 2989 (weights rate limit)
+  finder-2  is owed 17.236235 alpha for: square frame priced as a higher tier
+  SubtensorModule.set_mechanism_weights   block 3006-2  0x744722ad04e3a5938190db67a32cc74068b66271908d062379e5591e8bb8d8af
+  read back from chain storage:
+    Weights[6, validator] = [(0, 65535), (3, 35339)]  (uid, u16)
+  waiting for block 3106 (weights rate limit)
+  epoch at block 3069 paid finder-2 17.236240 alpha, its stake grew by 17.236240
+  SubtensorModule.set_mechanism_weights   block 3113-2  0x523daa3d01e720b2f28f949c300f52f61ec8b272d8bd5222ca6ed8c11f92e677
+  still owed 0.000000 alpha, weights are now [(0, 65535)]
+
+The team burned 85.483410 alpha. The chain paid finder-1 34.196980, finder-2 17.236240, copycat 0.000000. Together 60.2% of the burn.

@@ -135,16 +135,17 @@ scene(10, "A claim can also be wrong. On paper, sharing one GPU looks like easy 
       chart, "Round 4", [("On paper", "simplified model", paper, d.BAD),
                          ("REAX's pay formula", "pay follows speed", claim["median"], d.GOOD)], animated=2.5)
 node = json.loads(Path("evidence/localnet-run.json").read_text(encoding="utf-8"))
-uids = {account["uid"]: name for name, account in node["accounts"].items()}
+names = {account["hotkey"]: name for name, account in node["accounts"].items()}
 calls = {e["block"]: e for e in node["extrinsics"]}
-lines = [(f"subtensor runtime {node['node']['runtime_spec']}, private local chain, netuid {node['netuid']}", d.MUTED)]
-for r in node["rounds"]:
-    lines += [("", d.TEXT), (f"Rule {r['rule']}", d.MUTED)]
-    for f in r["findings"]:
-        lines.append((f"  block {f['block']}  {uids[f['uid']]:<8} commits  {calls[f['block']]['extrinsic_hash'][:18]}...", d.TEXT))
-    lines.append((f"  block {r['seed_block']}  hash seeds the 20 worlds", d.TEXT))
-    lines += [(f"  stored weight  {uids[uid]:<8} {weight / 65535:.0%}", d.GOOD) for uid, weight in r["stored_weights"]]
-scene(8, "The same rounds also run on a real subtensor node. Commitments and weights are signed on a private local chain, then read back from its storage.",
+one, two = node["rounds"]
+lines = [(f"subtensor runtime {node['node']['runtime_spec']}, private local chain, netuid {node['netuid']}", d.MUTED), ("", d.TEXT)]
+lines.append((f"  block {node['burns'][0]['block']}  team lists its rule, burns {node['burns'][0]['alpha'] / 10**9:.1f} alpha", d.TEXT))
+lines += [(f"  block {f['block']}  {names[f['hotkey']]:<9} commits  {calls[f['block']]['extrinsic_hash'][:18]}...", d.TEXT) for f in one["findings"]]
+lines.append((f"  block {one['seed_block']}  hash seeds the 20 worlds", d.TEXT))
+paid = [(f"  block {e['block']}  chain pays {names[e['hotkey']]} {e['paid_rao'] / 10**9:.1f} alpha", d.GOOD) for e in node["epochs"] if e["paid_rao"]]
+lines += [paid[0], (f"  block {node['burns'][1]['block']}  team names the pack that holds the fix", d.TEXT), paid[1],
+          (f"  copycat    paid {node['paid_rao']['copycat'] / 10**9:.1f} alpha", d.BAD)]
+scene(8, "The same rounds also run on a real subtensor node, on a private local chain. A real burn opens the listing, and the chain itself pays the finders.",
       console, "On a real node", "Recorded run: evidence/localnet-run.json", lines, 0.4, animated=6)
 
 from loophole import selfaudit  # noqa: E402

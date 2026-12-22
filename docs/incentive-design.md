@@ -102,15 +102,15 @@ Every validator derives the same worlds from the same block, and each report nam
 
 | Case | Liar's stake | Copycat's incentive | Liar's dividends |
 | --- | ---: | ---: | ---: |
-| Liar gives everything to a copycat | 32.3% | 0% | 0% |
-| Liar gives half to a copycat | 40.5% | 0% | 25.5%, down from its 40.5% of the stake |
-| Liar holds most of the stake | 57.2% | 100% | 100% |
+| Liar gives everything to a copycat | 35.2% | 0% | 0% |
+| Liar gives half to a copycat | 33.2% | 0% | 19.9%, down from its 33.2% of the stake |
+| Liar holds most of the stake | 60.4% | 100% | 100% |
 
 So a minority cannot redirect rewards, and lying costs it income but not its stake. Against a majority the protection is visibility: commitments, reveals and the seed are public, so anyone can rerun the round and point to the wrong row.
 
 ## Open design questions
 
-The first and last are decided and in the round code, with simulated burns. The other two are being designed for the final submission.
+The first and last are decided and in the round code, with burns that are real on our local node. The other two are being designed for the final submission.
 
 - **Planted holes.** Decided: a listing burns alpha and at most 80% of it can ever be paid out, so an owner who plants a hole and wins everything still loses. This fails if payouts reach 100% of the burn or somebody else pays the fee. [Numbers and limits](economics.md#can-an-owner-plant-a-hole-and-collect).
 - **Slot spam.** A window closes after a fixed number of commits, so someone could fill it with empty ones. Plan: a time-based window and one commit per registered hotkey, so spam costs registrations.

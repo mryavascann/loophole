@@ -32,7 +32,7 @@ A claim can also be wrong. On paper, sharing one GPU looks like easy money on RE
 
 9
 00:01:03,000 --> 00:01:11,000
-The same rounds also run on a real subtensor node. Commitments and weights are signed on a private local chain, then read back from its storage.
+The same rounds also run on a real subtensor node, on a private local chain. A real burn opens the listing, and the chain itself pays the finders.
 
 10
 00:01:11,000 --> 00:01:20,000
