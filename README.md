@@ -94,7 +94,7 @@ We built the official `subtensor` node (v601) from source and ran the same round
 | One liar with 32% of the stake | 100% | 0% | 0% |
 | One liar with 57% of the stake | 0% | 100% | 100% |
 
-A lying minority moves nothing and loses its income. A majority still wins, because Yuma follows the stake, but anyone can rerun the round from chain data and see it.
+A lying minority moves nothing and loses income. A majority still wins, because Yuma follows the stake, but anyone can rerun the round from chain data and see it.
 
 [How to reproduce it](docs/localnet.md) · [Unedited round](evidence/localnet-run.txt) · [Unedited validator test](evidence/localnet-validators.txt)
 
