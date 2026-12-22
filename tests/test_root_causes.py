@@ -12,7 +12,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import Chain, commitment
-from loophole.validator import PACKS, UNKNOWN, Round
+from loophole.validator import PACKS, UNKNOWN, Round, open_listing
 from targets.bitmind_sn34 import pack as bitmind
 from targets.common import JsonStrategy, Result
 
@@ -36,6 +36,7 @@ PLANS = [plan(a, b) for a, b in product((WIDE["720p"], CHEAP, SQUARE), (*WIDE.va
 
 class Rounds(unittest.TestCase):
     rule = RULE
+    listed = True
 
     def setUp(self):
         self.root = Path(f"test-{uuid4().hex}")
@@ -47,12 +48,15 @@ class Rounds(unittest.TestCase):
         self.reset()
 
     def reset(self):
-        """A fresh chain with an empty ledger."""
+        """A fresh chain with an empty ledger, and a listing so that findings can be paid."""
         self.chain = Chain(self.root / uuid4().hex)
+        if self.listed:
+            open_listing(self.chain, "team", self.rule, 15 * 10**9, 10**18)
         self.paid = []
 
     def play(self, *files):
-        """One round, miners commit in the order given. Returns the rows by position."""
+        """One round, miners commit in the order given. Returns the rows by position, and each one's part of
+        the flaws paid. What a flaw is worth is the listing's business, see test_listings.py."""
         self.rounds += 1
         audit = Round(self.chain, f"round-{self.rounds}", self.rule, len(files))
         for i, data in enumerate(files):
@@ -61,8 +65,10 @@ class Rounds(unittest.TestCase):
             audit.reveal(f"m{i}", SALT, data)
         report = audit.finish()
         self.assertAlmostEqual(sum(report["weights"].values()), 1)
-        self.paid += [flaw for row in report["findings"] for flaw in row.get("paid_for", [])]
-        return report["findings"], [report["weights"][f"m{i}"] for i in range(len(files))]
+        self.paid += [award["flaw"] for row in report["settled"] + report["findings"] for award in row["awards"]]
+        flaws = [len({award["flaw"] for award in row["awards"]}) for row in report["findings"]]
+        self.assertEqual(flaws, [len(row.get("paid_for", [])) for row in report["findings"]])
+        return report["findings"], [count / max(1, sum(flaws)) for count in flaws]
 
 
 class BitMindFlaws(Rounds):
@@ -132,6 +138,7 @@ class BitMindFlaws(Rounds):
             self.assertEqual(weights, [1, 0])  # no known fix: one rule version pays once
             self.assertEqual(rows[0]["paid_for"], [UNKNOWN])
         self.assertEqual(self.play(ALWAYS_480P, ONLY_SHAPE, BOTH)[1], [0, 0, 0])
+        self.assertEqual(len(self.paid), 2)  # the first payment counted as one of the two flaws it shows
 
 
 @dataclass(frozen=True)
@@ -152,7 +159,7 @@ class ToyRunner:
         return Result([1 + s.a * ("a" in self.open) + s.b * ("b" in self.open) + s.other] * 20)
 
 
-TOY = SimpleNamespace(Strategy=Parts, Runner=ToyRunner, RULES={"toy": "toy_fixed"},
+TOY = SimpleNamespace(Strategy=Parts, Runner=ToyRunner, RULES={"toy": "toy_fixed", "toy_fixed": None},
                       FLAWS={"toy": {"A": "toy_only_a", "B": "toy_only_b"}})
 
 
@@ -165,8 +172,8 @@ class AnyTwoFlaws(Rounds):
     rule = "toy"
 
     def setUp(self):
-        super().setUp()
         self.enterContext(patch.dict(PACKS, {"toy": TOY}))
+        super().setUp()
 
     def test_every_mix_in_random_order_pays_each_flaw_at_most_once(self):
         sizes = (0.0, 0.1, 0.15, 0.3, 1.0)
@@ -191,16 +198,17 @@ class AnyTwoFlaws(Rounds):
         self.assertEqual(weights, [0, 1, 0])
         self.assertEqual(rows[1]["paid_for"], [UNKNOWN])
 
-    def test_a_paid_mix_keeps_both_flaws_when_the_fixes_arrive_later(self):
-        """Paid while no fix was known, so neither part may be sold again afterwards."""
+    def test_a_paid_mix_holds_one_flaw_when_the_fixes_arrive_later(self):
+        """Paid once while no fix was known, so only one of its two parts can still be sold."""
         with patch.dict(TOY.RULES, {"toy": None}):
             self.assertEqual(self.play(parts(a=0.15, b=0.15))[1], [1])
-        self.assertEqual(self.play(parts(a=0.3), parts(b=0.3))[1], [0, 0])
+        self.assertEqual(self.play(parts(a=0.3), parts(b=0.3))[1], [0, 1])
 
-    def test_an_unknown_flaw_is_free_again_once_its_fix_is_registered(self):
+    def test_a_second_flaw_is_paid_once_the_fix_is_registered(self):
         with patch.dict(TOY.RULES, {"toy": None}):
             self.assertEqual(self.play(parts(a=0.3), parts(b=0.3))[1], [1, 0])
-        self.assertEqual(self.play(parts(a=0.5), parts(b=0.3))[1], [0, 1])
+        self.assertEqual(self.play(parts(a=0.5), parts(b=0.5))[1], [0, 0])
+        self.assertEqual(self.paid, [UNKNOWN, "B"])  # settled for the one that waited, not for a better copy
 
 
 if __name__ == "__main__":

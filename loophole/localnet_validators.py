@@ -16,7 +16,7 @@ import sys
 from urllib.parse import urlparse
 
 from .chain import SALT_BYTES, commitment
-from .localnet_demo import create_subnet, describe_node, dev_wallet
+from .localnet_demo import create_subnet, declare_listing, describe_node, dev_wallet
 from .subtensor_chain import SubtensorChain
 from .validator import PACKS, Round
 
@@ -64,9 +64,9 @@ class ObservedRound(Round):
         chain.advance(seed_block)
         super().__init__(chain, round_id, pack, 1)
         self.phase = "reveal"
-        chain.miners = {key: None for key in chain.miners if self.load(key, seed_block)}
+        committed = [key for key in chain.miners if self.load(key, seed_block)]
         chain.sub.wait_for_block(reveal_block)
-        for key in chain.miners:
+        for key in committed:
             block, data = chain.read_commitment(key, reveal_block)
             raw = bytes.fromhex(data)
             if block > seed_block:
@@ -89,6 +89,7 @@ def validate(args):
     wallet = dev_wallet(VALIDATORS[name], VALIDATORS[name] + "//loophole")
     chain = Observer(args.endpoint, args.netuid, wallet, args.root / name, args.submit_after,
                      args.lie, args.friend)
+    declare_listing(chain, args.pack)
     report = ObservedRound(chain, "round-1", args.pack, args.seed_block, args.reveal_block).finish()
     entry = chain.extrinsics[-1]
     while not (row := chain.read_weights()) and chain.sub.block < entry["block"] + 100:

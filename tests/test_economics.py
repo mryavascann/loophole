@@ -8,9 +8,11 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from loophole import economics as e
-from loophole.budget import ALPHA, LIFE, OWNER, Listing, can_open, minimum_fee, weights
+from loophole.budget import ALPHA, LIFE, OWNER, Listing, weights
 from loophole.chain import Chain
-from loophole.selfaudit import FINDING, OTHER_FLAW, plan, play, same
+from loophole.economics import minimum_fee
+from loophole.selfaudit import FINDING, OTHER_FLAW, RULE, plan, play, same
+from loophole.validator import open_listing
 
 DOC = (Path(__file__).parent.parent / "docs" / "economics.md").read_text(encoding="utf-8")
 FEES = (10, 14.3, 50, 200, 1000)
@@ -67,9 +69,8 @@ class PlantedHoles(unittest.TestCase):
         for _ in range(300):
             listing = Listing(rng.randint(1, 10 ** 16), 0)
             for step in range(rng.randint(1, 80)):
-                rows = [{"hotkey": f"h{i}", "decision": "accepted"} for i in range(rng.randint(0, 5))]
-                listing.settle({"findings": rows}, step)
-            self.assertLessEqual(5 * sum(listing.paid), 4 * listing.burned)
+                listing.pay(step)
+            self.assertLessEqual(5 * listing.paid, 4 * listing.burned)
 
     def test_a_listing_needs_a_burn_and_expires(self):
         self.assertRaises(ValueError, Listing, 0, 0)
@@ -77,33 +78,36 @@ class PlantedHoles(unittest.TestCase):
         self.assertEqual([listing.offer(b) for b in (49, 50, 50 + LIFE, 51 + LIFE)], [0, 400, 400, 0])
 
 
+def awards(*entries):
+    """One real round on a listing that burned 1000 rao: [(hotkey, rao)] for each flaw paid."""
+    with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+        chain = Chain(folder)
+        open_listing(chain, "team", RULE, round(minimum_fee(e.REGISTRATION) * ALPHA), 1000)
+        report = play(chain, "r", entries)
+    return [(row["hotkey"], award["rao"]) for row in report["findings"] for award in row["awards"]], report
+
+
 class Payouts(unittest.TestCase):
     def test_copies_in_a_real_round_share_nothing(self):
         copies = [same(f"player-{i}", plan(f"v{h}", *[(w, h)] * 3))
                   for i, (w, h) in enumerate(((656, 624), (624, 656), (648, 632)))]
-        with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
-            report = play(Chain(folder), "r", [same("finder", FINDING.read_bytes()), *copies])
-        listing = Listing(1000, 0)
         # Square video for everything shows two flaws, so it is two findings: 400, then half of the rest.
-        self.assertEqual(listing.settle(report, 1), [("finder", 400), ("finder", 200)])
-        self.assertEqual(listing.left, 200)
+        paid, report = awards(same("finder", FINDING.read_bytes()), *copies)
+        self.assertEqual(paid, [("finder", 400), ("finder", 200)])
+        self.assertEqual(report["listings"][0]["left"], 200)
 
     def test_two_flaws_cost_a_listing_the_same_from_one_miner_or_two(self):
         files = {"one": [("a", FINDING)], "two": [("a", OTHER_FLAW), ("b", FINDING)]}
         totals = {}
         for name, entries in files.items():
-            with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
-                report = play(Chain(folder), "r", [same(key, path.read_bytes()) for key, path in entries])
-            totals[name] = sum(amount for _, amount in Listing(1000, 0).settle(report, 1))
+            totals[name] = sum(rao for _, rao in awards(*(same(key, path.read_bytes()) for key, path in entries))[0])
         self.assertEqual(totals, {"one": 600, "two": 600})
 
     def test_ordinary_work_earns_nothing_and_the_slot_is_burned(self):
-        with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
-            report = play(Chain(folder), "r", [
-                same(f"player-{i}", plan(f"close {i}", (854, 480), (1280, 720), (1920, 1080))) for i in range(4)])
-        debts = Listing(1000, 0).settle(report, 1)
-        self.assertEqual(debts, [])
-        self.assertEqual(weights(debts, 100), ({OWNER: 1.0}, []))
+        paid, report = awards(*(same(f"player-{i}", plan(f"close {i}", (854, 480), (1280, 720), (1920, 1080)))
+                                for i in range(4)))
+        self.assertEqual(paid, [])
+        self.assertEqual(report["weights"][OWNER], 1)
 
     def test_weights_pay_every_debt_once_and_burn_the_rest(self):
         debts, paid, slot = [("a", 250), ("b", 30), ("a", 40)], {}, 100
@@ -114,11 +118,14 @@ class Payouts(unittest.TestCase):
                 paid[key] = paid.get(key, 0) + round(weight * slot)
         self.assertEqual(paid, {OWNER: 80, "a": 290, "b": 30})
 
-    def test_a_listing_that_would_make_finders_wait_is_refused(self):
-        day = int(e.SLOT * 20 * ALPHA)
-        self.assertTrue(can_open(37 * day, [], [], day))
-        self.assertFalse(can_open(38 * day, [], [], day))
-        self.assertFalse(can_open(20 * day, [("a", 10 * day)], [Listing(10 * day, 0)], day))
+    def test_a_month_of_older_debt_costs_more_than_the_starting_pool(self):
+        month = 30 * 20 * Chain.slot / ALPHA
+        self.assertIn(f"{month / 0.8:,.0f} alpha", DOC)
+        self.assertGreater(month / 0.8, e.Pool().alpha)
+
+    def test_the_local_chain_uses_the_numbers_of_the_simulation(self):
+        self.assertEqual(Chain.slot, round(e.SLOT * ALPHA))
+        self.assertEqual(Chain.registration_cost, round(e.REGISTRATION * ALPHA))
 
     def test_minimum_fee(self):
         self.assertEqual(minimum_fee(286), 14.3)

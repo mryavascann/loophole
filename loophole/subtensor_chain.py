@@ -9,11 +9,11 @@ import json
 from pathlib import Path
 import re
 
-from .chain import OWNER
+from .chain import OWNER, Money
 from .validator import Round
 
 
-class SubtensorChain:
+class SubtensorChain(Money):
     """`block` is the finalized block this object last looked at, not the live head.
 
     A round reads `block` and `block_hash` several times; pinning keeps them consistent.
@@ -23,6 +23,7 @@ class SubtensorChain:
         """Wallets sign for one validator and its miners. Miners are keyed by hotkey address."""
         import bittensor as bt
 
+        super().__init__()
         self.bt = bt
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -142,8 +143,10 @@ class SubtensorChain:
         # With commit-reveal on, the SDK sends an encrypted row that the chain opens later.
         hidden = self.query("CommitRevealWeightsEnabled", self.netuid)
         call = "commit_timelocked_mechanism_weights" if hidden else "set_mechanism_weights"
-        self.record("SubtensorModule." + call, self.validator.hotkey.ss58_address,
-                    self.sub.execute(intent, self.validator))
+        entry = self.record("SubtensorModule." + call, self.validator.hotkey.ss58_address,
+                            self.sub.execute(intent, self.validator))
+        # Assumed, not read: a real validator takes this from the emission events at the end of an epoch.
+        self.pay_out(entry["block"], weights)
 
     def read_weights(self):
         """The validator's row as stored on chain: [(uid, u16 weight), ...]."""

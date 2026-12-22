@@ -1,6 +1,6 @@
 # Who pays, who earns, and what cannot be farmed
 
-This page is the money side of Loophole, decided. The payout rule is code in [`loophole/budget.py`](../loophole/budget.py), the numbers come from `python -m loophole.economics`, and [`tests/test_economics.py`](../tests/test_economics.py) fails if a claim here stops being true.
+This page is the money side of Loophole, decided. The payout rule is [`loophole/budget.py`](../loophole/budget.py). The rounds pay with it and the simulator uses the same code. The numbers come from `python -m loophole.economics`, and [`tests/test_economics.py`](../tests/test_economics.py) fails if a claim here stops being true.
 
 Loophole is not on mainnet and its alpha token does not exist yet. TAO and dollar amounts are examples at one mainnet block, not forecasts.
 
@@ -9,6 +9,7 @@ Loophole is not on mainnet and its alpha token does not exist yet. TAO and dolla
 1. **A listing is paid by burning Loophole alpha.** A team that wants its reward rule attacked buys our alpha with TAO and burns it, in one chain call.
 2. **At most 80% of the burned alpha can ever be paid to finders.** This is the listing's budget. The other 20% never comes back to anybody.
 3. **Each verified finding gets half of what is left in the budget.** So 40% of the burn, then 20%, then 10%. A finding is one flaw, so a strategy that is first to show two flaws counts as two. A budget lasts 90 days and follows the rule through its fixes.
+   Until a fix is known, only the first verified claim can be paid. Later ones are recorded and [wait for the fix](incentive-design.md#claims-that-wait-for-a-fix).
 4. **The finder is paid as fast as the chain allows**, with up to 100% of the miner weight per tempo, until the debt is settled. A quick fix by the owner does not stop the payment.
 5. **Everything else is burned.** No listing or no finding means no miner is paid. There is no top-up from emission.
 
@@ -27,7 +28,7 @@ A new subnet's pool starts with its whole registration cost at the median alpha 
 | Budget, 80% of that | 2,909 alpha |
 | First finder receives half of the budget, over 10 tempos (12 hours) | 1,455 alpha |
 | Sold at once, that is worth | 5.89 TAO ($975) |
-| Left for a second finding on the fixed version | 1,455 alpha, half of it per finding |
+| Left for later findings | 1,455 alpha, half of it per finding |
 
 If nobody finds anything in 90 days, the team knows that a paid race did not break its rule. That is evidence, not proof of safety.
 
@@ -69,6 +70,8 @@ By default the chain gives [41% to miners, 41% to validators and their stakers, 
 If a search costs 1 TAO, the 30% row supports fewer than 2 miners at the minimum fee. Harder rules need larger burns. At the start this is a bounty, not a salary.
 
 **Why not pay the closest attempts?** A miner that submits ordinary work scores G = 1.0 without searching. Any reward for "closest" pays that miner, and pays it again for every extra hotkey. We also looked at paying for better scores on old, already fixed rules. Our own search on the Taoshi rule stops improving after about 300 tries ([table](../targets/taoshi_sn8/SOURCE.md)), so that would pay almost nobody for real progress. What keeps miners watching is the open budget: an unfound hole still pays up to 90 days after listing.
+
+**A second finder can wait a long time.** If the team never ships a fix, or closes two flaws with one fix and does not separate them in its pack, the second finder is not paid. The team gets no alpha back for that, because the burn is final. But a miner should know it before it reveals.
 
 ## Can an owner plant a hole and collect?
 
@@ -122,31 +125,60 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 | --- | --- |
 | Owner plants a hole, with one hotkey or many | Loses at least the unpayable fifth of its burn in alpha |
 | Owner holds a large part of our alpha first | Still loses, by less |
-| Owner lists, gets the finding, and ships a fix to avoid paying | The rule version is fixed at listing, and a fix does not stop the payment |
+| Owner lists, gets the finding, and ships a fix to avoid paying | A debt is booked in the round that finds it, and nothing the owner does later stops the payment |
+| Owner knows a flaw and claims it first | **Works.** It takes the 40%, and the next finder gets 20% instead of 40%. The owner still loses at least a fifth of its burn |
+| Owner plants a hole in a rule that a second lister also funds | **Works.** Every listing pays the finding. With 1,000 alpha of its own and 4,000 of a sponsor, three planted flaws return 3,500 |
+| Owner never ships the fix, or merges two flaws into one | **Works against the second finder**, who is not paid. The owner gets nothing back. If it is also a miner, more of the budget is left for its next claim, still at most 80% in total |
+| Owner moves its listing to another pack while miners search | **Works** for findings that are not committed yet. A miner sees it before it reveals. The owner has lost its burn |
+| Somebody lists the same rule cheaply to capture or split a finding | Only adds money. Each listing pays its own half, so the first listing pays what it would have paid alone |
+| Somebody opens thousands of tiny listings | Below the minimum fee a burn opens nothing, and a rule without a funded listing is never replayed. 3,000 of them in a round cause no replay |
+| A flaw is claimed again under a new listing, or on the next version of the rule | Earns 0. The ledger belongs to the rule and all its versions, not to a listing |
 | Miner registers 20 hotkeys at once for tweaked copies | Costs 38.7 TAO, because each registration raises the price by 26%. The copies are one finding, so they share one reward |
 | Miner sends ordinary work and hopes for a consolation prize | Earns 0, the slot is burned |
 | Miner sits on a flaw | Pays only in the cases above |
 | Minority of validators pays a friend | Moves nothing on our [local node test](localnet.md#three-validators-one-of-them-dishonest): a liar with 32% of the stake lost all its dividends |
 | Majority of validators pays a friend | **Works.** It can take the whole miner slot, listing or not. Anybody can recompute the debts and see it, but the chain follows the stake |
 | Somebody lists another team's live rule as "not launched" to get it attacked | **Not solved.** It costs at least 10 TAO, but validators cannot recognise edited code. Until owner-first disclosure works, packs that resemble a live rule should be refused by hand |
-| Somebody fills the queue so that finders wait | A listing is refused if all budgets together exceed 30 days of miner emission. Filling that from zero takes more alpha than the starting pool holds |
+| Somebody fills the queue so that finders wait | The oldest debt is always paid first, so a later listing never delays it. To put 30 days of debt in front of a new finder somebody has to burn 110,700 alpha, more than the starting pool holds |
+
+## Listings in the round code
+
+A listing is a burn with a message: who burned, for which rule, the hash of the pack, TAO in, alpha burned, and the block. Each case has one rule, and [`tests/test_listings.py`](../tests/test_listings.py) tests it.
+
+| Case | Rule |
+| --- | --- |
+| When a listing counts | A claim is paid only from listings burned in an earlier block than its commitment, still open at that block, and naming the pack the validator runs |
+| Several commitments in one block | Ordered by a hash that includes the later seed block, so nobody can prepare a key that goes first |
+| Two listings for one rule | Each pays half of what it has left |
+| The lister burns again while its listing is open | A top-up of any size. It adds to the budget and does not extend the 90 days |
+| The pack changes, for example because a fix was added | Its hash changes too. The lister names the new hash with a top-up. Before that, nobody is paid on the new pack |
+| Below the minimum fee, and no open listing | Ignored |
+| Expired, used up, or naming another pack | Pays nothing. The claim is not replayed and not recorded, so a later listing can still pay for it. A miner can see this before it reveals, and should then keep its file |
+| A claim made in time, settled after the 90 days | Paid, from what that listing has left |
+| Debt larger than one tempo | Carried over, oldest first |
+| The chain paid somebody else | The debt stays open, because only what the chain really paid to that hotkey settles it |
+| The finder lost its UID | Its debt waits, and the next one is paid |
+
+**A validator that joins late** gets the same digits if it replays the rounds in order. It needs all listing burns and emission events, the blocks and rule of every round, the commitments and reveals at those blocks, and each version of the pack that was in use. Without all of them it cannot rebuild the ledger, and today three are hard to get. A normal node drops state after 256 blocks, so it needs an archive node. Reveals above 512 bytes are not on chain. The list of rounds is not published on chain yet. It can copy another validator's ledger, but it then trusts that validator.
 
 ## What validators compute, and from what
 
 | Rule | Public data |
 | --- | --- |
 | Alpha burned by a listing | [`AddStakeBurn` event](https://www.bittensor.com/docs/tx/stake-burn): payer's hotkey, TAO in, alpha burned |
-| Which rule it pays for | Hash of the target pack (`pack_sha256` in every round report), published by the same key in the same transaction batch |
+| Which rule it pays for | Hash of the target pack (`pack_sha256` in every round report), published by the same key in the same transaction batch. A new hash from the same key moves its listings of that rule |
 | Minimum fee | Subnet registration cost, the target's emission split and moving price, all in chain storage |
 | Owner of a live rule | Subnet owner coldkey in chain storage |
 | Finding, order, seeds | Commit block, reveal, and a later block hash, as [today](incentive-design.md) |
 | Debt already paid | `IncentiveAlphaEmittedToMiners` event at the end of each epoch |
 
-Amounts are whole numbers of alpha, so no validator needs a price feed or an opinion.
+Amounts are whole numbers of rao, a billionth of an alpha, so no validator needs a price feed or an opinion.
 
 ## Built and not built
 
-Built and tested: the budget, the halving rule, the expiry, the queue limit, turning debts into weights, and the simulator. **Not wired in yet:** the round code still gives a finder one full round of weight. It reads no burn from the chain and does not check who lists a rule. That comes with the testnet work.
+Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, and debts that become weights.
+
+**Still simulated:** the burns and the emission. The local chain keeps both in memory, one round of weights counts as one tempo, and the listing in the local node scripts is declared by the script. **Missing:** reading the two events from a real chain, the check that only the owner lists a live rule and its higher minimum fee, a market price for our alpha, and a testnet run. On a real chain a row of weights also stays until it is replaced, so a validator must send a new one every tempo or it overpays. With encrypted weights the payment lags behind, and the code does not handle that yet.
 
 ## Sources and assumptions
 

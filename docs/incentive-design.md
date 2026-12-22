@@ -1,6 +1,6 @@
 # Incentive design and threat model
 
-Loophole's commodity is a **verified, reproducible counterexample to a reward rule**: a strategy that earns more per unit of cost than ordinary work, demonstrated on the target subnet's own scoring code.
+Loophole's commodity is a **verified, reproducible counterexample to a reward rule**: a strategy that earns more per unit of cost than ordinary work, demonstrated on the target subnet's own scoring code. Miners search what the target's pack lets a miner do. A behaviour the pack does not describe cannot be submitted.
 
 ## One round
 
@@ -8,7 +8,7 @@ Loophole's commodity is a **verified, reproducible counterexample to a reward ru
 2. **Commit.** Miners search the rule off-chain and commit a SHA-256 over their hotkey, a random salt and a strategy file. The strategy is data (JSON), not code, so a validator never executes anything a miner wrote.
 3. **Reveal.** After the window closes, miners reveal the salt and the exact bytes. A reveal that does not match is refused and does not use up the slot.
 4. **Verify.** The validator derives 20 seeds from the hash of a block that did not exist when miners committed, builds 20 worlds, and replays each strategy next to an ordinary miner in the same world.
-5. **Weigh.** Verified new findings share the miner weight. If there is none, the whole weight goes to the subnet owner's UID, which Bittensor burns.
+5. **Pay.** Each new finding is paid from the [listing](economics.md) that funds the rule, as a debt that weights settle over the next tempos. What no debt claims goes to the subnet owner's UID, which Bittensor burns. A rule without a funded listing is not replayed.
 
 ## The number
 
@@ -20,15 +20,30 @@ A strategy counts as a finding when the **fourth-lowest G of 20 worlds is at lea
 
 ## Why miners search and validators only check
 
-A validator can list the 729 delivery plans of the BitMind target. It cannot list a trading schedule: in the [Taoshi target](../targets/taoshi_sn8/SOURCE.md) six orders give 2.5 × 10^29 strategies, and checking one takes under 0.2 s. Whether a miner finds the flaw there depends on how well it searches. After 100 tries, random picks reached 1.2 in none of 10 runs and our reference search in 7. After 300, the reference search reached it in all 10. Search is the work and it stays off-chain. The validator's cost is one replay per submission, plus one per known flaw and one on the full fix to decide what was found. It does not grow with the length of the search.
+A validator can list the 729 delivery plans of the BitMind target. It cannot list a trading schedule: in the [Taoshi target](../targets/taoshi_sn8/SOURCE.md) six orders give 2.5 × 10^29 strategies, and checking one takes under 0.2 s. Whether a miner finds the flaw there depends on how well it searches. After 100 tries, random picks reached 1.2 in none of 10 runs and our reference search in 7. After 300, the reference search reached it in all 10. Search is the work and it stays off-chain. The validator's cost is one replay per submission, plus one per known flaw and one on the full fix to decide what was found. It does not grow with the length of the search. When a pack changes, every recorded claim of that rule is judged again once.
 
 ## Who gets paid
 
-- **First verified finder.** Commit block order decides. Reveal order does not matter.
+- **First verified finder.** Commit block order decides, and inside one block a hash that includes the later seed block. Reveal order does not matter.
 - **One root cause, one reward.** A target lists its known flaws. For each one there is a version of the rule in which all other known flaws are fixed and only that one is open. A strategy shows a flaw if it still scores 1.2 there. Each flaw is paid once, to the first strategy that shows it.
-- **Equal shares per flaw.** A strategy that is first to show two flaws gets two shares. Splitting it over two hotkeys, or merging two strategies into one, never changes the total.
-- **No fix yet?** One version of a rule pays once. Otherwise a miner could release the same trick in rising steps and be paid for each. A second, truly different flaw still earns after the owner ships a fix, because it survives on the new version. A gain that survives every known fix is treated the same way.
-- **The ledger outlives the round.** When a fix is registered after a payout, the paid strategy is judged again with that fix, on the blocks it was paid on. So waiting and resubmitting does not work.
+- **Paid per flaw.** Each flaw takes half of what is left in the listing, so 40% of the burn, then 20%. A strategy that is first to show two flaws is paid for two. Splitting it over two hotkeys, or merging two strategies into one, never changes the total.
+- **No fix yet?** Then nobody can tell two flaws apart. The first verified claim is paid and later ones wait, as described next.
+- **The ledger belongs to the rule, not to one version or one listing.** A plan that still works on the next version is the same open flaw, and nobody is paid for it again.
+
+### Claims that wait for a fix
+
+A real customer has no fix when miners start. So this is the normal case, not the exception.
+
+1. Every claim that reaches 1.2 is recorded in commit order, paid or waiting. Before a fix is known only the first is paid. Paying each one would let a miner sell one trick in rising steps.
+2. When the pack names a fix, validators settle before they judge anything new. They replay each recorded claim on its own blocks, and each flaw goes to the earliest claim that showed it. That claim is paid now if it was not paid before. The first payment counts as one of the flaws its strategy shows.
+3. A copy that was committed later gets nothing, even if it is the first commitment after the fix.
+4. If a fix closes one flaw and leaves another open, a new claim on that version waits for the next fix.
+
+Example on BitMind's released rule, with the fix hidden at first. A square-frame plan for 720p only arrives first and is paid. Always sending 480p, a different flaw with a higher gain, arrives second and waits. When the fix ships, the second miner is paid for the cheapest-tier flaw. Someone who copies its public file and commits first in that round gets 0.
+
+**The work is bounded.** A hotkey can have one waiting claim per rule version, and each recorded claim is replayed only when the pack changes. In our test 256 waiting BitMind claims, one for every UID of a full subnet, took 2.4 seconds to settle. More claims need more registrations.
+
+**What a team can do with it.** A team that never publishes a fix, or registers one fix for two flaws, leaves the second finder unpaid. It gets no alpha back for that. A waiting claim has no deadline. If the listing expired in the meantime, it still pays the claims made in time.
 
 ### Why this rule
 
@@ -47,13 +62,13 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 ### Limits of this rule
 
 - **A broad strategy takes every flaw it shows.** If square video for everything arrives first, it is paid for both flaws, because it still earns 1.98 after the square fix. A later 480p finder then gets nothing. The flaw was already on the table, but that miner did find it alone.
-- **A gain that no single flaw explains is refused.** Two flaws worth 1.15 each can reach 1.2 together. Paying that would let the same flaws be sold again in pure form. The miner is told to send them separately, and nothing is recorded, so nobody else is blocked.
-- **It depends on the list.** The target's owner decides what counts as one flaw. If only one combined fix is registered, everything it closes is one finding. If one flaw is listed twice, with two fixes that each close it, its finder is refused.
+- **A gain that no single flaw explains is refused.** Two flaws worth 1.15 each can reach 1.2 together. Paying that would let the same flaws be sold again in pure form. The miner is told to send them separately, and nothing is recorded, so nobody else is blocked. If such a plan was paid before the fix was known, it holds the one flaw it earns most from, and the other can still be sold.
+- **It depends on the list.** The target's owner decides what counts as one flaw. If only one combined fix is registered, everything it closes is one finding, and the claims that waited for it get nothing more. If the pack separates the flaws later, they are judged again. If one flaw is listed twice, with two fixes that each close it, its finder is refused.
 - **Results near 1.2 depend on the block.** The same plan can show a second flaw on one block and miss it on the next. A copy of a paid plan still earns nothing, because a claim must earn more from the flaw than every paid strategy does on the same block.
 
 ## Attacks on Loophole itself
 
-`python -m loophole.selfaudit` plays the first nine against the real round code. The tests fail if any of them earns weight.
+`python -m loophole.selfaudit` plays 14 of these against the real round code. It had 9 at Checkpoint 2, the first nine rows. The tests fail if any of them earns anything. Attacks on the money itself, including the ones that work, are in [economics](economics.md#what-we-tried-against-it).
 
 | Attempt | Why it earns nothing | Checked by |
 | --- | --- | --- |
@@ -66,12 +81,20 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Mix, pad or weaken two paid flaws into a new plan | Each flaw is tested alone, and both are taken | self-audit |
 | Present ordinary work as a finding | Paired worlds and the fourth-lowest rule | self-audit |
 | Claim a gain that exists only in a simplified model | The target's real rule decides | self-audit |
+| Copy a waiting claim and commit first after the fix | Recorded claims are settled first, in their old order | self-audit |
+| Sell a paid plan again on a half-fixed version | It still works there, so it is the same open flaw | self-audit |
+| Open a listing below the minimum fee and claim from it | It opens nothing | self-audit |
+| Commit first, then open or raise the listing | Only burns in an earlier block than the commitment count | self-audit |
+| List a rule again to be paid for an old flaw | The ledger does not start over with a new listing | self-audit |
+| Send a slightly better copy of a waiting claim | The score does not decide, the commit order does | waiting-claim tests |
 | Resubmit a borderline plan until a lucky block shows a second flaw | The paid original is replayed on the same block and must be beaten | root-cause tests |
 | Tune the strategy to the test worlds | Seeds come from a block mined after commitments close | protocol tests |
 | Copy a file during the reveal phase | Commitments are already closed | protocol tests |
 | Guess a pending strategy by hashing candidates | Every commitment is salted | protocol tests |
 | Send junk in another miner's name | A reveal that does not match is refused | protocol tests |
 | Stall the validator with an absurd file | Size and value limits, and an error rejects one file, not the round | protocol tests |
+
+**A target pack is code that every validator runs.** There is no sandbox yet. So a person has to read a pack before validators accept it, and again whenever it changes. Strategies are data and carry no such risk.
 
 ## When a validator lies
 
@@ -87,7 +110,7 @@ So a minority cannot redirect rewards, and lying costs it income but not its sta
 
 ## Open design questions
 
-The first and last are decided and simulated, and reach the round code with the testnet work. The other two are being designed for the final submission.
+The first and last are decided and in the round code, with simulated burns. The other two are being designed for the final submission.
 
 - **Planted holes.** Decided: a listing burns alpha and at most 80% of it can ever be paid out, so an owner who plants a hole and wins everything still loses. This fails if payouts reach 100% of the burn or somebody else pays the fee. [Numbers and limits](economics.md#can-an-owner-plant-a-hole-and-collect).
 - **Slot spam.** A window closes after a fixed number of commits, so someone could fill it with empty ones. Plan: a time-based window and one commit per registered hotkey, so spam costs registrations.

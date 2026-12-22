@@ -11,7 +11,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import Chain
-from loophole.validator import PACKS, Round, commitment, run_round
+from loophole.validator import PACKS, Round, commitment, open_listing, run_round
 
 
 FINDING = Path("strategies/square_video.json")
@@ -28,6 +28,8 @@ class ProtocolTests(unittest.TestCase):
         self.root.mkdir()
         self.addCleanup(shutil.rmtree, self.root)
         self.chain = Chain(self.root)
+        for rule in (RULE, "reax_s1_no_capacity_probe"):  # large enough for one finding to fill the first tempo
+            open_listing(self.chain, "team", rule, 15 * 10**9, 4000 * 10**9)
         self.output = io.StringIO()
         self.enterContext(redirect_stdout(self.output))
 
@@ -43,9 +45,15 @@ class ProtocolTests(unittest.TestCase):
         saved = json.loads((self.root / "first/findings.json").read_text(encoding="utf-8"))
         self.assertEqual(saved, report)
         self.assertEqual(len(saved["seeds"]), 20)
-        again = run_round(Chain(self.root), "second", RULE, {"A": FINDING})
+        restarted = Chain(self.root)  # the same chain, read by a validator that kept only its ledger file
+        restarted.block, restarted.uids = self.chain.block, self.chain.uids
+        restarted.burns, restarted.payouts = self.chain.burns, self.chain.payouts
+        again = run_round(restarted, "second", RULE, {"C": FINDING})
         self.assertIn("ledger", again["findings"][0]["reason"])
-        self.assertEqual(again["weights"], {"owner": 1.0, "A": 0.0})
+        self.assertEqual(again["findings"][0]["awards"], [])
+        # A is still being paid for the first round: 1600 + 800 alpha minus one tempo.
+        self.assertEqual(again["weights"], {"owner": 0.0, "C": 0.0, "A": 1.0})
+        self.assertEqual(sum(rao for _, rao in again["owed"]), 2400 * 10**9 - Chain.slot)
         ledger = json.loads((self.root / "ledger.json").read_text(encoding="utf-8"))
         self.assertEqual(len(ledger), 1)
         lines = (self.root / "weights.jsonl").read_text(encoding="utf-8").splitlines()
@@ -138,6 +146,6 @@ class ProtocolTests(unittest.TestCase):
         steps = {f"step-{n}": json.dumps({**shared, "identities": n}).encode() for n in (2, 3, 4)}
         with patch.dict(PACKS[rule].RULES, {rule: None}):
             first = self.play("first", steps, rule)
-            self.assertEqual([f["decision"] for f in first["findings"]], ["accepted", "duplicate", "duplicate"])
-            self.assertEqual(self.play("second", {"A": steps["step-4"]}, rule)["weights"]["A"], 0)
-        self.assertEqual(self.play("third", {"A": steps["step-4"]}, rule)["weights"]["A"], 0)
+            self.assertEqual([f["decision"] for f in first["findings"]], ["accepted", "pending", "pending"])
+            self.assertEqual(self.play("second", {"A": steps["step-4"]}, rule)["findings"][0]["awards"], [])
+        self.assertEqual(self.play("third", {"A": steps["step-4"]}, rule)["findings"][0]["awards"], [])

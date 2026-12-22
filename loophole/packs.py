@@ -15,7 +15,7 @@ TEMPLATE = "TEMPLATE"           # an example to copy, never a target
 
 MIN_GAIN = 1.2     # what the fourth-lowest world must reach
 MAX_FILE = 4096    # bytes in one strategy file
-UNKNOWN = "no known fix"
+UNKNOWN = "a flaw without a known fix"
 REFUSED = (ValueError, TypeError, ArithmeticError, RecursionError)  # how a pack may turn down a strategy
 
 

@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 from .chain import SALT_BYTES, commitment
 from .subtensor_chain import ChainRound, SubtensorChain
-from .validator import PACKS
+from .validator import PACKS, open_listing
 
 
 def dev_wallet(coldkey, hotkey):
@@ -77,6 +77,14 @@ def create_subnet(chain, owner):
                                              netuid=chain.netuid, amount_tao=10), chain.validator)
     chain.wait_for_permit()
     return {"root": dict.fromkeys(root_settings, 0), "owner": owner_settings}
+
+
+def declare_listing(chain, rule):
+    """A listing that no extrinsic paid for. Its first two findings are worth exactly one row of weights.
+
+    Block 0, so that validators in separate processes agree on it without reading an event.
+    """
+    open_listing(chain, "localnet-script", rule, tao=15 * 10**9, alpha=chain.slot * 5 // 3, block=0)
 
 
 def play(chain, round_id, pack, files, names, window):
@@ -166,6 +174,9 @@ def main():
     for name, account in accounts.items():
         print(f"  {name:<9} uid {account['uid']}  {account['hotkey']}")
 
+    for rule in {args.pack: None, args.burn_pack: None}:
+        declare_listing(chain, rule)
+    print("  listings are declared by this script, no alpha was burned for them")
     rounds = [play(chain, "round-1", args.pack,
                    {finder: args.finder, copycat: args.copycat}, names, args.window),
               play(chain, "round-2", args.burn_pack, {finder: args.finder}, names, args.window)]

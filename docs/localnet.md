@@ -53,6 +53,8 @@ stops the node.
 
 The recorded run predates the current BitMind baseline. Its G of 1.80 compares square video with a miner that always sends 480p. Against a miner that sends what was asked, the same frames give about 3.6, and about 1.16 instead of 1.00 after the fix. The decisions and the weights do not change.
 
+It also predates listings. The scripts now declare a listing themselves, sized so that one row of weights settles it, because they do not read burns or emission from the node yet.
+
 An unedited run is in [evidence/localnet-run.txt](../evidence/localnet-run.txt), with every
 extrinsic hash in [evidence/localnet-run.json](../evidence/localnet-run.json).
 

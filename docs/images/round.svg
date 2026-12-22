@@ -36,7 +36,7 @@
 <rect x="620" y="420" width="540" height="104" rx="12" fill="#1a2228" stroke="#5cc8a4" stroke-width="2"/>
 <circle cx="654" cy="456" r="16" fill="#f2b84b"/><text x="654" y="463" font-size="19" font-weight="700" fill="#0f1418" text-anchor="middle">5</text>
 <text x="682" y="463" font-size="22" font-weight="700" fill="#e9eef2">New, and at least 1.2x in 17 of 20 worlds</text>
-<text x="640" y="500" font-size="18" fill="#a9b7c0">The first finder earns the weight</text>
+<text x="640" y="500" font-size="18" fill="#a9b7c0">The first finder is paid</text>
 <rect x="40" y="420" width="540" height="104" rx="12" fill="#1a2228" stroke="#ef7d6b" stroke-width="2"/>
 <text x="60" y="463" font-size="22" font-weight="700" fill="#e9eef2">Known already, or no real gain</text>
 <text x="60" y="500" font-size="18" fill="#a9b7c0">Nobody is paid, and an empty round is burned</text>

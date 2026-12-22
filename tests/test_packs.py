@@ -11,7 +11,7 @@ from uuid import uuid4
 from loophole import validator
 from loophole.chain import Chain, commitment
 from loophole.packs import TARGETS, TEMPLATE, find, fingerprint, index
-from loophole.validator import FINGERPRINTS, PACKS, Round
+from loophole.validator import FINGERPRINTS, PACKS, Round, open_listing
 
 RULE = "bitmind_before_fix"
 FINDING = Path("strategies/square_video.json").read_bytes()
@@ -61,7 +61,9 @@ class PacksTests(unittest.TestCase):
             self.assertNotEqual(fingerprint(self.copy), first)
 
     def play(self):
-        audit = Round(Chain(self.root / uuid4().hex), "r", RULE, 1)
+        chain = Chain(self.root / uuid4().hex)
+        open_listing(chain, "team", RULE, 15 * 10**9, 10**12)
+        audit = Round(chain, "r", RULE, 1)
         audit.commit("A", commitment("A", SALT, FINDING))
         audit.reveal("A", SALT, FINDING)
         return audit, audit.finish()

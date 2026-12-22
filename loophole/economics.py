@@ -11,7 +11,8 @@ import json
 from math import exp, inf
 from pathlib import Path
 
-from .budget import ALPHA, PAYABLE, Listing, minimum_fee, weights
+from . import budget
+from .budget import ALPHA, PAYABLE, TAO, Listing, weights
 
 NETWORK = json.loads((Path(__file__).parent.parent / "evidence" / "chain-snapshot.json").read_text())
 REGISTRATION = NETWORK["subnet_registration_cost_tao"]
@@ -45,6 +46,12 @@ class Pool:
 
     def quote(self, alpha):
         return self.tao * alpha / (self.alpha + alpha)
+
+
+def minimum_fee(registration_cost, target_miner_pay_per_day=None):
+    """The rule in budget.py, in TAO."""
+    amounts = (None if tao is None else round(tao * TAO) for tao in (registration_cost, target_miner_pay_per_day))
+    return budget.minimum_fee(*amounts) / TAO
 
 
 def first_finding(fee, **pool):

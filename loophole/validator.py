@@ -1,7 +1,8 @@
-"""Single-validator local commit/reveal rounds and first-finder accounting."""
+"""Commit and reveal rounds, first-finder accounting, and paying finders from listings."""
 
 from dataclasses import asdict
 from functools import cache
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
@@ -11,6 +12,7 @@ import sys
 import time
 from urllib.parse import unquote
 
+from .budget import Budget, debts, weights
 from .chain import OWNER, SALT_BYTES, Chain, commitment
 from .packs import MAX_FILE, MIN_GAIN, REFUSED, UNKNOWN, find, fingerprint, index, load
 
@@ -29,65 +31,100 @@ def pack_hash(rule):
 
 
 class Attribution:
-    """Decide which flaws a strategy shows, so that each is paid once, to the first who shows it.
+    """Decide which flaws each claim shows, and give every flaw to the first claim that showed it.
 
     A target lists its known flaws. For each there is a version of the rule in which every
     other known flaw is fixed and only that one is open. A strategy shows a flaw if it still
     earns MIN_GAIN there. So a mix of paid flaws shows nothing new, however it is built, and a
-    new flaw stays visible behind a paid one. A gain that survives every fix is one finding of
-    its own per rule version, and so is any gain while no fix is known.
+    new flaw stays visible behind a paid one.
+
+    A claim is judged on the latest version of the rule that it still beats. If that version has
+    no fix yet, nobody can tell two flaws apart: the first claim holds it and later ones wait.
+    When the pack changes, all recorded claims are judged again, in order, on their own worlds.
     """
 
-    def __init__(self, target, rule, round_id, block_hash, ledger):
-        self.target, self.worlds = target, (round_id, block_hash)
-        fix = target.RULES[rule]
-        # A target that does not separate its flaws has one: whatever its fix closes.
-        flaws = getattr(target, "FLAWS", {}).get(rule, {fix: rule}) if fix else {}
-        self.known = sorted(flaws)
-        self.open = {UNKNOWN: fix or rule, **flaws}
+    def __init__(self, target, worlds, ledger, knowledge):
+        self.target, self.worlds, self.knowledge = target, worlds, knowledge
         self.lower_bound = cache(self._lower_bound)
         self.runner = cache(target.Runner)
-        self.paid = set()
-        self.best = dict.fromkeys(self.open, 0.0)  # most that a paid strategy earns from each flaw
-        for entry in ledger:
-            data = json.dumps(entry["strategy"])
-            self.paid |= self._covers(entry, data)
-            self._raise_bar(self._gains(data, self.worlds))
+        self.held = {}      # flaw -> the claim that holds it
+        self.claims = []
+        for claim in (entry for entry in ledger if entry["pack"] in target.RULES):
+            if claim["judged_with"] != knowledge:
+                self._judge_again(claim)
+            self._record(claim)
 
     def _lower_bound(self, data, worlds, rule):
         return self.runner(*worlds, rule).evaluate(self.target.Strategy.parse(data.encode())).lower_bound
 
-    def _gains(self, data, worlds):
-        return {flaw: self.lower_bound(data, worlds, rule) for flaw, rule in self.open.items()}
+    def _open(self, flaw):
+        """The version of the rule in which only this flaw is open."""
+        rule, name = flaw
+        fix = self.target.RULES[rule]
+        # A target that does not separate its flaws has one: whatever its fix closes.
+        return getattr(self.target, "FLAWS", {}).get(rule, {fix: rule})[name] if fix else rule
 
-    def _shown(self, gains):
-        if gains[UNKNOWN] >= MIN_GAIN:
-            return {UNKNOWN}
-        return {flaw for flaw, gain in gains.items() if gain >= MIN_GAIN}
+    def _gains(self, data, worlds, rule):
+        """What a strategy earns from each flaw of the latest version it still beats."""
+        line = [rule]
+        while fix := self.target.RULES[line[-1]]:
+            line.append(fix)
+        rule = next((later for later in reversed(line) if self.lower_bound(data, worlds, later) >= MIN_GAIN), rule)
+        fix = self.target.RULES[rule]
+        names = getattr(self.target, "FLAWS", {}).get(rule, {fix: rule}) if fix else {UNKNOWN: rule}
+        return {(rule, name): self.lower_bound(data, worlds, self._open((rule, name))) for name in sorted(names)}
 
-    def _covers(self, entry, data):
-        """The flaws an earlier payment settled, judged by the fixes known today, on its own worlds."""
-        flaws = set(entry["flaws"])
-        if entry["known_flaws"] != self.known:
-            flaws.discard(UNKNOWN)
-            flaws |= self._shown(self._gains(data, (entry["round_id"], entry["block_hash"])))
-        # Paid before the fixes were known, and no single flaw explains it: it settles them all.
-        return flaws or set(self.known)
+    def _first(self, data, worlds, gains):
+        """The flaws this claim is the first to show. A paid strategy just below the line can clear it on
+        another block, and its copy then does too. So a claim must also beat every holder on its own worlds."""
+        holders = {json.dumps(claim["strategy"]) for claim in self.held.values()}
+        return [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN and flaw not in self.held
+                and all(self._earns(holder, worlds, flaw) < gain for holder in holders)]
 
-    def _raise_bar(self, gains):
-        self.best = {flaw: max(best, gains[flaw]) for flaw, best in self.best.items()}
+    def _earns(self, holder, worlds, flaw):
+        try:
+            return self.lower_bound(holder, worlds, self._open(flaw))
+        except REFUSED:
+            return 0.0  # the updated pack no longer reads this file
 
-    def claim(self, strategy):
-        """Return the flaws a strategy shows and those it is the first to show, which it now holds."""
-        gains = self._gains(json.dumps(asdict(strategy)), self.worlds)
-        shown = self._shown(gains)
-        # A paid strategy just below the line can clear it on today's worlds. Its copy then does too,
-        # so a new claim must also earn more from the flaw than every strategy already paid.
-        new = {flaw for flaw in shown - self.paid if gains[flaw] > self.best[flaw]}
-        if new:
-            self.paid |= new
-            self._raise_bar(gains)
-        return shown, new
+    def _judge_again(self, claim):
+        data, worlds = json.dumps(claim["strategy"]), (claim["round_id"], claim["block_hash"])
+        claim["judged_with"] = self.knowledge
+        try:
+            gains = self._gains(data, worlds, claim["pack"])
+            claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN]
+            claim["holds"] = self._first(data, worlds, gains)
+        except REFUSED:
+            return  # Not readable any more. It keeps what it had, and stops nobody.
+        if claim["awards"] and not claim["shows"]:
+            # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw.
+            claim["holds"] = [max(gains, key=gains.get)]
+
+    def _record(self, claim):
+        self.claims.append(claim)
+        for flaw in claim["holds"]:
+            self.held.setdefault(tuple(flaw), claim)
+
+    def claim(self, entry):
+        """Judge a new claim and record it if it holds a flaw or has to wait. Returns (decision, reason)."""
+        data = json.dumps(entry["strategy"])
+        gains = self._gains(data, self.worlds, entry["pack"])
+        shows = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN]
+        entry.update(judged_with=self.knowledge, shows=shows, holds=self._first(data, self.worlds, gains))
+        if entry["holds"]:
+            self._record(entry)
+            return "accepted", "first verified finding"
+        if not shows:
+            return "rejected", "no single flaw earns this alone, send each one separately"
+        if shows[0][1] == UNKNOWN:
+            if any(claim["hotkey"] == entry["hotkey"] and tuple(shows[0]) in map(tuple, claim["shows"])
+                   for claim in self.claims):
+                return "rejected", "this hotkey already has a claim on this version"
+            self._record(entry)
+            return "pending", "recorded, waits for the fix"
+        if any(self.held[flaw]["round_id"] == entry["round_id"] for flaw in shows if flaw in self.held):
+            return "duplicate", "same finding, committed earlier this round"
+        return "rejected", "already in the ledger"
 
 
 def _save(path, data):
@@ -96,11 +133,48 @@ def _save(path, data):
     temporary.replace(path)
 
 
+def covered_by(target, rule):
+    """The rules whose listing pays for `rule`: itself, and every earlier version that its fixes lead to it."""
+    rules = {rule}
+    while more := {name for name, fix in target.RULES.items() if fix in rules} - rules:
+        rules |= more
+    return rules
+
+
+def open_listing(chain, lister, rule, tao, alpha, block=None):
+    """What a team does: burn for its rule, and name the pack that validators should hold."""
+    chain.burn(lister, rule, pack_hash(rule), tao, alpha, block)
+
+
+def read_ledger(chain):
+    path = chain.root / "ledger.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def owed(chain, ledger=None):
+    """Debts at the block the chain object is pinned to, oldest first."""
+    ledger = read_ledger(chain) if ledger is None else ledger
+    return debts(ledger, [(block, paid) for block, paid in chain.payouts if block <= chain.block])
+
+
+def next_weights(chain, unpaid):
+    """The oldest debts take the slot, the rest is burned. A hotkey without a UID waits for its turn."""
+    uids = chain.uids
+    return weights([debt for debt in unpaid if uids.get(debt[0]) is not None], chain.slot)[0]
+
+
+def pay(chain):
+    """One tempo without a round. A row stays on chain until it is replaced, so this has to run every tempo."""
+    row = next_weights(chain, owed(chain))
+    chain.set_weights(1, row)
+    return row
+
+
 class Round:
-    """One logical block per commit, followed by a block opening reveals."""
+    """One logical block per commit, followed by a block opening reveals. Without slots it only settles old claims."""
 
     def __init__(self, chain: Chain, round_id: str, pack: str, slots: int):
-        if not re.fullmatch(r"[a-zA-Z0-9_-]+", round_id) or slots < 1:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", round_id) or slots < 0:
             raise ValueError("invalid round ID or slot count")
         self.chain = chain
         self.round_id = round_id
@@ -112,6 +186,9 @@ class Round:
         self.deadline = chain.block + slots
         self.reveals = {}
         self.phase = "commit"
+        if not slots:
+            chain.advance()
+            self.phase = "reveal"
 
     def commit(self, key, digest):
         if self.phase != "commit":
@@ -129,7 +206,8 @@ class Round:
             raise ValueError("reveal does not match the commitment")
         self.reveals[key] = data
 
-    def finish(self, on_report=None):
+    def finish(self, on_report=None, submit=True):
+        """Judge the round. A validator that catches up on old rounds passes submit=False."""
         if self.phase != "reveal":
             raise ValueError("round is not in reveal phase")
         chain = self.chain
@@ -138,21 +216,37 @@ class Round:
             raise ValueError("unknown target pack")
         pack_sha256 = pack_hash(self.pack)
         runner = target.Runner(self.round_id, chain.block_hash, self.pack)
-        ledger_path = chain.root / "ledger.json"
-        ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.exists() else []
-        flaws = Attribution(target, self.pack, self.round_id, chain.block_hash,
-                            [entry for entry in ledger if entry["pack"] == self.pack])
-        paid_now = set()
-        winners = []
+        ledger = read_ledger(chain)
+        budget, rules, uids = Budget(chain.burns, ledger), covered_by(target, self.pack), chain.uids
+        # What decides whether old claims need a new look: the pack, and the fixes it names.
+        knowledge = sha256(repr((pack_sha256, target.RULES, getattr(target, "FLAWS", {}))).encode()).hexdigest()
+        flaws = Attribution(target, (self.round_id, chain.block_hash), ledger, knowledge)
+
+        # Older claims first, so that nobody can be paid now for a flaw that an earlier claim showed.
+        budget.at(min((block for block, _ in chain.commitments.values()), default=chain.block))
+        settled = [{"hotkey": claim["hotkey"], "round_id": claim["round_id"],
+                    "paid_for": [name for _, name in claim["holds"]], "awards": awards}
+                   for claim in flaws.claims if (awards := budget.settle(claim, pack_sha256, chain.block))]
         findings = []
-        for key, (block, digest) in sorted(chain.commitments.items(), key=lambda item: item[1][0]):
-            row = {"hotkey": key, "uid": chain.uids[key], "block": block,
+
+        def order(item):
+            # Within one block a later hash decides, so nobody can prepare a key or digest that goes first.
+            return item[1][0], sha256((chain.block_hash + item[0]).encode()).digest()
+
+        for key, (block, digest) in sorted(chain.commitments.items(), key=order):
+            row = {"hotkey": key, "uid": uids[key], "block": block, "awards": [],
                    "commitment": digest, "decision": "rejected",
                    "per_world_g": [], "median": None, "lower_bound": None}
             findings.append(row)
             data = self.reveals.get(key)
             if data is None:
                 row["reason"] = "no valid reveal"
+                continue
+            # Counted at the commit block. Without money nothing is replayed, and nothing is recorded
+            # either, so the finding can still be paid once somebody lists the rule.
+            funded = budget.funded(rules, pack_sha256, block)
+            if not funded:
+                row["reason"] = "no funded listing for this rule and pack when it was committed"
                 continue
             try:
                 strategy = target.Strategy.parse(data)
@@ -166,38 +260,33 @@ class Round:
             if result.lower_bound < MIN_GAIN:
                 row["reason"] = f"no real gain: lower bound below {MIN_GAIN}"
                 continue
-            shown, new = flaws.claim(strategy)
-            row.update(flaws=sorted(shown), known_flaws=flaws.known, paid_for=sorted(new))
-            if new:
-                row.update(decision="accepted", reason="first verified finding")
-                paid_now |= new
-                winners.append(row)
-            elif not shown:
-                row["reason"] = "no single flaw earns this alone, send each one separately"
-            elif shown & paid_now:
-                row.update(decision="duplicate", reason="same finding, committed earlier this round")
-            else:
-                row["reason"] = "already in the ledger"
+            entry = {**row, "round_id": self.round_id, "block_hash": chain.block_hash, "pack": self.pack,
+                     "listings": [listing.id for listing in funded], "awards": []}
+            decision, reason = flaws.claim(entry)
+            entry.update(decision=decision, reason=reason)
+            if decision in ("accepted", "pending"):
+                ledger.append(entry)
+            row.update(decision=decision, reason=reason, flaws=[name for _, name in entry["shows"]],
+                       paid_for=[name for _, name in entry["holds"]],
+                       awards=budget.settle(entry, pack_sha256, chain.block))
 
-        # Every flaw is worth the same share, so splitting or merging strategies changes nothing.
-        weights = {row["hotkey"]: len(row.get("paid_for", ())) / max(1, len(paid_now)) for row in findings}
-        # No finding: the round's miner share goes to the subnet owner's UID, which
-        # Bittensor burns. Nobody is paid for an empty round.
-        weights = {OWNER: 0.0 if winners else 1.0, **weights}
+        unpaid = owed(chain, ledger)
+        # What no debt claims goes to the subnet owner's UID, which Bittensor burns.
+        row = {OWNER: 0.0, **{row["hotkey"]: 0.0 for row in findings}, **next_weights(chain, unpaid)}
         header = {"round_id": self.round_id, "pack": self.pack, "pack_sha256": pack_sha256,
                   "block": chain.block, "block_hash": chain.block_hash, "seeds": runner.seeds}
         report = {**header, "honest_per_world_g": runner.twin.gains,
                   "honest_median": runner.twin.median, "honest_lower_bound": runner.twin.lower_bound,
-                  "findings": findings, "weights": weights}
+                  "settled": settled, "findings": findings, "listings": budget.summary(rules, pack_sha256, chain.block),
+                  "owed": unpaid, "slot": chain.slot, "weights": row}
         self.directory.mkdir()
         _save(self.directory / "findings.json", report)
-        ledger.extend({"round_id": self.round_id, "block_hash": chain.block_hash, "pack": self.pack, **row}
-                      for row in winners)
-        _save(ledger_path, ledger)
+        _save(chain.root / "ledger.json", ledger)
         self.phase = "closed"
         if on_report is not None:
             on_report(report)
-        chain.set_weights(1, weights)
+        if submit:
+            chain.set_weights(1, row)
         return report
 
 

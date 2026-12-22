@@ -114,13 +114,17 @@ scene(8, "The validator replays both claims on BitMind's own reward code, in 20 
 
 
 def decision(report, row, color):
-    return (f"  {row['hotkey']:<9}  G {row['median']:.2f}  {row['reason']:<46} {report['weights'][row['hotkey']]:>4.0%}", color)
+    alpha = sum(award["rao"] for award in row["awards"]) / 10**9
+    return (f"  {row['hotkey']:<9}  G {row['median']:.2f}  {row['reason']:<46} {alpha:>5,.0f} alpha", color)
 
 
-lines = [("Round 1, in commit order", d.MUTED), *(decision(rounds[0], row, d.GOOD) for row in (first, second)),
+lines = [("Round 1, no fix is known yet", d.MUTED), *(decision(rounds[0], row, d.GOOD) for row in (first, second)),
          *(decision(rounds[0], row, d.BAD) for row in copies),
+         ("", d.TEXT), ("Round 2, the fix arrives", d.MUTED),
+         *(decision(rounds[1], {**second, "reason": f"settled, {claim['paid_for'][0]}"[:46], **claim}, d.GOOD)
+           for claim in rounds[1]["settled"]),
          ("", d.TEXT), ("Round 3", d.MUTED), *(decision(rounds[2], row, d.BAD) for row in again)]
-scene(9, "Two different flaws, so both finders are paid. The copycats get nothing. Neither does a repeat, or a new plan that mixes both flaws.",
+scene(9, "Two different flaws, so both finders are paid, the second when the fix tells them apart. The copycats get nothing. Neither does a repeat, or a new plan that mixes both flaws.",
       console, "Who gets paid", "Decisions from the saved run", lines, 0.65, animated=6)
 scene(8, "Then both plans run against the fix BitMind shipped. What is left is below the 1.2 a claim needs, so the team can see that the fix holds.",
       chart, "Round 2", [("Miner 1", "released rule", first["median"], d.HOT),
@@ -144,9 +148,9 @@ scene(8, "The same rounds also run on a real subtensor node. Commitments and wei
       console, "On a real node", "Recorded run: evidence/localnet-run.json", lines, 0.4, animated=6)
 
 from loophole import selfaudit  # noqa: E402
-rows = selfaudit.run()
+rows = selfaudit.run()[:selfaudit.AT_CHECKPOINT_2]
 assert len(rows) == 9 and not any(r["share"] for r in rows)
-lines = [("Attempt, and the share of the reward it won", d.MUTED)]
+lines = [("Attempt, and the share of the listing it won", d.MUTED)]
 lines += [(f"  {r['attempt']:<46} {r['share']:>4.0%}", d.TEXT) for r in rows]
 lines += [(f"  {sum(r['share'] == 0 for r in rows)} of {len(rows)} attempts earned nothing.", d.GOOD)]
 scene(9, "We attack our own reward rule the same way. Nine tricks for earning without a new finding, and all nine get zero.",
