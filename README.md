@@ -86,14 +86,24 @@ Search finds the flaw and checking it is cheap. Richer rules need better searche
 
 We built the official `subtensor` node (v601) from source and ran the same rounds on a private local chain: real registrations, commitments signed by each miner's hotkey, seeds from a real block hash, weights set by the validator and read back from chain storage. The finder ends with the full weight, the copycat with none. In the round without a finding, the weight goes to the subnet owner's UID.
 
-[How to reproduce it](docs/localnet.md) · [Unedited run](evidence/localnet-run.txt) · [Every extrinsic hash](evidence/localnet-run.json)
+**What if a validator lies?** Three validators, each in its own process, rebuilt the same round from chain data and reached byte-identical reports. Then one of them gave its weight to the copycat, and the chain's own Yuma consensus decided:
+
+| Case | Finder's share | Copycat's share | Liar's dividends |
+| --- | ---: | ---: | ---: |
+| Everybody honest | 100% | 0% | no liar |
+| One liar with 32% of the stake | 100% | 0% | 0% |
+| One liar with 57% of the stake | 0% | 100% | 100% |
+
+A lying minority moves nothing and loses its income. A majority still wins, because Yuma follows the stake, but anyone can rerun the round from chain data and see it.
+
+[How to reproduce it](docs/localnet.md) · [Unedited round](evidence/localnet-run.txt) · [Unedited validator test](evidence/localnet-validators.txt)
 
 ## What is real and what is simulated
 
 | Real | Simulated |
 | --- | --- |
 | BitMind's reward files and Taoshi's position files before and after their fixes, and REAX's scoring and capacity files, byte for byte ([BitMind source](targets/bitmind_sn34/SOURCE.md), [Taoshi source](targets/taoshi_sn8/SOURCE.md), [REAX source](targets/reax_s1/upstream/SOURCE.md)) | The work itself: which challenges arrive, how fast a GPU answers, that a shared GPU's speed splits evenly, that every video passes verification, and for Taoshi the prices and the quality of the trading signal |
-| The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain and block hashes. The [local node run](docs/localnet.md) uses real ones, on a private chain with one validator |
+| The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain and block hashes. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
 | BitMind's published challenge mix and price table | Prices are fixed at the values in the file, live price lookups are off |
 
 The baseline for BitMind is a miner that sends ordinary 16:9 480p to every challenge, which the release allowed. BitMind's fix also started to discount video below the requested resolution. That part hits both miners equally, so it does not change G here. G covers the video part of the reward for one model, Seedance 2.0.

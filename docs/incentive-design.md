@@ -49,12 +49,23 @@ A validator can list 51 frame shapes. It cannot list a trading schedule: in the 
 | Send junk in another miner's name | A reveal that does not match is refused | protocol tests |
 | Stall the validator with an absurd file | Size and value limits, and an error rejects one file, not the round | protocol tests |
 
+## When a validator lies
+
+Every validator derives the same worlds from the same block, so honest validators should reach the same result. In our test on a [local subtensor node](localnet.md#three-validators-one-of-them-dishonest) three separate processes wrote byte-identical reports. That gives Yuma consensus something exact to compare a liar with.
+
+| Case | Liar's stake | Copycat's incentive | Liar's dividends |
+| --- | ---: | ---: | ---: |
+| Liar gives everything to a copycat | 32.3% | 0% | 0% |
+| Liar gives half to a copycat | 40.5% | 0% | 25.5%, down from its 40.5% of the stake |
+| Liar holds most of the stake | 57.2% | 100% | 100% |
+
+So a minority cannot redirect rewards, and lying costs it income but not its stake. Against a majority the protection is visibility: commitments, reveals and the seed are public, so anyone can rerun the round and point to the wrong row.
+
 ## Open design questions
 
 These are the parts we are designing between now and the final submission.
 
 - **Planted holes.** A target owner could ship a rule with a known hole and collect the reward for finding it. Plan: a live subnet enters with its public commit history, and its reward is capped by its registration cost. A team that has not launched pays a listing fee at least as large as the reward, so planting a hole can only win back its own fee. A hole introduced after listing pays nothing.
 - **Slot spam.** A window closes after a fixed number of commits, so someone could fill it with empty ones. Plan: a time-based window and one commit per registered hotkey, so spam costs registrations.
-- **Validator agreement.** Every validator derives the same worlds from the same block, so honest validators reach identical results and Yuma consensus can penalise the rest. The prototype runs one validator. Several come next.
 - **Disclosure.** Findings on live subnets must reach the owner before the public. Plan: miners encrypt the reveal to the validator set, the owner is told first, and publication follows a fix or a deadline.
 - **Keeping miners when nothing is found.** Plan: a small share for the closest verified attempt, and a finder's reward that decays until the target changes.
