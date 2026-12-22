@@ -18,7 +18,7 @@ python -m loophole.demo
 
 In July 2026 BitMind (SN34) released new video rewards. Within two days its top two miner groups were sending only square video, which cost as much as 480p but was paid as 720p. The team [found it, fixed it and explained it in public](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052c476fdce6d6821acea016431e04d1c).
 
-The demo hands our reference miner that same released rule, with no hint about what is wrong:
+The demo hands our reference miner that same released rule. It may choose the shape of the frame, and nobody tells it which shape pays:
 
 | Round | What happens | G | Paid |
 | --- | --- | ---: | --- |
