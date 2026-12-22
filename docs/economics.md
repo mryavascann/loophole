@@ -1,0 +1,164 @@
+# Who pays, who earns, and what cannot be farmed
+
+This page is the money side of Loophole, decided. The payout rule is code in [`loophole/budget.py`](../loophole/budget.py), the numbers come from `python -m loophole.economics`, and [`tests/test_economics.py`](../tests/test_economics.py) fails if a claim here stops being true.
+
+Loophole is not on mainnet and its alpha token does not exist yet. TAO and dollar amounts are examples at one mainnet block, not forecasts.
+
+## The mechanism
+
+1. **A listing is paid by burning Loophole alpha.** A team that wants its reward rule attacked buys our alpha with TAO and burns it, in one chain call.
+2. **At most 80% of the burned alpha can ever be paid to finders.** This is the listing's budget. The other 20% never comes back to anybody.
+3. **Each verified finding gets half of what is left in the budget.** So 40% of the burn, then 20%, then 10%. A budget lasts 90 days and follows the rule through its fixes.
+4. **The finder is paid as fast as the chain allows**, with up to 100% of the miner weight per tempo, until the debt is settled. A quick fix by the owner does not stop the payment.
+5. **Everything else is burned.** No listing or no finding means no miner is paid. There is no top-up from emission.
+
+The rule that protects all the others: **no alpha leaves without a larger burn first.**
+
+## One example
+
+Mainnet block 9,777,659, read on 22 December 2026: registering a subnet cost 286.0 TAO, the median alpha price was 0.003745 TAO, and one TAO was $166.
+
+A new subnet's pool starts with its whole registration cost at the median alpha price ([official guide](https://www.bittensor.com/docs/guides/subnets)), so we assume Loophole starts there.
+
+| Step | Amount |
+| --- | ---: |
+| A team that has not launched pays the minimum fee, 5% of the registration cost | 14.30 TAO ($2,368) |
+| The fee buys and burns | 3,637 alpha |
+| Budget, 80% of that | 2,909 alpha |
+| First finder receives half of the budget, over 10 tempos (12 hours) | 1,455 alpha |
+| Sold at once, that is worth | 5.89 TAO ($975) |
+| Left for a second finding on the fixed version | 1,455 alpha, half of it per finding |
+
+If nobody finds anything in 90 days, the team knows that a paid race did not break its rule. That is evidence, not proof of safety.
+
+## Who pays, and how much
+
+**First customers: teams that are about to launch.** 15 of the 142 subnets alive at that block had registered in the last 30 days, and 27 in the last 60. Each of them paid a registration cost and committed to a reward rule at the same time.
+
+**Price.** The minimum is the larger of 10 TAO and:
+
+- 5% of the current subnet registration cost, for a rule that is not live yet;
+- one day of that subnet's own miner emission, for a live rule. On the median subnet that is worth 9.59 TAO, so there the 10 TAO floor applies.
+
+A team can always burn more. The reward grows with it. For comparison, one audit firm puts a simple token contract at [$5,000 to $20,000](https://www.sherlock.xyz/post/smart-contract-audit-pricing-a-market-reference-for-2026).
+
+A live rule can only be listed by the coldkey that owns that subnet on chain.
+
+**Free pilots have no budget.** We run our own reference search on a team's rule and hand over the result. No miner is paid, so there is nothing to farm.
+
+## What emissions are for
+
+Bittensor pays miners only in newly issued alpha. Loophole's miner emission is therefore the payment rail for listings, not a subsidy. A burn takes alpha out, and a finding puts a smaller amount back.
+
+By default the chain gives [41% to miners, 41% to validators and their stakers, 18% to the owner](https://www.bittensor.com/docs/concepts/emissions). Validators are paid for replaying every claim. The owner share pays for building target packs. Weight that no finding earns goes to the owner's UID, where the chain burns it. The same page says that burning miner emission does not lower a subnet's share of network emission.
+
+**From fees to demand for alpha.** Every listing is a purchase on the open pool followed by a burn. If one in four newly registered teams listed at the minimum (our assumption), that is about 4 listings a month. They would burn 11% of the alpha that validators and the owner receive in the same month. Matching all of it would take about 35 minimum listings a month. So the plan has two steps: launches first, then rule changes on live subnets, which happen far more often and can carry larger burns.
+
+## What a miner earns
+
+**When no rule is listed: nothing, and it costs nothing.** Searching happens off-chain. A miner needs a registered hotkey only to commit, so it can search first and register when it already holds a finding.
+
+**When a rule is listed:** with a 0.1 TAO registration price (our setting, the mainnet median is 0.025), one first finding pays for 59 registrations. The real cost is the search. We assume 0.1 TAO of compute and time per rule, and that 30% of listed rules have a hole somebody can find. Neither number is measured, so here is the range:
+
+| Expected TAO per listing | 3 equal miners | 5 | 10 | 20 | Breaks even at |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10% of rules have a hole | +0.09 | +0.01 | -0.05 | -0.08 | 5 equal miners |
+| 30% | +0.46 | +0.22 | +0.05 | -0.04 | 14 equal miners |
+| 50% | +0.83 | +0.44 | +0.14 | 0.00 | 20 equal miners |
+
+If a search costs 1 TAO, the 30% row supports fewer than 2 miners at the minimum fee. Harder rules need larger burns. At the start this is a bounty, not a salary.
+
+**Why not pay the closest attempts?** A miner that submits ordinary work scores G = 1.0 without searching. Any reward for "closest" pays that miner, and pays it again for every extra hotkey. We also looked at paying for better scores on old, already fixed rules. Our own search on the Taoshi rule stops improving after about 300 tries ([table](../targets/taoshi_sn8/SOURCE.md)), so that would pay almost nobody for real progress. What keeps miners watching is the open budget: an unfound hole still pays up to 90 days after listing.
+
+## Can an owner plant a hole and collect?
+
+It can, and it loses money. It burns 3,637 alpha and gets back at most 2,909.
+
+| Owner's result at the minimum fee | Profit |
+| --- | ---: |
+| Plants one hole, wins the first finding | loses 8.41 TAO |
+| Keeps planting until the whole budget is its own | loses 2.75 TAO |
+| Same, if we paid out 100% of the burn | 0 |
+| Same, if we paid out 125% | gains 3.4 TAO |
+| Same, if somebody else had paid the fee | gains 11.5 TAO |
+
+The number of hotkeys it uses does not matter, because the budget is per listing. Holding our alpha does not help either. The burn makes those holdings scarcer, which shrinks the loss toward zero, but never turns it into a profit. Selling our alpha first, so that the fee burns more of it, does not help either.
+
+**Why that holds.** Take a pool with product K, A alpha in it, H alpha already held by the owner, B alpha burned, and a payable share c. The owner's profit is
+
+```text
+-K × [ 1 / (A + H - (1 - c)B)  -  1 / (A + H) ]
+```
+
+which is negative for every fee, every pool and every H **as long as c is below 1**. We use 0.8. This leaves out swap fees and other traders. The tests check fees from 10 to 1,000 TAO, four pool sizes, holdings up to ten times the pool, and every share of the payout.
+
+**The exact limits.** Planting starts to pay when any of these is true:
+
+- the payable share plus any top-up from emission reaches 100% of the burn;
+- somebody else pays more than about a fifth of the fee. The network still pays out less than was burned, but the sponsor was cheated. So a sponsor should only back an owner it trusts;
+- the alpha price rises enough between the burn and the payout. Then simply buying the same alpha would have earned more, so planting is still the worse choice.
+
+**Why not cap the reward by what the subnet paid to register?** That money is already spent. An owner with a two-year-old subnet would plant for free. Only a new burn deters.
+
+## Why report a flaw instead of using it?
+
+A miner on a live subnet can use the flaw quietly. Miner pay is a fixed pot, so the edge fades as others copy it, and it ends when the owner patches or somebody else reports it. Whoever reports second gets nothing.
+
+Example: a median subnet, a flaw that earns 1.8 times ordinary work (our measured BitMind case), and a miner with 10% of the pay. Reporting first is worth 4.08 TAO. Using the flaw earns about 0.64 TAO a day.
+
+**Reporting at once wins if the flaw is expected to last less than 6.4 days.** BitMind's lasted two days from release to fix, which is one case, not an average.
+
+| Report at once if the flaw would last fewer days than | 5% of the pay | 10% | 25% | 50% |
+| --- | ---: | ---: | ---: | ---: |
+| Flaw earns 1.2x | 45.3 | 24.1 | 11.9 | 9.4 |
+| 1.8x | 11.7 | 6.4 | 3.4 | 3.0 |
+| 3x | 4.9 | 2.8 | 1.7 | 1.7 |
+
+**Where reporting loses.** A large miner with a strong flaw that nobody else is close to finding earns more by staying quiet. If the flaw lasts 30 days on average, the miner above makes more by waiting. The owner can move the line: a burn of 30 TAO instead of 10 stretches 6.4 days to 19.9. And if the rule is not listed, reporting pays nothing at all. This is why the first customers are teams that have not launched, where there is nothing to exploit yet.
+
+## What we tried against it
+
+| Attack | Result |
+| --- | --- |
+| Owner plants a hole, with one hotkey or many | Loses at least the unpayable fifth of its burn in alpha |
+| Owner holds a large part of our alpha first | Still loses, by less |
+| Owner lists, gets the finding, and ships a fix to avoid paying | The rule version is fixed at listing, and a fix does not stop the payment |
+| Miner registers 20 hotkeys at once for tweaked copies | Costs 38.7 TAO, because each registration raises the price by 26%. The copies are one finding, so they share one reward |
+| Miner sends ordinary work and hopes for a consolation prize | Earns 0, the slot is burned |
+| Miner sits on a flaw | Pays only in the cases above |
+| Minority of validators pays a friend | Moves nothing on our [local node test](localnet.md#three-validators-one-of-them-dishonest): a liar with 32% of the stake lost all its dividends |
+| Majority of validators pays a friend | **Works.** It can take the whole miner slot, listing or not. Anybody can recompute the debts and see it, but the chain follows the stake |
+| Somebody lists another team's live rule as "not launched" to get it attacked | **Not solved.** It costs at least 10 TAO, but validators cannot recognise edited code. Until owner-first disclosure works, packs that resemble a live rule should be refused by hand |
+| Somebody fills the queue so that finders wait | A listing is refused if all budgets together exceed 30 days of miner emission. Filling that from zero takes more alpha than the starting pool holds |
+
+## What validators compute, and from what
+
+| Rule | Public data |
+| --- | --- |
+| Alpha burned by a listing | [`AddStakeBurn` event](https://www.bittensor.com/docs/tx/stake-burn): payer's hotkey, TAO in, alpha burned |
+| Which rule it pays for | Hash of the target pack, published by the same key in the same transaction batch |
+| Minimum fee | Subnet registration cost, the target's emission split and moving price, all in chain storage |
+| Owner of a live rule | Subnet owner coldkey in chain storage |
+| Finding, order, seeds | Commit block, reveal, and a later block hash, as [today](incentive-design.md) |
+| Debt already paid | `IncentiveAlphaEmittedToMiners` event at the end of each epoch |
+
+Amounts are whole numbers of alpha, so no validator needs a price feed or an opinion.
+
+## Built and not built
+
+Built and tested: the budget, the halving rule, the expiry, the queue limit, turning debts into weights, and the simulator. **Not wired in yet:** the round code still gives a finder one full round of weight. It reads no burn from the chain and does not check who lists a rule. That comes with the testnet work.
+
+## Sources and assumptions
+
+All read on 22 December 2026.
+
+| Number | Source |
+| --- | --- |
+| Registration costs, alpha prices, miner pay per subnet, TAO in dollars, subnet ages | [`evidence/chain-snapshot.json`](../evidence/chain-snapshot.json), read from the public node `entrypoint-finney.opentensor.ai`. `python scripts/chain_snapshot.py` reads it again |
+| 41/41/18 split, up to 1 alpha per block for participants, 360-block tempo, burned emission does not change a subnet's share | [Emissions](https://www.bittensor.com/docs/concepts/emissions) |
+| Registration cost goes into the new pool, starting price is the median | [Running a subnet](https://www.bittensor.com/docs/guides/subnets) |
+| Each registration raises the price by 26% | [Registration burn](https://www.bittensor.com/docs/guides/mining/burn) |
+
+The dollar price is the value the chain's own oracle had accepted at that block. The official guide still lists a 1,000 TAO minimum registration cost. The chain itself returned 286.0, and we use the chain.
+
+**Assumed, not measured:** Loophole's starting pool, the 0.1 TAO registration price, search cost, how often a listed rule has a hole, how many teams would list, and how long an unreported flaw survives.
