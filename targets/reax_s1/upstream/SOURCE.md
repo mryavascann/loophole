@@ -1,0 +1,1 @@
+Vendored unchanged from https://github.com/reaxlabs/reax-subnet at commit f2e44a3 (merged 6 Dec 2026), files from src/reax_subnet/. MIT License, Copyright (c) 2026 The REAX Authors (see LICENSE in this folder). Do not edit these files; wrap them.

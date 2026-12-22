@@ -1,0 +1,53 @@
+# How we got here
+
+We spent two weeks sharpening the axe before cutting: deciding what deserved to be built, and trying to kill it before anyone else could. This page is the record, including the parts where we were wrong.
+
+## In numbers (4 to 20 December 2026)
+
+| | |
+| --- | --- |
+| Idea cards written | 147, holding at least 100 distinct ideas |
+| Days on which idea rounds ran | 4, 8, 15 and 19 December |
+| Gallery entries browsed | 316: 149 from the earlier Subnet Ideathon, 167 from this event |
+| Subnets read from the chain | 133, every subnet live on 5 December |
+| Subnets whose scoring code we opened at random | 15, and 10 of them already carried visible anti-gaming measures |
+
+Most of the reading and arguing was done by separate AI model runs that shared no context: one wrote ideas, another only looked for the flaw that kills them, a third had to explain the product back after reading a few lines. We decided what to do with the results.
+
+## What we threw away, and why
+
+- **Someone already does it well.** An explainer for miners who earn nothing: [Preflight](https://github.com/Adwaitbytes/preflight) covers it with 27 rules.
+- **The data said no.** A tool that corrects outdated settings in subnet documentation: none of the 15 subnet READMEs we opened stated those settings in the first place.
+- **It did not need Bittensor.** A dubbing tool whose own card admitted it would work the same without the network.
+- **The race was unnecessary.** Hunting sandwich trades on chain: if a validator can compute the finding, it can also do the search.
+
+## Why Loophole stayed
+
+Two thirds of the subnets we opened at random had already written their own defences against gaming. Teams talk about it in public:
+
+- BitMind changed its video rewards two days after release, because the top two miner groups were submitting only square video ([commit](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052c476fdce6d6821acea016431e04d1c)).
+- ORO rebuilt its competition after agents hid answers in their code ([post](https://oroagents.com/blog/how-we-stop-miners-from-abusing-our-incentive-mechanism)).
+- InfiniteQuant added a penalty for copying one winning trade across many slots ([PR](https://github.com/DeltaCompute24/InfiniteQuant-Subnet/pull/4)).
+- Gittensor closed a way to escape collateral by adding a label just before a merge ([PR](https://github.com/entrius/gittensor/pull/121)).
+- Macrocosmos put it plainly: "Miners are incentivized to break your system to obtain the largest rewards" ([post](https://macrocosmosai.substack.com/p/how-do-you-build-a-robust-subnet)).
+
+Today that search happens on mainnet, with real emissions. Tools that replay a fixed list of attacks exist. We did not find one that pays an open field of miners to look for the attack nobody listed.
+
+## The finding we had to take back
+
+On 8 December our own measurement said that splitting one GPU across three identities on REAX earned about 2.7 times the honest reward. It became our favourite example, and the first version of this prototype accepted it.
+
+While reviewing the code on 20 December we read the rest of REAX's validator. It measures each identity's speed and pays in proportion, so three identities on one GPU split one GPU's pay. With that check included the number drops to **0.90**. There was no flaw in REAX. The flaw was in our simplified copy of it.
+
+Two rules came out of this and are now part of the product:
+
+1. A claim is judged by the target's own scoring functions, unmodified, with every check that touches the payout.
+2. The false claim stays in the demo as a permanent test. Round 4 has to reject it, every time.
+
+## Other corrections
+
+- We discarded our first blind comparison of ideas. One card presented a paper calculation as a measurement, and all six readers ranked it first. After the correction all six ranked it last.
+- "Nobody has built this" was wrong once. A project we had missed turned up the next day, and the idea we had ranked first was dropped.
+- Drop conditions are written down before a measurement starts, so a disappointing result cannot be explained away afterwards.
+
+The public history of this repository starts on 22 December. Code from 20 December was cleaned up and imported in one commit.
