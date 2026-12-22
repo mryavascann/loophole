@@ -1,9 +1,9 @@
 """Render the demo video from the saved output of a real run.
 
     python -m loophole.demo
-    python scripts/video/render.py runs/demo-1 media/loophole-cp2.mp4
+    python scripts/video/render.py runs/demo-1 docs/media/loophole-cp2.mp4
 
-Every number on screen is read from the run folder. Captions are burned in and also
+Every number on screen comes from the saved run or a fresh call to the same functions. Captions are burned in and also
 written next to the video as .srt.
 """
 
@@ -64,10 +64,10 @@ def frames(caption, chapter, answer):
     return paint
 
 
-def console(caption, chapter, lines, step=0.55):
+def console(caption, chapter, title, lines, step=0.55):
     def paint(t):
         image, g = d.frame(caption, chapter)
-        d.terminal(g, lines, int(t / step) + 1)
+        d.terminal(g, lines, int(t / step) + 1, title=title)
         return image
     return paint
 
@@ -95,12 +95,12 @@ ranked = [(bitmind.Strategy(**found), finder["median"])]
 runner = bitmind.Runner("round-1", rounds[0]["block_hash"], "bitmind_before_fix")
 others = [s for s in bitmind.candidates() if min(s.width, s.height) in (352, 416, 480, 544, 592)][:4]
 tried = len(list(bitmind.candidates()))
-lines = [("$ python -m loophole.search bitmind_before_fix", d.MUTED)]
+lines = [("Frame shape, and what the validator's replay gives it", d.MUTED)]
 lines += [(f"  {f'{s.width}x{s.height}':<10}  G {runner.evaluate(s).median:.2f}", d.TEXT) for s in others]
 lines += [(f"  ... {tried} frame shapes, one pixel budget, same cost", d.MUTED),
           (f"  {size:<10}  G {finder['median']:.2f}   <- best", d.HOT)]
 scene(9, "Our reference miner gets the rule as it was released. It may choose the frame shape, nobody tells it which one pays, and it finds the same flaw.",
-      console, "Search", lines, animated=5)
+      console, "Search", "51 frame shapes, one 480p pixel budget", lines, animated=5)
 
 scene(8, "The validator replays the claim on BitMind's own reward code, in 20 worlds that did not exist when the miner committed.",
       chart, "Round 1", [("Ordinary miner", "854x480 video", rounds[0]["honest_median"], d.GOOD),
@@ -112,21 +112,21 @@ lines = [("Round 1", d.MUTED),
          ("", d.TEXT), ("Round 3", d.MUTED),
          (f"  block {again['block']}   finder    G {again['median']:.2f}   {again['reason']}   weight {rounds[2]['weights']['finder']:.0%}", d.BAD)]
 scene(9, "The first finder is paid. A copycat with a tweaked version gets nothing, and neither does the finder who tries to be paid twice.",
-      console, "Who gets paid", lines, 0.8, animated=5)
+      console, "Who gets paid", "Decisions from the saved run", lines, 0.8, animated=5)
 scene(8, "Then the same strategy runs against the fix BitMind shipped. The gain is gone, so the team knows the hole is closed.",
       chart, "Round 2", [("Released rule", "21 July 2026", finder["median"], d.HOT),
                          ("BitMind's fix", "23 July 2026", fixed["median"], d.GOOD)], animated=2.5)
-scene(10, "A claim can also be wrong. On paper, sharing one GPU looks like easy money on REAX. Its real code measures each identity's speed, so Loophole refuses to pay.",
+scene(10, "A claim can also be wrong. On paper, sharing one GPU looks like easy money on REAX. But REAX pays by each identity's speed, so Loophole refuses to pay.",
       chart, "Round 4", [("On paper", "simplified model", paper, d.BAD),
-                         ("On REAX's own code", "per-identity speed check", claim["median"], d.GOOD)], animated=2.5)
+                         ("REAX's pay formula", "pay follows speed", claim["median"], d.GOOD)], animated=2.5)
 from loophole import selfaudit  # noqa: E402
 rows = selfaudit.run()
 assert len(rows) == 8 and not any(r["share"] for r in rows)
-lines = [("$ python -m loophole.selfaudit", d.MUTED)]
+lines = [("Attempt, and the share of the reward it won", d.MUTED)]
 lines += [(f"  {r['attempt']:<46} {r['share']:>4.0%}", d.TEXT) for r in rows]
 lines += [(f"  {sum(r['share'] == 0 for r in rows)} of {len(rows)} attempts earned nothing.", d.GOOD)]
 scene(9, "We attack our own reward rule the same way. Eight tricks for earning without a new finding, and all eight get zero.",
-      console, "Self-audit", lines, 0.45, animated=5)
+      console, "Self-audit", "Attacks on our own rule", lines, 0.45, animated=5)
 
 
 def end(t):
@@ -142,6 +142,6 @@ video.close(out.with_suffix(".srt"))
 poster = chart("", "", [("Ordinary miner", "854x480 video", 1.0, d.GOOD), ("Finder", f"{size}, same cost", finder["median"], d.HOT),
                         ("After BitMind's fix", "same strategy", fixed["median"], d.GOOD)])(9)
 g = d.ImageDraw.Draw(poster)
-g.text((d.W / 2, 178), "Reward per unit of cost, same rule, same spending", font=d.font("bold", 46), fill=d.TEXT, anchor="mm")
+g.text((d.W / 2, 178), "Reward per unit of cost, same spending", font=d.font("bold", 46), fill=d.TEXT, anchor="mm")
 poster.crop((0, 0, d.W, 860)).resize((1280, 573)).save("docs/images/poster.png")
 print(f"{out}: {video.time:.0f} s")

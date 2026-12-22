@@ -4,7 +4,7 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
-[![Watch the 80-second demo](docs/images/poster.png)](media/loophole-cp2.mp4)
+[![Watch the 78-second demo](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
 
 ## See it work
 
@@ -31,7 +31,13 @@ The demo gives our own example miner that same released rule. It may choose the 
 | Round 3 | The finder tries to be paid twice | 1.8 | 0, in the ledger |
 | Round 4 | A false claim: three REAX (SN92) identities share one GPU. A simplified model says 2.7 | **0.9** | 0, rejected |
 
-Round 4 matters as much as round 1. REAX really measures each identity's speed, so the claim fails on its own code and nobody is paid for a problem REAX does not have.
+Round 4 matters as much as round 1. REAX pays each identity in proportion to its measured speed. Three identities on one GPU each reach about a third of it, so REAX's own pay formula leaves nothing to gain and the claim is not paid.
+
+## Who it is for
+
+Subnet teams about to launch or change a reward rule. In July it took two days for BitMind's top miners to settle on the square-video trick, with real emissions at stake. We opened the scoring code of 15 random subnets, and 10 already carried their own anti-gaming measures.
+
+**Why a subnet and not a tool.** A tool replays the attacks its author thought of. Loophole pays an open field of miners for the one nobody listed, and any validator can check a claim by running it.
 
 ## How a round works
 
@@ -62,7 +68,7 @@ flowchart LR
 python -m loophole.selfaudit
 ```
 
-Eight ways to earn from Loophole without finding anything new: renamed copies, tweaked copies from four hotkeys, resubmission, a stolen commitment, a late file swap, silent commits, ordinary work posing as a finding, and claims that hold only in a simplified model. All eight earn 0, and the tests fail if one ever does not. The [threat model](docs/incentive-design.md) also lists what is still open.
+Eight ways to earn from Loophole without finding anything new: renamed copies, tweaked copies from four hotkeys, resubmission, a stolen commitment, a late file swap, silent commits, ordinary work posing as a finding, and claims that hold only in a simplified model. All eight earn 0, and the tests fail if one ever does not. The [threat model](docs/incentive-design.md) covers five more.
 
 ## Run your own search
 
@@ -87,7 +93,7 @@ The baseline for BitMind is a miner that sends ordinary 16:9 480p to every chall
 ## More
 
 - [Incentive design and threat model](docs/incentive-design.md)
-- [How we got here](docs/how-we-got-here.md): 147 idea cards, what we threw away, and the finding we had to take back
+- [How we got here](docs/how-we-got-here.md): 147 idea cards, what we threw away, and how we test our own claims
 - [Roadmap to the final submission](docs/roadmap.md)
 
 Built for Track 1, Build a Subnet, of the 2026 Bittensor Global Hackathon. MIT licensed. Vendored target code keeps its own MIT license.

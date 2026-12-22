@@ -16,7 +16,7 @@ Loophole's commodity is a **verified, reproducible counterexample to a reward ru
 G = (reward of the strategy / its cost) / (reward of an ordinary miner / its cost)
 ```
 
-A strategy counts as a finding when the **fourth-lowest G of 20 worlds is at least 1.2**. Using the fourth-lowest value instead of the mean means a strategy must win almost everywhere, and a few lucky worlds cannot carry it. Ordinary work has to score between 0.9 and 1.1 by the same yardstick or the round stops, and each pack's tests pin that miner's reward to a direct calculation from the published rule.
+A strategy counts as a finding when the **fourth-lowest G of 20 worlds is at least 1.2**. Using the fourth-lowest value instead of the mean means a strategy must win almost everywhere, and a few lucky worlds cannot carry it. Ordinary work has to score between 0.9 and 1.1 by the same yardstick or the round stops, and the BitMind tests also pin that miner's reward to a hand calculation from the published rule.
 
 ## Who gets paid
 
@@ -49,7 +49,7 @@ A strategy counts as a finding when the **fourth-lowest G of 20 worlds is at lea
 
 These are the parts we are designing between now and the final submission.
 
-- **Planted holes.** A target owner could ship a rule with a known hole and collect the reward for finding it. Plan: targets enter only with a public commit history, rewards scale with the target's registration cost, and a hole introduced after listing pays nothing.
+- **Planted holes.** A target owner could ship a rule with a known hole and collect the reward for finding it. Plan: a live subnet enters with its public commit history, and its reward is capped by its registration cost. A team that has not launched pays a listing fee at least as large as the reward, so planting a hole can only win back its own fee. A hole introduced after listing pays nothing.
 - **Slot spam.** A window closes after a fixed number of commits, so someone could fill it with empty ones. Plan: a time-based window and one commit per registered hotkey, so spam costs registrations.
 - **Validator agreement.** Every validator derives the same worlds from the same block, so honest validators reach identical results and Yuma consensus can penalise the rest. The prototype runs one validator. Several come next.
 - **Disclosure.** Findings on live subnets must reach the owner before the public. Plan: miners encrypt the reveal to the validator set, the owner is told first, and publication follows a fix or a deadline.

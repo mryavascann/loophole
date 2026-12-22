@@ -12,4 +12,4 @@
 
 ## Who pays for this
 
-Launching a subnet means locking in a registration cost and a reward rule at the same time. The first customers are teams that have not launched yet: they submit a rule, miners race against it, and the team fixes what they find before real emissions are at stake. After launch the same pack becomes a regression test for every change to the rule.
+Launching a subnet means locking in a registration cost and a reward rule at the same time. The first customers are teams that have not launched yet: they pay a listing fee and submit a rule, miners race against it, and the team fixes what they find before real emissions are at stake. After launch the same pack becomes a regression test for every change to the rule.

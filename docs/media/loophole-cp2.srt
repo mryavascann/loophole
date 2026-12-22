@@ -28,7 +28,7 @@ Then the same strategy runs against the fix BitMind shipped. The gain is gone, s
 
 8
 00:00:53,000 --> 00:01:03,000
-A claim can also be wrong. On paper, sharing one GPU looks like easy money on REAX. Its real code measures each identity's speed, so Loophole refuses to pay.
+A claim can also be wrong. On paper, sharing one GPU looks like easy money on REAX. But REAX pays by each identity's speed, so Loophole refuses to pay.
 
 9
 00:01:03,000 --> 00:01:12,000

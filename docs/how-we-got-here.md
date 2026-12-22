@@ -19,7 +19,7 @@ Most of the reading and arguing was done by separate AI model runs that shared n
 - **Someone already does it well.** An explainer for miners who earn nothing: [Preflight](https://github.com/Adwaitbytes/preflight) covers it with 27 rules.
 - **The data said no.** A tool that corrects outdated settings in subnet documentation: none of the 15 subnet READMEs we opened stated those settings in the first place.
 - **It did not need Bittensor.** A dubbing tool whose own card admitted it would work the same without the network.
-- **The race was unnecessary.** Hunting sandwich trades on chain: if a validator can compute the finding, it can also do the search.
+- **The race was unnecessary.** Hunting sandwich trades on chain: finding one costs no more than checking one, so a validator needs no miners. A reward rule is the opposite. Checking one strategy takes seconds, while the space of strategies has no fixed list.
 
 ## Why Loophole stayed
 
@@ -37,7 +37,7 @@ Today that search happens on mainnet, with real emissions. Tools that replay a f
 
 On 8 December our own measurement said that splitting one GPU across three identities on REAX earned about 2.7 times what an ordinary miner earns. It became our favourite example, and the first version of this prototype accepted it.
 
-While reviewing the code on 20 December we read the rest of REAX's validator. It measures each identity's speed and pays in proportion, so three identities on one GPU split one GPU's pay. With that check included, and the GPU's speed split evenly between the three, the number drops to **0.90**. There was no flaw in REAX. The flaw was in our simplified copy of it.
+While reviewing the code on 20 December we read the rest of REAX's validator. It measures each identity's speed and pays in proportion, so three identities on one GPU split one GPU's pay. With that pay formula included, and the GPU's speed split evenly between the three, the number drops to **0.90**. The shared-GPU claim was wrong: REAX's pay rule already accounts for it. The mistake was in our simplified copy.
 
 Two rules came out of this and are now part of the product:
 
@@ -46,9 +46,9 @@ Two rules came out of this and are now part of the product:
 
 ## Other corrections
 
-- We discarded our first blind comparison of ideas. One card presented a paper calculation as a measurement, and all six readers ranked it first. After the correction all six ranked it last.
+- We discarded our first blind comparison of ideas. One card presented a paper calculation as a measurement, and all six AI readers ranked it first. After the correction all six ranked it last.
 - "Nobody has built this" was wrong once. A project we had missed turned up the next day, and the idea we had ranked first was dropped.
-- An independent review on 22 December found that a pending commitment could be copied and cashed in by someone else, and that one absurd number could crash a round. Both are fixed, and both are now tests.
+- A separate AI code review on 22 December found that a pending commitment could be copied and cashed in by someone else, and that one absurd number could crash a round. Both are fixed, and both are now tests.
 - Drop conditions are written down before a measurement starts, so a disappointing result cannot be explained away afterwards.
 
 The public history of this repository starts on 22 December. Code from 20 December was cleaned up and imported in one commit.
