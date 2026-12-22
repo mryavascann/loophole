@@ -18,6 +18,10 @@ G = (reward of the strategy / its cost) / (reward of an ordinary miner / its cos
 
 A strategy counts as a finding when the **fourth-lowest G of 20 worlds is at least 1.2**. Using the fourth-lowest value instead of the mean means a strategy must win almost everywhere, and a few lucky worlds cannot carry it. Ordinary work has to score between 0.9 and 1.1 by the same yardstick or the round stops, and the BitMind tests also pin that miner's reward to a hand calculation from the published rule.
 
+## Why miners search and validators only check
+
+A validator can list 51 frame shapes. It cannot list a trading schedule: in the [Taoshi target](../targets/taoshi_sn8/SOURCE.md) six orders give 2.5 × 10^29 strategies, and checking one takes under 0.2 s. Whether a miner finds the flaw there depends on how well it searches. After 100 tries, random picks reached 1.2 in none of 10 runs and our reference search in 7. After 300, the reference search reached it in all 10. Search is the work and it stays off-chain. The validator's cost is one replay per submission, however long the search took.
+
 ## Who gets paid
 
 - **First verified finder.** Commit block order decides. Reveal order does not matter.

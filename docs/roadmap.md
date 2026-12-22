@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Checkpoint 2, 22 December | Working prototype: real target code, commit and reveal, verification, ledger, self-audit, and a full round on a local subtensor node | `python -m loophole.demo` runs from a clean clone, and [the node run](localnet.md) is recorded |
 | 3 to 7 January | Public testnet subnet, two validators | NetUID published, both validators set the same weights for the same block |
-| 5 to 10 January | Two more target packs | The ordinary miner's reward matches a hand calculation on each |
+| 5 to 10 January | Two more target packs, beyond the three here | The ordinary miner's reward matches a hand calculation on each |
 | 8 to 12 January | Stronger reference miner that reads a rule and proposes strategies | It finds a documented, already fixed flaw it was not told about |
 | 10 to 14 January | Private disclosure: encrypted reveals, owner notified first | A finding on a live rule is never readable on chain before the owner has it |
 | 12 to 16 January | Outside teams audit their own rule before launch | First pack written by someone outside this team |
