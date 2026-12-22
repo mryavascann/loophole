@@ -4,27 +4,27 @@ Loophole. Find the hole in your subnet's reward rule before miners do.
 
 2
 00:00:05,000 --> 00:00:13,000
-July 2026. BitMind, subnet 34, pays miners more for higher video resolution. A square frame has the same pixels and the same cost.
+July 2026. BitMind, subnet 34, pays miners more for higher video resolution. A square frame costs the same as 480p, but it was paid as 720p.
 
 3
 00:00:13,000 --> 00:00:19,000
-Within two days, its top two miner groups were sending only square video. The team then closed it and explained it in public.
+Its top two miner groups sent only square video, and ignored requests for higher tiers. The team closed both flaws in one public commit.
 
 4
 00:00:19,000 --> 00:00:28,000
-Our reference miner gets the rule as it was released. It may choose the frame shape, nobody tells it which one pays, and it finds the same flaw.
+Two example miners get the rule as it was released. Nobody tells them what pays. One finds the cheapest-tier flaw, the other the square frame.
 
 5
 00:00:28,000 --> 00:00:36,000
-The validator replays the claim on BitMind's own reward code, in 20 worlds that did not exist when the miner committed.
+The validator replays both claims on BitMind's own reward code, in 20 worlds that did not exist when the miners committed.
 
 6
 00:00:36,000 --> 00:00:45,000
-The first finder is paid. A copycat with a tweaked version gets nothing, and neither does the finder who tries to be paid twice.
+Two different flaws, so both finders are paid. The copycats get nothing. Neither does a repeat, or a new plan that mixes both flaws.
 
 7
 00:00:45,000 --> 00:00:53,000
-Then the same strategy runs against the fix BitMind shipped. The gain is gone, so the team knows the hole is closed.
+Then both plans run against the fix BitMind shipped. What is left is below the 1.2 a claim needs, so the team can see that the fix holds.
 
 8
 00:00:53,000 --> 00:01:03,000
@@ -36,7 +36,7 @@ The same rounds also run on a real subtensor node. Commitments and weights are s
 
 10
 00:01:11,000 --> 00:01:20,000
-We attack our own reward rule the same way. Eight tricks for earning without a new finding, and all eight get zero.
+We attack our own reward rule the same way. Nine tricks for earning without a new finding, and all nine get zero.
 
 11
 00:01:20,000 --> 00:01:26,000
