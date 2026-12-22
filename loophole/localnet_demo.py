@@ -120,6 +120,17 @@ def play(chain, round_id, pack, files, names, window):
             "stored_weights": row}
 
 
+def describe_node(chain, endpoint):
+    node = {"endpoint": endpoint, "chain": chain.rpc("system_chain"),
+            "node_version": chain.rpc("system_version"),
+            "runtime_spec": chain.rpc("state_getRuntimeVersion")["specVersion"],
+            "genesis_hash": chain.rpc("chain_getBlockHash", 0),
+            "bittensor_sdk": version("bittensor")}
+    for name, value in node.items():
+        print(f"{name:<14} {value}")
+    return node
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -140,13 +151,7 @@ def main():
     finder = dev_wallet("//Charlie", "//Charlie//loophole")
     copycat = dev_wallet("//Dave", "//Dave//loophole")
     chain = SubtensorChain(args.endpoint, None, validator, [finder, copycat])
-    node = {"endpoint": args.endpoint, "chain": chain.rpc("system_chain"),
-            "node_version": chain.rpc("system_version"),
-            "runtime_spec": chain.rpc("state_getRuntimeVersion")["specVersion"],
-            "genesis_hash": chain.rpc("chain_getBlockHash", 0),
-            "bittensor_sdk": version("bittensor")}
-    for name, value in node.items():
-        print(f"{name:<14} {value}")
+    node = describe_node(chain, args.endpoint)
 
     print("\nSubnet setup")
     settings = create_subnet(chain, owner)

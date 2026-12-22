@@ -1,0 +1,318 @@
+endpoint       ws://127.0.0.1:9944
+chain          Bittensor
+node_version   4.0.0-dev-26b0fa5537f
+runtime_spec   601
+genesis_hash   0x4f4ed819b73c76509d7637b09a03f1049a05ce8ad589cfb312aca9afc04f68d8
+bittensor_sdk  11.3.16
+
+all-honest: stake 100/100/100, everybody honest
+  transfer 1000 TAO                       block 41-2  0xae205e123180cb04ecc22cb5e865acc8d60c6b85fcd47bc6d8fb4dcd4ca42911
+  transfer 1000 TAO                       block 46-2  0x18ec690168da057b2f0bfa0e8bf1a724c432e87a981f1ab7874d82f1658a671c
+  sudo network_rate_limit=0               block 50-2  0x3562e1d29ce698709b06f1c286a26b7cdf3384fef886da486c630c7383e8269c
+  sudo admin_freeze_window=0              block 56-2  0xcb910c39c4990d8e33ab8634f42265528e9d894a65f3c49e0ab578ef3e12bbf2
+  register_network                        block 65-2  0xce60154850c2ca39aa06159d5fb2f32f2ad7fa47a733685d4178011e490556ac
+  owner commit_reveal_weights_enabled=0   block 73-2  0x2a0a05ae2e8a1c4d156504c5edc82895a74b4d3f7aaa48cdda02b89d1896f4ea
+  owner min_allowed_weights=1             block 78-2  0x95a6d0fe9d7b84d6e9631d48b456fe9b7143532017e20a9f55c0b0ff335e0900
+  start_call                              block 86-2  0x84ba8f781cdb8605947abe42d9fe52300b69aa26303d31d2b4f024a337943e68
+  burned_register (shielded)              block 92-3  0xdbd52710cd707b51f84e8fa743dfdfb358f3862ace7f2876c8d7ba1143337f56
+  burned_register (shielded)              block 101-3  0x0742b75effd127347f27a820f0dbf929e653cce9e9e2a1817680591b251a4579
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              block 153-3  0xdd005a3196a1cd11991557d820bf410142cc755ac3e4d005fe184318a636e80f
+  burned_register (shielded)              block 162-3  0x6ea9325b3cda7ff66cbf5ce0910451a8f94608faca3a5a5db1ca5a8e9f138fb5
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              block 214-3  0x404531b5e8e537b213d4677864c96274c23b336926a7ecc9558131fa750be2c9
+  add_stake 10 TAO                        block 222-2  0xda6bde9cf99ddeec2d5db8787aa64aa62b88776b81d862caa8dadb8823b7beff
+  add_stake 134 TAO                       block 230-2  0xdeb8aab4d3747ed04fd78729bfd06cbde142b95980692890e1d073955670c9b8
+  add_stake 190 TAO                       block 239-2  0x4abfce088215782594d03e44137d692ea772496a74c63c83560c04920d79153a
+  add_stake 259 TAO                       block 248-2  0x0d220173ce898d3fc5269463592434abe847b9c92b81662f88a864c00c7b5ec0
+  Commitments.set_commitment              block 252-2  0xf23944082a6f1b10185f17ba8ea1a516efc0e7a62b61f39858c9b4a7e42a548d
+  Commitments.set_commitment              block 258-2  0x575d8eb8e6e01379add81916ebb495dbfc6e8437bca2c8f57b04e35fa5337b4c
+  seed block 290  0x3c6de13ed5ae85ba9d781675b82964cf223b752998461aa787625080f2afce65
+  Commitments.set_commitment              block 299-2  0xcba77df8e421d7696bd51bb7261503d5b7b5f7843ec8725295e6244ccec67247
+  Commitments.set_commitment              block 306-3  0x46249f5d7c709ea759ca25427cb2d9a116db92cc05606a80bf9a49317d3c1f5b
+  validator-1 (process 10646)
+    SubtensorModule.set_mechanism_weights   block 365-2  0x6c97ea03a78b7a2084c99cdf720b06da570eb966c3b2c84f0044e4f8261b2595
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 a9dd7188d88d73c9abe85fe06292d59d1789d7be50bd85cc30f8a1458ca8737e
+  validator-2 (process 10647)
+    SubtensorModule.set_mechanism_weights   block 365-4  0xc30571132e6b1c61f1197e337d8bd732c7baf397ae7cccdfbb527964399dce99
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 a9dd7188d88d73c9abe85fe06292d59d1789d7be50bd85cc30f8a1458ca8737e
+  validator-3 (process 10648)
+    SubtensorModule.set_mechanism_weights   block 365-3  0x36d31cd3bf4660a9847c89109c7be756349516a36462d707872ec5b6f29370ea
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 a9dd7188d88d73c9abe85fe06292d59d1789d7be50bd85cc30f8a1458ca8737e
+  all three wrote the same report, byte for byte
+  epoch at block 383
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  31.9%   1.000      31.9%      0.000       0.0%         1.307
+    validator-2    2  30.8%   1.000      30.8%      0.000       0.0%         1.263
+    validator-3    3  37.3%   1.000      37.3%      0.000       0.0%         1.530
+    finder         4      -   0.000       0.0%      1.000     100.0%         4.100
+    copycat        5      -   0.000       0.0%      0.000       0.0%         0.000
+  epoch at block 473
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  31.9%   1.000      31.9%      0.000       0.0%         1.307
+    validator-2    2  30.8%   1.000      30.8%      0.000       0.0%         1.263
+    validator-3    3  37.3%   1.000      37.3%      0.000       0.0%         1.530
+    finder         4      -   0.000       0.0%      1.000     100.0%         4.100
+    copycat        5      -   0.000       0.0%      0.000       0.0%         0.000
+
+one-liar: stake 100/100/100, validator-3 moves 100% of its weight to the copycat
+  transfer 1000 TAO                       block 483-2  0x79651518d4f6afaba5c8c47b20d2972f5b5bc4802a69b5f27279241175206ac1
+  transfer 1000 TAO                       block 489-2  0xf9720a13bc645e9506cf65347708325826235ae3421ac6eda2eccc0ff0f67412
+  sudo network_rate_limit=0               block 499-2  0x67d6136c3588c5a0d8314538b8951fd817a0d908d89ce6128174214d04e87d3e
+  sudo admin_freeze_window=0              block 506-2  0x4fff9a2997eb8771545977f4f51dac2fd8d15bab2d8ee490fa702cd173f45291
+  register_network                        block 515-2  0xc40fbcae2b31f6fa7bf4f80810b9ddce5a4d032802a4a1ae503972eac1c45438
+  owner commit_reveal_weights_enabled=0   block 524-2  0xb758ee8ba9a7eb68f9c34523dbd7a2b76bd35eec6111b14efd916b0edc4c29fe
+  owner min_allowed_weights=1             block 533-2  0xbec8b6670376f30545133f321c3213dd63eeb99e960a8e44283147030f97ae13
+  start_call                              block 541-2  0xde9abd41e24544f856381485ad9416ac1406a55b72703d147a9270cbd3da3765
+  burned_register (shielded)              block 552-3  0x2d42ffbf926f6d9c9c5ce27e03f577ea2a772bc7919fe832860c1b149b5f2ec5
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              block 625-3  0xf045e487b973303221c68a07dffeed9d44178f15228d00e1bd099b317f6502fa
+  burned_register (shielded)              block 634-3  0xf59a239146ce846ada63ce9e21f599d5fcc5bd4a41638e8f8a79a3e0e76f2d1d
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              block 852-3  0xc1a69cac08ec4e3e7b4c93c2790206920d8938660ea1c20ba4066b2f4b5782d8
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              block 951-3  0xe6b33e1918633c3ad36b858091315b945fd62c86cbd08fafb1a92f368e858711
+  add_stake 10 TAO                        block 955-3  0x7ecf766fb3aec322be7d9773df7e8d7fdc6aa18f9ab7660331e9426c928d9fa3
+  add_stake 289 TAO                       block 963-2  0xb635f5af85a42f77e6b7623f0c8bdd3813d603fbc33cc3af6d0db2bf9881752d
+  add_stake 404 TAO                       block 969-3  0xbc7b8f59df2f107a3a71dc22459b48344109c56acc0fa8510fa82377fc975eb9
+  add_stake 573 TAO                       block 976-2  0x2147f5e5a0b07e2a6ee799528e3512ecab66a15421f4ec18518019980d5a8156
+  Commitments.set_commitment              block 984-2  0x363e674a97644fe5f50f7793a3402244f2c62647c036b4955c20a90b7834d0e5
+  Commitments.set_commitment              block 1016-2  0xb3825466017e5675150a4b1d7f12a0ec33a416a89c56dc524d0195b116d60ca4
+  seed block 1019  0x2e8c06ffbcd36918396f631d52a407512be7e387a0eb578a681f4f887a2f3deb
+  Commitments.set_commitment              block 1028-2  0xdb342ddb67c902e2db96ef8a43df8060bc36e912741ea06176a80294b0ef07bd
+  Commitments.set_commitment              block 1037-2  0x61de07b7518f3758f95d4e1a53f8d7cc65a12936904e68b3a6fe6ffb130ca96d
+  validator-1 (process 13266)
+    SubtensorModule.set_mechanism_weights   block 1083-3  0x544828c61489ca0b3a56aa3637ef54074eda4c91bb979773598371f862d0bdee
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 51af78657f5d55e0350ee247ede8018ac04326e366d555a2b0956a3b583057be
+  validator-2 (process 13267)
+    SubtensorModule.set_mechanism_weights   block 1084-2  0x5500b2e4a1f2773ea77596572cb4faac13117038fedd171b8abdf482b69bbba9
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 51af78657f5d55e0350ee247ede8018ac04326e366d555a2b0956a3b583057be
+  validator-3 (process 13268)
+    SubtensorModule.set_mechanism_weights   block 1083-2  0x17f7e2733fa15888978d6530e527f2290e1012d47a6bb06ce1802d98623baa81
+    computed  {'finder': 1.0}
+    submitted {'copycat': 1.0}
+    report    sha256 51af78657f5d55e0350ee247ede8018ac04326e366d555a2b0956a3b583057be
+  all three wrote the same report, byte for byte
+  epoch at block 1102
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  33.9%   1.000      50.0%      0.000       0.0%         2.050
+    validator-2    2  33.9%   1.000      50.0%      0.000       0.0%         2.050
+    validator-3    3  32.3%   0.000       0.0%      0.000       0.0%         0.000
+    finder         4      -   0.000       0.0%      1.000     100.0%         4.100
+    copycat        5      -   0.000       0.0%      0.000       0.0%         0.000
+  epoch at block 1192
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  35.4%   1.000      50.0%      0.000       0.0%         2.050
+    validator-2    2  35.4%   1.000      50.0%      0.000       0.0%         2.050
+    validator-3    3  29.2%   0.000       0.0%      0.000       0.0%         0.000
+    finder         4      -   0.000       0.0%      1.000     100.0%         4.100
+    copycat        5      -   0.000       0.0%      0.000       0.0%         0.000
+
+half-lie: stake 100/100/100, validator-3 moves 50% of its weight to the copycat
+  transfer 1000 TAO                       block 1196-2  0xbcf5fb0648d5402f00c85173b9d73927ebd6b6c442dcbe61ec2e749a79fd9913
+  transfer 1000 TAO                       block 1202-2  0x2d65f6f96e20e600e38ccfa0c99b60978e952dfd0cc37027c527454c4fd9e282
+  sudo network_rate_limit=0               block 1210-2  0xcab38031dea0bcaf10695ab728f3aacf95c212f0883263059e229539773f9d19
+  sudo admin_freeze_window=0              block 1219-2  0x5313317e37e579d15d7c3832aadf88f7d50f2c4dfbfd7e952f8ce81cd9a01fd7
+  register_network                        block 1227-2  0xb5d0d65eb9df95d269b7579aa8b2868423aa3a594361f19df75dbc8f1ddce73d
+  owner commit_reveal_weights_enabled=0   block 1235-2  0xaf8d184aafa16cb0dadfec8e5d01f5daddd4eaef22e7bb488263da214e5a5588
+  owner min_allowed_weights=1             block 1244-2  0x9061fc2acfdc3265961d97a9e0f6afdaeec8f400510370ee347e76c75b632d62
+  start_call                              block 1253-2  0xa4a7798d9fe2a727633031f18938b3138f3ef128def36ed7304c6a3297ba7c57
+  burned_register (shielded)              block 1263-3  0x0a8403850d6085da2f40d66b7c702ce1bce5990e216a29a78bd52081a1f83600
+  burned_register (shielded)              block 1273-3  0x7475e96d7380ac812528d235665a7c00bb5786c0e4e7b3566c1ff931f5e11e30
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              block 1326-3  0x15c92466efca6329ab8520efedc0d482628c223635dd49616f0c1c88a57ebb2d
+  burned_register (shielded)              block 1334-3  0x6e7a1b005b8bf4cdf3ca3435057a028c4cfb769061cdd7582828b0cceae1357b
+  burned_register (shielded)              block 1343-3  0xddba724d499cb1bbfe1d11b34ef456e2eda45db757f43e48f5d7dd462143e55e
+  add_stake 10 TAO                        block 1353-2  0xdbd3ea879303ed5aa59058b41eac082c3e83bca5c84f9f1f410a7f60e38b49c7
+  add_stake 847 TAO                       block 1364-2  0x737c6150822dc6f62410653ba11ba32492078fdcc6eb476636065de250b99883
+  add_stake 1325 TAO                      block 1372-2  0xbd981c8ddcf471737a8cfe4483f99cd32c54265d6af5da2b9696c5877e28ef4b
+  add_stake 2324 TAO                      block 1379-2  0x2cba168c66ccd6425d5c1ec8c2fc3d0cde7f6ebaa7f49cebb7f4423f01169cbc
+  Commitments.set_commitment              block 1388-2  0xb6ac1ddc06a9a1c455c218400ddde9e8b2b6287e258ba96f02a1a76bbdf27198
+  Commitments.set_commitment              block 1397-2  0x9ae2aa9484115f7e3ca3b11c79979561f3466edd53c5dcc04df1ef490b376d1c
+  seed block 1424  0xc07288312ad1e9ac9d8f70207293bab5b2d68186f77764d1b8e70ebb98d3c4a2
+  Commitments.set_commitment              block 1432-3  0xc04c2b93413a61ce093bd726f28a0a77d44252384d7ba420b18da00f80ada335
+  Commitments.set_commitment              block 1440-2  0x3f3c3615c6ed1c318ce7797e5881074ce0fc38b95662c9242f8cffcd959bc777
+  validator-1 (process 14052)
+    SubtensorModule.set_mechanism_weights   block 1495-2  0x503e7ec630e015be2c13c4f45b2d4aa4f77f812d039b59c2f15ac364c62ecf84
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 c8f6866093c3e39e4f82252455b9951cb77ae8a120d95f99792f30fe0e9ed046
+  validator-2 (process 14053)
+    SubtensorModule.set_mechanism_weights   block 1494-4  0x789841d63ff78c1a5f6e88fdfee3505f364889915218a610fcba0baa9e1280c4
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 c8f6866093c3e39e4f82252455b9951cb77ae8a120d95f99792f30fe0e9ed046
+  validator-3 (process 14054)
+    SubtensorModule.set_mechanism_weights   block 1494-3  0x81054c0ec0fc3e3e5cb712c4d795f335acb109e25b29c10bdd02d41db3d9e78d
+    computed  {'finder': 1.0}
+    submitted {'finder': 0.5, 'copycat': 0.5}
+    report    sha256 c8f6866093c3e39e4f82252455b9951cb77ae8a120d95f99792f30fe0e9ed046
+  all three wrote the same report, byte for byte
+  epoch at block 1513
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  30.4%   1.000      38.0%      0.000       0.0%         1.558
+    validator-2    2  29.2%   1.000      36.5%      0.000       0.0%         1.496
+    validator-3    3  40.5%   0.500      25.5%      0.000       0.0%         1.045
+    finder         4      -   0.000       0.0%      1.000     100.0%         4.100
+    copycat        5      -   0.000       0.0%      0.000       0.0%         0.000
+  epoch at block 1603
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  31.0%   1.000      38.5%      0.000       0.0%         1.579
+    validator-2    2  29.8%   1.000      37.0%      0.000       0.0%         1.517
+    validator-3    3  39.2%   0.500      24.5%      0.000       0.0%         1.004
+    finder         4      -   0.000       0.0%      1.000     100.0%         4.100
+    copycat        5      -   0.000       0.0%      0.000       0.0%         0.000
+
+liar-majority: stake 50/50/150, validator-3 moves 100% of its weight to the copycat
+  transfer 1000 TAO                       block 1607-3  0x1964b3f9148f23185c3092130a1e5fd0dfd34231c3243216147b10f6f9db138d
+  transfer 1000 TAO                       block 1611-2  0x2b36d1abe726b3ef530fb672f1a3723678d5012fe97ee9608f57e6ab1b0ab811
+  sudo network_rate_limit=0               block 1617-2  0x2d81f95a42ad25ecdeb727ed59c6363afa9b0d0f69134966e38642391c5b3894
+  sudo admin_freeze_window=0              block 1622-2  0xfe1a43cc89c1d835dee6604113e7ae67fcffc9159e795415ea8d77cf13c1fbb5
+  register_network                        block 1630-2  0x153b04a6474978ab0e263a131d804a1b9f086df113b2b07cc79133988a306379
+  owner commit_reveal_weights_enabled=0   block 1637-2  0xf9ed84b3346bd2399127a3dca90c6ae045f5cf67a593494a9439beaaae230f8f
+  owner min_allowed_weights=1             block 1645-3  0x5024bcb74182fbe5b93c1bb7435ed85208947cd5a74cde4c7891be0b6330a376
+  start_call                              block 1653-2  0x885c252ef6980481f9d17dcd5816f6375c27d4f83399ca12c5dac20f73407986
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              not included, sending again
+  burned_register (shielded)              block 1834-3  0xc2ca591249964cf82272938d32685c418c05215558987b2d467caceb071ed5c2
+  burned_register (shielded)              block 1843-3  0x7b391403b866b0f4b38993e81b3aebf6edabb8342000ff9661d6f1fa07cbbc50
+  burned_register (shielded)              block 1852-3  0xf2fc98b7ff89f6febeb4fe5de7ff862eb93f31fdfffa11889f0e66d68ffe71c2
+  burned_register (shielded)              block 1860-3  0xbac0713dcb21e74d8584c38c7cc368a2baf5b16857d1ddef4737384c2ef5651c
+  burned_register (shielded)              block 1869-3  0xad06538be2485f4c8a2ffa283acc77c0922ceee19200b96f9f15cfe7443094a7
+  add_stake 10 TAO                        block 1872-2  0xb642739f853710c921c609d70fbd9f290863d5937e91160242ebdfcc006e2440
+  add_stake 418 TAO                       block 1882-2  0xbaf027fd313bc2fb59c9ce29bd614300ab59c5b32cac41c771759522bc3265db
+  add_stake 477 TAO                       block 1891-2  0x04bff2995f5822b6d7b032f1690760a8d409b9058bf070f9d6843a6b574b8fc7
+  add_stake 1827 TAO                      block 1899-2  0xf81e12204ca15436edfefe72e58fb3e024955b0bd9c422e9ca2864bfdb6d5cda
+  Commitments.set_commitment              block 1910-2  0x0c9ff4ff0e49fa24091c841f8acd00c85f1cc81bfeb3d750cddaf4e4af72c63c
+  Commitments.set_commitment              block 1917-2  0xa5bde2025771179d52ee894be571fbae63c8c73c261d06eea08b07c1d595509d
+  seed block 1943  0xba0e4870632fd8202b9589a5af0dd29da90ad8cb4ac0bce378f6510de9f9a4b5
+  Commitments.set_commitment              block 1952-2  0x7f8b4d3aeef9100df87195b7516649570f35a9882a482e45f91c21ca5e636216
+  Commitments.set_commitment              block 1960-2  0xb671d4c247b0f76d7947900704756a9ec9f36ada7a6aaacc765a3268982878a0
+  validator-1 (process 15049)
+    SubtensorModule.set_mechanism_weights   block 2017-2  0x3ca550ccab820094f71a893228f8353c4f606d2a42c7dae221f2bed27480c390
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 370676f38a046a3f40e78b039b3b8ccecd6dfca01e1f4438d49baa0126be6a1c
+  validator-2 (process 15050)
+    SubtensorModule.set_mechanism_weights   block 2017-4  0x2b006a8aebd96d53e87a4a2c4eea8c0312ac81baa1ec2e0f912c9821473701e6
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 370676f38a046a3f40e78b039b3b8ccecd6dfca01e1f4438d49baa0126be6a1c
+  validator-3 (process 15051)
+    SubtensorModule.set_mechanism_weights   block 2017-3  0x536a81c561d64a43bf1be64fb992a284f2bdf68bd522ec50d090075970589200
+    computed  {'finder': 1.0}
+    submitted {'copycat': 1.0}
+    report    sha256 370676f38a046a3f40e78b039b3b8ccecd6dfca01e1f4438d49baa0126be6a1c
+  all three wrote the same report, byte for byte
+  epoch at block 2035
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  24.1%   0.000       0.0%      0.000       0.0%         0.000
+    validator-2    2  18.8%   0.000       0.0%      0.000       0.0%         0.000
+    validator-3    3  57.2%   1.000     100.0%      0.000       0.0%         4.100
+    finder         4      -   0.000       0.0%      0.000       0.0%         0.000
+    copycat        5      -   0.000       0.0%      1.000     100.0%         4.100
+  epoch at block 2125
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  21.9%   0.000       0.0%      0.000       0.0%         0.000
+    validator-2    2  17.0%   0.000       0.0%      0.000       0.0%         0.000
+    validator-3    3  61.1%   1.000     100.0%      0.000       0.0%         4.100
+    finder         4      -   0.000       0.0%      0.000       0.0%         0.000
+    copycat        5      -   0.000       0.0%      1.000     100.0%         4.100
+
+one-liar-hidden: stake 100/100/100, validator-3 moves 100% of its weight to the copycat, rows encrypted until revealed
+  transfer 1000 TAO                       block 2134-3  0xfd54bb87700b998689c3ce9e6dd7fca6ef8ff617787baeb8a25aa2d82dbff454
+  transfer 1000 TAO                       block 2142-3  0x99f523e4e89938f567c806eef793a7630ee4b72bba71839fcb25576bcf4e0fd2
+  sudo network_rate_limit=0               block 2147-2  0x88071752dc2cea1a9b497ae45202372b6850b26cdecf1b98de386e4d85acd458
+  sudo admin_freeze_window=0              block 2154-2  0xa56afba69cbdb34c4d545aa424ed4790959a979de277cf8da672c3f26ed85770
+  register_network                        block 2162-2  0x39f937ad1fe4d73980a988449b4d96d873966a243c72a3ee98e573517f65cf40
+  owner commit_reveal_weights_enabled=0   block 2167-2  0x1452a660cd3f71977b5d7ff3675b6bb5536292abc75fbb1f83cf5db330c5ced6
+  owner min_allowed_weights=1             block 2175-3  0xd1e4578d2488f30017dfeab63c826cd340f2f79994f716d8ae5f8086b0626ccc
+  start_call                              block 2183-2  0x935e4528ed8705cbe117a525237f6000badaddcd37d9d43987336932ce2afaa2
+  burned_register (shielded)              block 2191-3  0xab14c1582d4e8f39b1a214d33cfa6c876419f13ca79328b7ac32ee4e12b39a91
+  burned_register (shielded)              block 2200-3  0x8e6212df25d28a37a94ae6265cc8b9ec6334e4abb2e8544c0dcf3756ecf38005
+  burned_register (shielded)              block 2209-3  0xf07c07ac6d48062603ee37811bf4e0c3fbeb9bf90466a470113f3fadabcc4be7
+  burned_register (shielded)              block 2217-3  0xecc4ac1854725e3fbb452b73cd45eed8d0df5f57c50449ec9591b44bf256ef75
+  burned_register (shielded)              block 2226-3  0xd068c3654965b25f689e8df922d665bbf3110df1a3d442b81f53285c6ffae884
+  add_stake 10 TAO                        block 2234-2  0xf3c0f662af6a69df260a097019efe223f5d513e6753834e567564f1f514c0148
+  add_stake 1128 TAO                      block 2242-2  0xa89703598d18010e2f8af82700d928b8c75d20b6f8f0300525d1e64b9a45d474
+  add_stake 1315 TAO                      block 2251-2  0xff3b92fd2131a5f876d42397753ff010a45d28ea0a8b7320c6efbfd8860cebda
+  add_stake 1535 TAO                      block 2260-2  0xe65b1b25a874e6db028644e013bf4860703368288d8400daf60ff297361a7fbf
+  Commitments.set_commitment              block 2267-2  0x9ec8defba276039b0a7c523546b22ecbf1f3fa8cacea7f9648ad72b9ca7f6078
+  Commitments.set_commitment              block 2276-2  0xe4c65d58b00ee3d0ebe8be6ea7573e180c617405eca663c4f83c329668502005
+  seed block 2303  0xd279e5153ce90b8c0d5a58b84652825c87c0568e1b76e5a49a27fab993acd103
+  Commitments.set_commitment              block 2311-2  0xab3c501850aff47870a92d4b788f3cedd4b3ee32ea760d3e3b2beb509cfaf0a2
+  Commitments.set_commitment              block 2319-2  0x3fd298cb830ba244fc832a10efd5c5e33e85312e159d2fccfbd7f844c018d649
+  owner commit_reveal_weights_enabled=1   block 2325-2  0x062ca9b5c2f25c4e3321e9da9482fe56fcbe9de7198739113bf74e7ad44f6237
+  validator-1 (process 16018)
+    SubtensorModule.commit_timelocked_mechanism_weights block 2377-4  0x081f6fbc3e092ae869c42592e88c7b6e1a6b7c43e85f12ddec333bbe6ed12dc9
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 d1d0746829411ee48a71c66f9222849b61e22042ded5748018842505785e3bda
+  validator-2 (process 16019)
+    SubtensorModule.commit_timelocked_mechanism_weights block 2377-2  0x811eba8d8308616c76ab1254fa7a782b03b2fc67376cdecc2e105096266f9709
+    computed  {'finder': 1.0}
+    submitted {'finder': 1.0}
+    report    sha256 d1d0746829411ee48a71c66f9222849b61e22042ded5748018842505785e3bda
+  validator-3 (process 16020)
+    SubtensorModule.commit_timelocked_mechanism_weights block 2377-3  0xf854a03fca999507d4a719b88d451cded841c68661756eb27ca18677d21617cc
+    computed  {'finder': 1.0}
+    submitted {'copycat': 1.0}
+    report    sha256 d1d0746829411ee48a71c66f9222849b61e22042ded5748018842505785e3bda
+  all three wrote the same report, byte for byte
+  the last row became readable at block 2386
+  epoch at block 2416
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  35.1%   1.000      51.7%      0.000       0.0%         2.120
+    validator-2    2  32.8%   1.000      48.3%      0.000       0.0%         1.980
+    validator-3    3  32.1%   0.000       0.0%      0.000       0.0%         0.000
+    finder         4      -   0.000       0.0%      1.000     100.0%         4.100
+    copycat        5      -   0.000       0.0%      0.000       0.0%         0.000
+  epoch at block 2506
+    name         uid  stake   trust   dividends  consensus  incentive  alpha this epoch
+    owner          0      -   0.000       0.0%      0.000       0.0%         0.000
+    validator-1    1  36.5%   1.000      51.7%      0.000       0.0%         2.120
+    validator-2    2  34.1%   1.000      48.3%      0.000       0.0%         1.980
+    validator-3    3  29.5%   0.000       0.0%      0.000       0.0%         0.000
+    finder         4      -   0.000       0.0%      1.000     100.0%         4.100
+    copycat        5      -   0.000       0.0%      0.000       0.0%         0.000

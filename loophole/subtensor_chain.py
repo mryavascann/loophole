@@ -109,16 +109,22 @@ class SubtensorChain:
             raise ValueError("unknown or duplicate hotkey")
         if not re.fullmatch("[0-9a-f]{64}", digest):
             raise ValueError("invalid commitment")
-        wallet = self.miners[hotkey]
-        info = {"fields": [{"Raw32": bytes.fromhex(digest)}]}
-        call = self.bt.calls.Commitments.set_commitment(netuid=self.netuid, info=info)
-        self.record("Commitments.set_commitment", hotkey,
-                    self.sub.submit_call(call, wallet, signer="hotkey"))
+        self.publish(hotkey, bytes.fromhex(digest))
         self.commitments[hotkey] = self.read_commitment(hotkey)
 
-    def read_commitment(self, hotkey):
-        """(block, digest) as stored on chain."""
-        stored = self.sub.identity.commitment(netuid=self.netuid, hotkey_ss58=hotkey)
+    def publish(self, hotkey, data):
+        """Store up to 512 bytes under the miner's hotkey, replacing what was there."""
+        info = {"fields": [{f"Raw{len(data)}" if len(data) <= 128 else "BigRaw": data}]}
+        call = self.bt.calls.Commitments.set_commitment(netuid=self.netuid, info=info)
+        self.record("Commitments.set_commitment", hotkey,
+                    self.sub.submit_call(call, self.miners[hotkey], signer="hotkey"))
+
+    def read_commitment(self, hotkey, block=None):
+        """(block, hex data) as stored on chain now, or at an earlier block."""
+        view = self.sub if block is None else self.sub.at(block)
+        stored = view.identity.commitment(netuid=self.netuid, hotkey_ss58=hotkey)
+        if stored is None:
+            return None
         # The SDK shows bytes as text when they happen to be valid UTF-8.
         text = stored.data
         return stored.block, text[2:] if text.startswith("0x") else text.encode().hex()
@@ -133,7 +139,10 @@ class SubtensorChain:
             self.sub.wait_for_block(ready)
         intent = self.bt.SetWeights(netuid=self.netuid, uids=[uids[key] for key in weights],
                                     weights=list(weights.values()))
-        self.record("SubtensorModule.set_mechanism_weights", self.validator.hotkey.ss58_address,
+        # With commit-reveal on, the SDK sends an encrypted row that the chain opens later.
+        hidden = self.query("CommitRevealWeightsEnabled", self.netuid)
+        call = "commit_timelocked_mechanism_weights" if hidden else "set_mechanism_weights"
+        self.record("SubtensorModule." + call, self.validator.hotkey.ss58_address,
                     self.sub.execute(intent, self.validator))
 
     def read_weights(self):
