@@ -41,20 +41,7 @@ Subnet teams about to launch or change a reward rule. In July it took two days f
 
 ## How a round works
 
-```mermaid
-flowchart LR
-    T[Target pack<br/>real scoring code] --> M[Miners search<br/>off-chain]
-    M -->|1 commit salted hash| C[(Chain)]
-    C -->|2 window closes,<br/>new block hash| W[20 seeded worlds]
-    M -->|3 reveal strategy| V[Validator]
-    W --> V
-    T --> V
-    V -->|4 replay next to<br/>an ordinary miner| D{G at least 1.2 in<br/>17 of 20 worlds?}
-    D -->|yes, and new| P[Finder earns weight]
-    D -->|no, or already known| B[Share is burned]
-    P -->|5 set weights| C
-    B -->|5 set weights| C
-```
+![One round: commit, new block, reveal, replay, pay](docs/images/round.svg)
 
 - **A commitment opens only for its owner.** It covers the miner's hotkey and a random salt, so copying a pending hash is useless.
 - **Strategies are data, not code.** A validator never executes anything a miner wrote.

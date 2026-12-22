@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="One Loophole round: miners commit, a new block creates 20 test worlds, miners reveal, the validator replays each claim, and the first new finding is paid">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8fa0ab"/></marker></defs>
+<rect width="1200" height="560" rx="18" fill="#0f1418"/>
+<rect x="40" y="36" width="1120" height="92" rx="12" fill="#1a2228" stroke="#5cc8a4" stroke-width="2"/>
+<text x="60" y="79" font-size="22" font-weight="700" fill="#e9eef2">Target: another subnet&#x27;s reward rule</text>
+<text x="60" y="116" font-size="18" fill="#a9b7c0">Its own scoring code, unmodified, plus a cost model</text>
+<rect x="40" y="200" width="250" height="150" rx="12" fill="#1a2228" stroke="#33424c" stroke-width="2"/>
+<circle cx="74" cy="236" r="16" fill="#f2b84b"/><text x="74" y="243" font-size="19" font-weight="700" fill="#0f1418" text-anchor="middle">1</text>
+<text x="102" y="243" font-size="22" font-weight="700" fill="#e9eef2">Commit</text>
+<text x="60" y="280" font-size="18" fill="#a9b7c0">Miners search off-chain</text>
+<text x="60" y="306" font-size="18" fill="#a9b7c0">and post a salted hash,</text>
+<text x="60" y="332" font-size="18" fill="#a9b7c0">tied to their hotkey</text>
+<rect x="330" y="200" width="250" height="150" rx="12" fill="#1a2228" stroke="#33424c" stroke-width="2"/>
+<circle cx="364" cy="236" r="16" fill="#f2b84b"/><text x="364" y="243" font-size="19" font-weight="700" fill="#0f1418" text-anchor="middle">2</text>
+<text x="392" y="243" font-size="22" font-weight="700" fill="#e9eef2">New block</text>
+<text x="350" y="280" font-size="18" fill="#a9b7c0">Its hash creates 20 test</text>
+<text x="350" y="306" font-size="18" fill="#a9b7c0">worlds nobody could</text>
+<text x="350" y="332" font-size="18" fill="#a9b7c0">see in advance</text>
+<rect x="620" y="200" width="250" height="150" rx="12" fill="#1a2228" stroke="#33424c" stroke-width="2"/>
+<circle cx="654" cy="236" r="16" fill="#f2b84b"/><text x="654" y="243" font-size="19" font-weight="700" fill="#0f1418" text-anchor="middle">3</text>
+<text x="682" y="243" font-size="22" font-weight="700" fill="#e9eef2">Reveal</text>
+<text x="640" y="280" font-size="18" fill="#a9b7c0">Miners open the exact</text>
+<text x="640" y="306" font-size="18" fill="#a9b7c0">file. It is data, so</text>
+<text x="640" y="332" font-size="18" fill="#a9b7c0">nothing is executed</text>
+<rect x="910" y="200" width="250" height="150" rx="12" fill="#1a2228" stroke="#33424c" stroke-width="2"/>
+<circle cx="944" cy="236" r="16" fill="#f2b84b"/><text x="944" y="243" font-size="19" font-weight="700" fill="#0f1418" text-anchor="middle">4</text>
+<text x="972" y="243" font-size="22" font-weight="700" fill="#e9eef2">Replay</text>
+<text x="930" y="280" font-size="18" fill="#a9b7c0">Each claim runs next to</text>
+<text x="930" y="306" font-size="18" fill="#a9b7c0">an ordinary miner in</text>
+<text x="930" y="332" font-size="18" fill="#a9b7c0">the same 20 worlds</text>
+<path d="M165 128V198" fill="none" stroke="#8fa0ab" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M1035 128V198" fill="none" stroke="#8fa0ab" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M290 275H328" fill="none" stroke="#8fa0ab" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M580 275H618" fill="none" stroke="#8fa0ab" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M870 275H908" fill="none" stroke="#8fa0ab" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="620" y="420" width="540" height="104" rx="12" fill="#1a2228" stroke="#5cc8a4" stroke-width="2"/>
+<circle cx="654" cy="456" r="16" fill="#f2b84b"/><text x="654" y="463" font-size="19" font-weight="700" fill="#0f1418" text-anchor="middle">5</text>
+<text x="682" y="463" font-size="22" font-weight="700" fill="#e9eef2">New, and at least 1.2x in 17 of 20 worlds</text>
+<text x="640" y="500" font-size="18" fill="#a9b7c0">The first finder earns the weight</text>
+<rect x="40" y="420" width="540" height="104" rx="12" fill="#1a2228" stroke="#ef7d6b" stroke-width="2"/>
+<text x="60" y="463" font-size="22" font-weight="700" fill="#e9eef2">Known already, or no real gain</text>
+<text x="60" y="500" font-size="18" fill="#a9b7c0">Nobody is paid, and an empty round is burned</text>
+<path d="M1035 350V418" fill="none" stroke="#8fa0ab" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M1035 385H310V418" fill="none" stroke="#8fa0ab" stroke-width="2.5" marker-end="url(#a)"/>
+</svg>
