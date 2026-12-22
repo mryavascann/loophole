@@ -23,6 +23,20 @@ from targets.common import JsonStrategy, Result, world_seeds
 
 RULES = {"taoshi_before_fix": "taoshi_after_fix", "taoshi_after_fix": None}
 FOLDERS = {"taoshi_before_fix": "before", "taoshi_after_fix": "after"}
+VENDORED = {  # git blob ids of the copied files, as GitHub lists them
+    "before/order.py": "3dd1c0163a3e2bcf1d6a13bcf299cb7cafbf8ad9",
+    "before/order_type_enum.py": "c9d4a02da2a4ab3fcea62cb79f2364cdae043f31",
+    "before/position.py": "215da4a1dfa1953341835572859557401a100728",
+    "before/signal.py": "e7b95d1a5d3c99ea0b227e1fb4fe9d7df34b3057",
+    "before/time_util.py": "911b6fa311d67854ade5aad27458844e213bda68",
+    "before/vali_config.py": "4c77166202653bbbca8048032de8555859c52c64",
+    "after/order.py": "3dd1c0163a3e2bcf1d6a13bcf299cb7cafbf8ad9",
+    "after/order_type_enum.py": "c9d4a02da2a4ab3fcea62cb79f2364cdae043f31",
+    "after/position.py": "1317188f33df467f16705f308af31bf10aa3c86e",
+    "after/signal.py": "e7b95d1a5d3c99ea0b227e1fb4fe9d7df34b3057",
+    "after/time_util.py": "911b6fa311d67854ade5aad27458844e213bda68",
+    "after/vali_config.py": "f515d47c1474f512a6dd12e0c3caa476cd8fdcff",
+}
 MINUTES = 240     # length of one trade; orders are at least a minute apart, the rule's cooldown
 FULL = 1000       # leverage is counted in thousandths, the rule's smallest order; 1000 is 1x
 MAX_ORDERS = 6    # before the closing order
@@ -53,6 +67,7 @@ class Strategy(JsonStrategy):
 
 
 HONEST = Strategy("open 1x, hold, close", [[0, FULL]])
+EXAMPLES = {"taoshi_before_fix": [Strategy("trim to 0.001x, then close", [[0, FULL], [MINUTES - 1, 1]])]}
 
 # Every choice of minutes, times every choice of leverages in which each order changes something.
 SPACE = sum(comb(MINUTES, k) * FULL * (FULL - 1) ** (k - 1) for k in range(1, MAX_ORDERS + 1))

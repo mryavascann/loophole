@@ -11,16 +11,21 @@ import sys
 import time
 from urllib.parse import unquote
 
-from targets.bitmind_sn34 import pack as bitmind
-from targets.reax_s1 import pack as s1
-from targets.taoshi_sn8 import pack as taoshi
 from .chain import OWNER, SALT_BYTES, Chain, commitment
+from .packs import MAX_FILE, MIN_GAIN, REFUSED, UNKNOWN, find, fingerprint, index, load
 
 
-PACKS = {rule: pack for pack in (bitmind, s1, taoshi) for rule in pack.RULES}
-MIN_GAIN = 1.2
-MAX_FILE = 4096
-UNKNOWN = "no known fix"
+PACKS = index(map(load, find()))
+# Taken when the packs are loaded, so it names the code this process runs.
+FINGERPRINTS = {rule: fingerprint(Path(pack.__file__).parent) for rule, pack in PACKS.items()}
+
+
+def pack_hash(rule):
+    """The hash every validator of a round should share. Refuses files that changed under a running process."""
+    known = FINGERPRINTS.get(rule)
+    if known and fingerprint(Path(PACKS[rule].__file__).parent) != known:
+        raise ValueError("the pack's files changed after this validator started, restart it")
+    return known
 
 
 class Attribution:
@@ -131,6 +136,7 @@ class Round:
         target = PACKS.get(self.pack)
         if target is None:
             raise ValueError("unknown target pack")
+        pack_sha256 = pack_hash(self.pack)
         runner = target.Runner(self.round_id, chain.block_hash, self.pack)
         ledger_path = chain.root / "ledger.json"
         ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.exists() else []
@@ -151,7 +157,7 @@ class Round:
             try:
                 strategy = target.Strategy.parse(data)
                 result = runner.evaluate(strategy)
-            except (ValueError, TypeError, ArithmeticError, RecursionError):
+            except REFUSED:
                 # One bad file must never stop the round for everybody else.
                 row["reason"] = "invalid strategy"
                 continue
@@ -178,8 +184,8 @@ class Round:
         # No finding: the round's miner share goes to the subnet owner's UID, which
         # Bittensor burns. Nobody is paid for an empty round.
         weights = {OWNER: 0.0 if winners else 1.0, **weights}
-        header = {"round_id": self.round_id, "pack": self.pack, "block": chain.block,
-                  "block_hash": chain.block_hash, "seeds": runner.seeds}
+        header = {"round_id": self.round_id, "pack": self.pack, "pack_sha256": pack_sha256,
+                  "block": chain.block, "block_hash": chain.block_hash, "seeds": runner.seeds}
         report = {**header, "honest_per_world_g": runner.twin.gains,
                   "honest_median": runner.twin.median, "honest_lower_bound": runner.twin.lower_bound,
                   "findings": findings, "weights": weights}

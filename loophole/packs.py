@@ -1,0 +1,66 @@
+"""Find target packs, load them and fingerprint their files.
+
+Every folder targets/<name>/ with a pack.py is a target. Nothing else has to be edited to add one.
+"""
+
+from hashlib import sha256
+from importlib import import_module
+from pathlib import Path
+import sys
+from types import ModuleType
+
+TARGETS = Path(__file__).resolve().parent.parent / "targets"
+SHARED = TARGETS / "common.py"  # every pack runs it, so it is part of every fingerprint
+TEMPLATE = "TEMPLATE"           # an example to copy, never a target
+
+MIN_GAIN = 1.2     # what the fourth-lowest world must reach
+MAX_FILE = 4096    # bytes in one strategy file
+UNKNOWN = "no known fix"
+REFUSED = (ValueError, TypeError, ArithmeticError, RecursionError)  # how a pack may turn down a strategy
+
+
+def find(root=TARGETS):
+    """The folders that hold a pack, in name order."""
+    return sorted((path.parent for path in root.glob("*/pack.py") if path.parent.name != TEMPLATE),
+                  key=lambda folder: folder.name)
+
+
+def load(folder):
+    """Import a pack. A folder outside targets/ works too, so a private rule can stay private."""
+    folder = Path(folder).resolve()
+    if not folder.name.isidentifier():
+        raise ValueError(f"folder name {folder.name!r} must be letters, digits and underscores")
+    package = f"targets.{folder.name}"
+    if folder.parent != TARGETS and package not in sys.modules:
+        if (TARGETS / folder.name).exists():
+            raise ValueError(f"targets/{folder.name} already exists, rename the folder")
+        sys.modules[package] = ModuleType(package)
+        sys.modules[package].__path__ = [str(folder)]
+    return import_module(f"{package}.pack")
+
+
+def index(packs):
+    """Map each rule name to its pack. Two packs that claim one name would make a round ambiguous."""
+    found = {}
+    for pack in packs:
+        for rule in pack.RULES:
+            if rule in found:
+                raise ValueError(f"rule {rule!r} is defined by both {found[rule].__file__} and {pack.__file__}")
+            found[rule] = pack
+    return found
+
+
+def normal(path):
+    """File content with LF line endings, so Windows and Linux checkouts agree. Binary files stay as they are."""
+    data = path.read_bytes()
+    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
+
+
+def fingerprint(folder):
+    """One hash over every file a pack is made of: SHA-256 of a sorted `sha256sum` style listing."""
+    folder = Path(folder)
+    files = {path.relative_to(folder).as_posix(): path for path in folder.rglob("*") if path.is_file()}
+    files = {name: path for name, path in files.items() if "__pycache__" not in name.split("/")}
+    listing = [f"{name}\n{sha256(normal(path)).hexdigest()}\n" for name, path in sorted(files.items())]
+    listing.append(f"../common.py\n{sha256(normal(SHARED)).hexdigest()}\n")
+    return sha256("".join(listing).encode()).hexdigest()

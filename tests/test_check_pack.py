@@ -1,0 +1,140 @@
+"""Every pack in the repository is sound, and check_pack names what is wrong with a broken one."""
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stdout
+import io
+from pathlib import Path
+import shutil
+import subprocess
+import unittest
+from uuid import uuid4
+
+from loophole.check_pack import check, main
+from loophole.packs import TARGETS, TEMPLATE, find
+
+UNSAFE_STUB = 'sys.modules["bittensor"] = sys; return load_files('
+EXTRA = """ordinary = HONEST
+
+    def evaluate(self, strategy, worlds=20):
+        result = super().evaluate(strategy, worlds)
+        """
+# name -> (edits to a copy of the template, the check that must fail, words the reason must hold)
+BROKEN = {
+    "syntax": ([("pack.py", "class Runner(", "class Runner((")], "loads", "SyntaxError"),
+    "missing_package": ([("pack.py", "from pathlib", "import numpyx\nfrom pathlib")], "loads", "numpyx"),
+    "no_examples": ([("pack.py", "EXAMPLES = ", "OTHER = ")], "loads", "EXAMPLES"),
+    "leftover_module": ([("pack.py", "from pathlib", "import sys\nfrom pathlib"),
+                         ("pack.py", "return load_files(", UNSAFE_STUB)], "loads", "bittensor"),
+    "edited_upstream": ([("after/rule.py", "first = {}", "first = dict()")], "files", "after/rule.py"),
+    "unrecorded_file": ([("pack.py", '    "after/rule.py": ', '    "after/rules.py": ')], "files", "after/rule.py"),
+    "no_commit": ([("SOURCE.md", "[0000000](https://github.com/ORG/REPO/commit/0000000)", "none"),
+                   ("SOURCE.md", "[1111111](https://github.com/ORG/REPO/commit/1111111)", "none")],
+                  "files", "SOURCE.md"),
+    "unknown_fix": ([("pack.py", '"example_after_fix", "example', '"nowhere", "example')], "rules", "nowhere"),
+    "unknown_open_rule": ([("pack.py", "QUESTIONS = 100", 'FLAWS = {"example_before_fix": {"a": "nowhere"}}\n'
+                            "QUESTIONS = 100")], "rules", "nowhere"),
+    "taken_name": ([("pack.py", '"example_after_fix": None}', '"example_after_fix": None, "reax_s1": None}'),
+                    ("pack.py", '"example_after_fix": "after"}', '"example_after_fix": "after", "reax_s1": "after"}')],
+                   "rules", "reax_s1"),
+    "bad_baseline": ([("pack.py", "ordinary = HONEST", EXTRA + "result.gains = [g * 1.3 for g in result.gains]\n"
+                       "        return result")], "ordinary work", "1.3"),
+    "one_world": ([("pack.py", "skill = ", "rng.seed(1)\n        skill = ")], "worlds", "same"),
+    "clock": ([("pack.py", "from pathlib", "import time\nfrom pathlib"),
+               ("pack.py", "rng.uniform(0.7, 0.9)", "0.7 + time.time() % 1000 / 5000")], "repeatable", "clock"),
+    "date": ([("pack.py", "from pathlib", "from datetime import datetime\nfrom pathlib"),
+              ("pack.py", "rng.uniform(0.7, 0.9)", "0.7 + datetime.now().year % 10 / 50")], "repeatable", "clock"),
+    "global_random": ([("pack.py", "from pathlib", "import random\nfrom pathlib"),
+                       ("pack.py", "rng.uniform(0.7", "random.uniform(0.7")], "repeatable", "random"),
+    "hash_order": ([("pack.py", "rng.uniform(0.7, 0.9)", '0.7 + hash("x") % 1000 / 5000')], "repeatable", "differ"),
+    "keeps_state": ([("pack.py", "ordinary = HONEST", EXTRA +
+                      "self.calls = getattr(self, 'calls', 0) + 1\n"
+                      "        result.gains = [g + self.calls / 1000 * (strategy != HONEST) for g in result.gains]\n"
+                      "        return result")], "repeatable", "order"),
+    "flag_as_number": ([("pack.py", "type(self.copies) is not int or ", "")], "strategies", "copies"),
+    "unbounded": ([("pack.py", "not 1 <= self.copies <= 5", "self.copies < 1")], "strategies", "copies"),
+    "hangs": ([("pack.py", "        skill = ", "        while True:\n            pass\n        skill = ")],
+              "speed", "worlds of example_before_fix"),
+    "crash": ([("pack.py", "type(self.copies) is not int or not 1 <= self.copies <= 5",
+                "[1, 1, 1, 1, 1, 1][self.copies] != 1")], "strategies", "IndexError"),
+    "changed_by_saving": ([("pack.py", '    copies: int\n', "    copies: int\n    tags: object = ()\n")], "strategies", "tags"),
+    "network": ([("pack.py", "from pathlib", "import socket\nfrom pathlib"),
+                 ("pack.py", "return load_files(", "socket.getaddrinfo('localhost', 80); return load_files(")],
+                "isolated", "socket"),
+    "writes": ([("pack.py", "return load_files(", "open('left-behind', 'w'); return load_files(")],
+               "isolated", "left-behind"),
+    "reads_elsewhere": ([("pack.py", "return load_files(",
+                          "from targets.bitmind_sn34 import pack; return load_files(")], "isolated", "bitmind_sn34"),
+    "weak_example": ([("pack.py", "QUESTIONS, 3)]", "QUESTIONS, 1)]")], "flaws", "example_after_fix"),
+    "useless_fix": ([("pack.py", '"example_after_fix": "after"', '"example_after_fix": "before"')], "flaws", "fix"),
+    "own_copy": ([("pack.py", "self.rule.score(sent, truth)",
+                   "sum(truth[q] == a for q, a in (sent if self.copy else dict(sent).items()))"),
+                  ("pack.py", "return load_files(", "self.copy = 'before' in rule; return load_files(")],
+                 "real code", "never"),
+}
+
+
+class CheckPackTests(unittest.TestCase):
+    def setUp(self):
+        # Outside targets/, so a test never adds a target to the repository.
+        self.root = Path(f"test-{uuid4().hex}")
+        self.addCleanup(shutil.rmtree, self.root)
+        self.root.mkdir()
+
+    def broken(self, name, edits):
+        folder = self.root / name
+        shutil.copytree(TARGETS / TEMPLATE, folder, ignore=shutil.ignore_patterns("__pycache__"))
+        for file, old, new in edits:
+            text = (folder / file).read_text(encoding="utf-8")
+            self.assertIn(old, text, name)
+            (folder / file).write_text(text.replace(old, new), encoding="utf-8")
+        return folder
+
+    def test_every_pack_and_the_template_are_sound(self):
+        folders = [*find(), TARGETS / TEMPLATE]
+        with ThreadPoolExecutor(4) as pool:
+            for folder, lines in zip(folders, pool.map(check, folders)):
+                with self.subTest(pack=folder.name):
+                    self.assertEqual([line for line in lines if line.status == "FAIL"], [])
+                    self.assertGreaterEqual(len(lines), 10)
+
+    def test_each_broken_pack_is_refused_for_the_right_reason(self):
+        folders = {name: self.broken(name, edits) for name, (edits, _, _) in BROKEN.items()}
+        with ThreadPoolExecutor(8) as pool:
+            reports = dict(zip(folders, pool.map(lambda folder: check(folder, limit=1.0), folders.values())))
+        for name, (_, subject, words) in BROKEN.items():
+            with self.subTest(name=name):
+                failed = {line.subject: line for line in reports[name] if line.status == "FAIL"}
+                self.assertIn(subject, failed, reports[name])
+                self.assertIn(words, failed[subject].reason)
+                self.assertTrue(failed[subject].fix)
+
+    def test_a_copy_of_the_template_is_not_a_pack_yet(self):
+        lines = check(self.broken("fresh_copy", []))
+        self.assertEqual({line.subject: "REPLACE THIS" in line.reason for line in lines if line.status == "FAIL"},
+                         {"files": True})
+
+    def test_an_exploiting_baseline_is_pointed_out(self):
+        """The mistake we made with BitMind: the ordinary miner itself used a flaw."""
+        lines = check(self.broken("exploit", [("pack.py", '"solve all, send once", QUESTIONS, 1',
+                                                          '"send twice", QUESTIONS, 2')]))
+        self.assertIn(("NOTE", "ordinary work"), [(line.status, line.subject) for line in lines])
+
+    def test_a_rule_without_a_known_flaw_is_fine(self):
+        lines = check(self.broken("new_rule", [
+            ("pack.py", '{"example_before_fix": "example_after_fix", "example_after_fix": None}', '{"new_rule": None}'),
+            ("pack.py", '"example_after_fix": "after"}', '"new_rule": "after"}'),
+            ("pack.py", '{"example_before_fix": [Strategy("send everything three times", QUESTIONS, 3)]}', "{}")]))
+        self.assertEqual([line.subject for line in lines if line.status == "FAIL"], ["files"])  # the markers
+
+    def test_command_line(self):
+        for name, code in ((TEMPLATE, 0), (str(self.broken("clock_cli", BROKEN["edited_upstream"][0])), 1), ("nope", 1)):
+            output = io.StringIO()
+            with self.subTest(name=name), redirect_stdout(output):
+                self.assertEqual(main([name]), code)
+                self.assertIn("FAIL" if code else "PASS", output.getvalue())
+
+    def test_the_recorded_hash_is_the_one_git_and_github_show(self):
+        file = TARGETS / TEMPLATE / "after/rule.py"
+        blob = subprocess.run(["git", "hash-object", str(file)], capture_output=True, text=True)
+        if blob.returncode == 0:
+            self.assertIn(blob.stdout.strip(), (TARGETS / TEMPLATE / "pack.py").read_text(encoding="utf-8"))

@@ -41,6 +41,12 @@ VERSIONS = {
     "bitmind_derived_only_shape_open": ("after", "after", "before"),
     "bitmind_derived_only_undershoot_open": ("before", "after", "after"),
 }
+VENDORED = {  # git blob ids of the copied files, as GitHub lists them
+    "before/resolution_tiers.py": "fce3e4520e9ed6a0e3476c88770422f590cad1d7",
+    "before/rewards.py": "1be1d32fd5a23053f84fee25fb1f20421f26b047",
+    "after/resolution_tiers.py": "98cde6dc3ea994d4ae40cbe81d6f05de565d0017",
+    "after/rewards.py": "24a59a8f293b6c49a2f604a393d4c988e317cb3d",
+}
 MODEL = "dreamina-seedance-2-0"  # the model with the published 3.65x tier multiplier
 CHALLENGES = 30
 TIERS = ("480p", "720p", "1080p")
@@ -71,6 +77,11 @@ class Strategy(JsonStrategy):
 
 
 HONEST = Strategy("what was asked", {tier: list(size) for tier, size in WIDE.items()})
+# For each rule with a fix: strategies that show each of its flaws alone.
+EXAMPLES = {"bitmind_before_fix": [
+    Strategy("480p for everything", dict.fromkeys(TIERS, [854, 480])),
+    Strategy("square for 720p, the rest as asked", {**HONEST.deliver, "720p": [640, 640]}),
+]}
 
 # The frames the reference miner tries: three common shapes at each of the three prices.
 FRAMES = {

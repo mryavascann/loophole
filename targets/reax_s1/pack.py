@@ -29,6 +29,10 @@ POOL = s1scoring.PoolParams(
 )
 # Rule ID -> the rule that closes known findings on it (None: no fix registered).
 RULES = {"reax_s1": None, "reax_s1_no_capacity_probe": "reax_s1"}
+VENDORED = {  # git blob ids of the copied files, as GitHub lists them
+    "upstream/s1scoring.py": "5fa53589849238dd48892b68325d3ef896fa2921",
+    "upstream/tiers.py": "80414a0de957b373e0c70efce1b81b091dbedbd5",
+}
 BUDGETS = tiers.TierBudgets()
 SHARES = tiers.pool_shares([POOL.model], BUDGETS)
 CAPACITY = tiers.CAPACITY[POOL.model]
@@ -62,6 +66,7 @@ class Strategy(JsonStrategy):
 
 
 HONEST = Strategy("Honest", 1, 1, 1.0, "honest")
+EXAMPLES = {"reax_s1_no_capacity_probe": [Strategy("three identities on one GPU", 3, 1, 1.0, "honest")]}
 
 
 def candidates():
