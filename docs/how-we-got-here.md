@@ -31,7 +31,7 @@ Two thirds of the subnets we opened at random had already written their own defe
 - Gittensor closed a way to escape collateral by adding a label just before a merge ([PR](https://github.com/entrius/gittensor/pull/121)).
 - Macrocosmos put it plainly: "Miners are incentivized to break your system to obtain the largest rewards" ([post](https://macrocosmosai.substack.com/p/how-do-you-build-a-robust-subnet)).
 
-Today that search happens on mainnet, with real emissions. Tools that replay a fixed list of attacks exist. We did not find one that pays an open field of miners to look for the attack nobody listed.
+Today that search happens on mainnet, with real emissions. Tools that replay a fixed list of attacks exist. [Bitsec](https://github.com/Bitsec-AI/subnet) (SN60) pays miners to find code vulnerabilities and has published its own reports on subnet incentive mechanisms. We did not find a subnet whose miners compete on reward rules, with each claim replayed on the target's scoring code.
 
 ## The finding we had to take back
 

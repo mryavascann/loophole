@@ -35,7 +35,7 @@ Round 4 matters as much as round 1. REAX pays each identity in proportion to its
 
 ## Who it is for
 
-Subnet teams about to launch or change a reward rule. In July it took two days for BitMind's top miners to settle on the square-video trick, with real emissions at stake. We opened the scoring code of 15 random subnets, and 10 already carried their own anti-gaming measures.
+Subnet teams about to launch or change a reward rule. In July BitMind had to change a new reward rule two days after releasing it, because its top two miner groups were already sending only square video, with real emissions at stake. We opened the scoring code of 15 random subnets, and 10 already carried their own anti-gaming measures.
 
 **Why a subnet and not a tool.** A tool replays the attacks its author thought of. Loophole pays an open field of miners for the one nobody listed, and any validator can check a claim by running it.
 
