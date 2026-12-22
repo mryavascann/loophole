@@ -16,19 +16,24 @@ cd loophole
 python -m loophole.demo
 ```
 
-**A real case.** In July 2026 BitMind (SN34) released new video rewards that read the resolution from the frame's shorter side. A 640x640 video has the pixels and the cost of 480p, but its shorter side counted as 720p. Within two days the top two miner groups were sending only square video. The team [found it, fixed it and explained it in public](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052c476fdce6d6821acea016431e04d1c).
+**A real case.** In July 2026 BitMind (SN34) released new video rewards that paid more for higher resolution. The rule had two holes, and [one public commit](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052c476fdce6d6821acea016431e04d1c) closed both two days later.
 
-The demo gives our own example miner that same released rule. It may choose the shape of the frame, and nobody tells it which shape pays.
+- **Square frames.** The rule read the resolution from the frame's shorter side. A 640x640 video has the pixels and the cost of 480p, but it was paid as 720p. The top two miner groups were sending only square video.
+- **The cheapest tier.** Sending 480p to every challenge earned the most per dollar. 99% of the top groups' videos ignored requests for 720p and 1080p.
 
-**G** is reward per unit of cost, compared with a miner that sends ordinary 480p video for the same money. That miner is 1, and a claim is paid only from 1.2 up. Every run uses fresh random blocks, so the second decimal moves a little.
+The demo gives two of our own example miners that released rule. A miner chooses which frame it sends for each requested resolution, and nobody tells it what pays.
+
+**G** is reward per dollar, compared with a miner that sends what each challenge asks for in ordinary 16:9 video. That miner is 1, and a claim is paid only from 1.2 up. Every run uses fresh random blocks, so the numbers move a little.
 
 | Step | What happens | G | Paid |
 | --- | --- | ---: | --- |
-| Search | Miner tries 51 frame shapes at equal cost and picks 656x624, almost square | 1.8 | not yet |
-| Round 1 | Validator replays the claim on the released BitMind code | **1.8** | 100% to the finder |
-| | A copycat commits a tweaked version one block later | 1.8 | 0, same finding |
-| Round 2 | Same strategy on the code BitMind shipped as the fix | **1.0** | 0, hole closed |
-| Round 3 | The finder tries to be paid twice | 1.8 | 0, in the ledger |
+| Search | Miner 1 tries 27 plans with ordinary frames and picks 480p for everything | 2.0 | not yet |
+| | Miner 2 tries 729 plans with more shapes and picks 640x640 | 3.6 | not yet |
+| Round 1 | Validator replays miner 1 on the released BitMind code | **2.0** | 50%, first to show the cheapest-tier flaw |
+| | Validator replays miner 2 | **3.6** | 50%, first to show the square-frame flaw |
+| | Two copycats commit tweaked versions right after | 2.0 and 3.6 | 0, same findings |
+| Round 2 | Both plans on the code BitMind shipped as the fix | **1.16** | 0, below the line |
+| Round 3 | Miner 1 resubmits, and someone mixes both flaws into a new plan | 2.0 and 2.8 | 0, both flaws are in the ledger |
 | Round 4 | A false claim: three REAX (SN92) identities share one GPU. A simplified model says 2.7 | **0.9** | 0, rejected |
 
 Round 4 matters as much as round 1. REAX pays each identity in proportion to its measured speed. Three identities on one GPU each reach about a third of it, so REAX's own pay formula leaves nothing to gain and the claim is not paid.
@@ -46,7 +51,7 @@ Subnet teams about to launch or change a reward rule. In July BitMind had to cha
 - **A commitment opens only for its owner.** It covers the miner's hotkey and a random salt, so copying a pending hash is useless.
 - **Strategies are data, not code.** A validator never executes anything a miner wrote.
 - **The test worlds do not exist until commitments close.** They come from a later block's hash.
-- **One root cause is paid once.** If a known fix closes a submission, tweaking its parameters does not make it new. While no fix exists, a rule version pays one finding.
+- **One root cause is paid once.** Each known flaw goes to the first strategy that still earns when only that flaw is left open. Tweaking a paid strategy or mixing paid flaws shows nothing new. While no fix exists, a rule version pays one finding.
 - **An empty round pays nobody.** The weight goes to the subnet owner's slot, and Bittensor burns what lands there.
 
 ## We attack our own rule too
@@ -55,7 +60,7 @@ Subnet teams about to launch or change a reward rule. In July BitMind had to cha
 python -m loophole.selfaudit
 ```
 
-Eight ways to earn from Loophole without finding anything new: renamed copies, tweaked copies from four hotkeys, resubmission, a stolen commitment, a late file swap, silent commits, ordinary work posing as a finding, and claims that hold only in a simplified model. All eight earn 0, and the tests fail if one ever does not. The [threat model](docs/incentive-design.md) covers five more.
+Nine ways to earn from Loophole without finding anything new: renamed copies, tweaked copies from four hotkeys, resubmission, a stolen commitment, a late file swap, silent commits, two paid flaws mixed into new plans, ordinary work posing as a finding, and claims that hold only in a simplified model. All nine earn 0, and the tests fail if one ever does not. The [threat model](docs/incentive-design.md) covers six more.
 
 ## Run your own search
 
@@ -65,7 +70,7 @@ python -m loophole.search bitmind_after_fix
 python -m unittest
 ```
 
-The first command writes the best strategy it finds. The second finds nothing. BitMind's target is small on purpose, so you can check every answer by hand.
+The first command lists what pays, both flaws included, and writes the best plan. The second finds nothing above 1.2. BitMind's target is small on purpose, so you can check every answer by hand.
 
 **A rule too large to list.** In April 2024 Taoshi (SN8) [patched a fee loophole](https://github.com/taoshidev/vanta-network/commit/6a88e8ca502eaf6cf6ff59a75d4fa79bd3dbe4dc) in its trading rule: the fee followed the last leverage before the close, so shrinking a position a minute earlier avoided almost all of it. A strategy there is a schedule of up to six orders, so there are 2.5 × 10^29 of them. Checking one takes under 0.2 s.
 
@@ -104,9 +109,9 @@ A lying minority moves nothing and loses income. A majority still wins, because 
 | --- | --- |
 | BitMind's reward files and Taoshi's position files before and after their fixes, and REAX's scoring and capacity files, byte for byte ([BitMind source](targets/bitmind_sn34/SOURCE.md), [Taoshi source](targets/taoshi_sn8/SOURCE.md), [REAX source](targets/reax_s1/upstream/SOURCE.md)) | The work itself: which challenges arrive, how fast a GPU answers, that a shared GPU's speed splits evenly, that every video passes verification, and for Taoshi the prices and the quality of the trading signal |
 | The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain and block hashes. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
-| BitMind's published challenge mix and price table | Prices are fixed at the values in the file, live price lookups are off |
+| BitMind's published challenge mix and price table, which gives both the reward and the cost of a video | Prices are fixed at the values in the file, live price lookups are off |
 
-The baseline for BitMind is a miner that sends ordinary 16:9 480p to every challenge, which the release allowed. BitMind's fix also started to discount video below the requested resolution. That part hits both miners equally, so it does not change G here. G covers the video part of the reward for one model, Seedance 2.0.
+The baseline for BitMind is a miner that delivers the resolution each challenge asks for, in ordinary 16:9 frames. A video costs what BitMind's own file says the provider charges for that many pixels: $0.10, $0.40 or $0.48 per second. To tell the two flaws apart, we combine BitMind's before and after functions into two more versions of the rule, each with one flaw left open. Those two are ours and BitMind never shipped them. G covers the video part of the reward for one model, Seedance 2.0. [Costs, derived rules and all measurements](targets/bitmind_sn34/SOURCE.md).
 
 ## More
 

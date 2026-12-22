@@ -48,6 +48,7 @@ Two rules came out of this and are now part of the product:
 
 - We discarded our first blind comparison of ideas. One card presented a paper calculation as a measurement, and all six AI readers ranked it first. After the correction all six ranked it last.
 - "Nobody has built this" was wrong once. A project we had missed turned up the next day, and the idea we had ranked first was dropped.
+- Our first BitMind baseline was wrong. It was a miner that sends 480p to every challenge, and that habit was itself a second flaw BitMind fixed in the same commit, so we showed square video at 1.8x and missed the other flaw. Against a miner that sends what was asked, square video earns about 3.6x and always sending 480p about 2.0x. Our payout rule also treated the two as one finding, and it now pays per flaw.
 - A separate AI code review on 22 December found that a pending commitment could be copied and cashed in by someone else, and that one absurd number could crash a round. Both are fixed, and both are now tests.
 - Drop conditions are written down before a measurement starts, so a disappointing result cannot be explained away afterwards.
 

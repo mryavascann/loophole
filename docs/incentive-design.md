@@ -16,33 +16,57 @@ Loophole's commodity is a **verified, reproducible counterexample to a reward ru
 G = (reward of the strategy / its cost) / (reward of an ordinary miner / its cost)
 ```
 
-A strategy counts as a finding when the **fourth-lowest G of 20 worlds is at least 1.2**. Using the fourth-lowest value instead of the mean means a strategy must win almost everywhere, and a few lucky worlds cannot carry it. Ordinary work has to score between 0.9 and 1.1 by the same yardstick or the round stops, and the BitMind tests also pin that miner's reward to a hand calculation from the published rule.
+A strategy counts as a finding when the **fourth-lowest G of 20 worlds is at least 1.2**. Using the fourth-lowest value instead of the mean means a strategy must win almost everywhere, and a few lucky worlds cannot carry it. Ordinary work has to score between 0.9 and 1.1 by the same yardstick or the round stops, and the BitMind tests also pin that miner's reward and cost to a hand calculation from the published rule.
 
 ## Why miners search and validators only check
 
-A validator can list 51 frame shapes. It cannot list a trading schedule: in the [Taoshi target](../targets/taoshi_sn8/SOURCE.md) six orders give 2.5 × 10^29 strategies, and checking one takes under 0.2 s. Whether a miner finds the flaw there depends on how well it searches. After 100 tries, random picks reached 1.2 in none of 10 runs and our reference search in 7. After 300, the reference search reached it in all 10. Search is the work and it stays off-chain. The validator's cost is one replay per submission, however long the search took.
+A validator can list the 729 delivery plans of the BitMind target. It cannot list a trading schedule: in the [Taoshi target](../targets/taoshi_sn8/SOURCE.md) six orders give 2.5 × 10^29 strategies, and checking one takes under 0.2 s. Whether a miner finds the flaw there depends on how well it searches. After 100 tries, random picks reached 1.2 in none of 10 runs and our reference search in 7. After 300, the reference search reached it in all 10. Search is the work and it stays off-chain. The validator's cost is one replay per submission, plus one per known flaw and one on the full fix to decide what was found. It does not grow with the length of the search.
 
 ## Who gets paid
 
 - **First verified finder.** Commit block order decides. Reveal order does not matter.
-- **One root cause, one reward.** When a fix is registered for a rule, everything that fix closes is the same finding, however the parameters were changed. A gain that survives the fix is a different finding.
-- **No fix yet?** One version of a rule pays once. Otherwise a miner could release the same trick in rising steps and be paid for each. A second, truly different flaw still earns after the owner ships a fix, because it survives on the new version.
-- **The ledger outlives the round.** Earlier findings are replayed against the current fix, so waiting and resubmitting does not work, even if the fix was registered after the payout.
+- **One root cause, one reward.** A target lists its known flaws. For each one there is a version of the rule in which all other known flaws are fixed and only that one is open. A strategy shows a flaw if it still scores 1.2 there. Each flaw is paid once, to the first strategy that shows it.
+- **Equal shares per flaw.** A strategy that is first to show two flaws gets two shares. Splitting it over two hotkeys, or merging two strategies into one, never changes the total.
+- **No fix yet?** One version of a rule pays once. Otherwise a miner could release the same trick in rising steps and be paid for each. A second, truly different flaw still earns after the owner ships a fix, because it survives on the new version. A gain that survives every known fix is treated the same way.
+- **The ledger outlives the round.** When a fix is registered after a payout, the paid strategy is judged again with that fix, on the blocks it was paid on. So waiting and resubmitting does not work.
+
+### Why this rule
+
+The obvious rule is to call two strategies the same if the same fixes close them. BitMind shows why that fails. Sending 480p for everything is closed by the second fix alone. Square frames for 720p requests are closed by the first alone. Square frames for everything need both, so a mix of two paid flaws would look like a third finding and be paid again.
+
+Testing one open flaw at a time removes that. However a miner mixes, pads or weakens known flaws, the result can only show flaws from the list, and each is paid once. A new flaw cannot hide behind a paid one either. If the ledger holds the 480p trick, square frames still score with only the square flaw open, so their finder is paid.
+
+Median G over 200 blocks. The last two plans are what our example miners find:
+
+| Plan | Released rule | Only the square flaw open | Only the cheapest-tier flaw open | BitMind's fix |
+| --- | ---: | ---: | ---: | ---: |
+| Square for 720p, the rest as asked | 1.48 | **1.48** | 1.16 | 1.04 |
+| 480p for everything | 1.98 | 1.16 | **1.98** | 1.16 |
+| Square for everything | 3.57 | **2.93** | **1.98** | 1.16 |
+
+### Limits of this rule
+
+- **A broad strategy takes every flaw it shows.** If square video for everything arrives first, it is paid for both flaws, because it still earns 1.98 after the square fix. A later 480p finder then gets nothing. The flaw was already on the table, but that miner did find it alone.
+- **A gain that no single flaw explains is refused.** Two flaws worth 1.15 each can reach 1.2 together. Paying that would let the same flaws be sold again in pure form. The miner is told to send them separately, and nothing is recorded, so nobody else is blocked.
+- **It depends on the list.** The target's owner decides what counts as one flaw. If only one combined fix is registered, everything it closes is one finding. If one flaw is listed twice, with two fixes that each close it, its finder is refused.
+- **Results near 1.2 depend on the block.** The same plan can show a second flaw on one block and miss it on the next. A copy of a paid plan still earns nothing, because a claim must earn more from the flaw than every paid strategy does on the same block.
 
 ## Attacks on Loophole itself
 
-`python -m loophole.selfaudit` plays the first eight against the real round code. The tests fail if any of them earns weight.
+`python -m loophole.selfaudit` plays the first nine against the real round code. The tests fail if any of them earns weight.
 
 | Attempt | Why it earns nothing | Checked by |
 | --- | --- | --- |
 | Rename someone's file | It is the same finding, and the earlier commit wins | self-audit |
-| Spread tweaked copies over many hotkeys | One fix closes them all, so they are one finding | self-audit |
+| Spread tweaked copies over many hotkeys | They show the same flaw, and it is already taken | self-audit |
 | Resubmit an old finding next round | Ledger replay | self-audit |
 | Copy a pending commitment into an earlier block | The digest is bound to the hotkey, so it opens for nobody else | self-audit |
 | Commit first, pick the file after seeing others | Reveal must match the committed hash | self-audit |
 | Commit and never reveal | Ignored, does not block the round | self-audit |
+| Mix, pad or weaken two paid flaws into a new plan | Each flaw is tested alone, and both are taken | self-audit |
 | Present ordinary work as a finding | Paired worlds and the fourth-lowest rule | self-audit |
 | Claim a gain that exists only in a simplified model | The target's real rule decides | self-audit |
+| Resubmit a borderline plan until a lucky block shows a second flaw | The paid original is replayed on the same block and must be beaten | root-cause tests |
 | Tune the strategy to the test worlds | Seeds come from a block mined after commitments close | protocol tests |
 | Copy a file during the reveal phase | Commitments are already closed | protocol tests |
 | Guess a pending strategy by hashing candidates | Every commitment is salted | protocol tests |

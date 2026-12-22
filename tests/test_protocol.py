@@ -11,7 +11,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import Chain
-from loophole.validator import PACKS, Round, commitment, run_round, same_finding
+from loophole.validator import PACKS, Round, commitment, run_round
 
 
 FINDING = Path("strategies/square_video.json")
@@ -127,7 +127,7 @@ class ProtocolTests(unittest.TestCase):
     def test_variants_of_one_finding_pay_once(self):
         """Commit order decides, reveal order does not, and a tweaked copy earns nothing."""
         data = FINDING.read_bytes()
-        variant = json.dumps({**json.loads(data), "width": 656, "height": 624}).encode()
+        variant = json.dumps({"name": "v", "deliver": dict.fromkeys(("480p", "720p", "1080p"), [656, 624])}).encode()
         report = self.play("split", {"Z": data, "A": COPY.read_bytes(), "C": variant})
         self.assertEqual(report["weights"], {"owner": 0.0, "Z": 1.0, "A": 0.0, "C": 0.0})
 
@@ -141,8 +141,3 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual([f["decision"] for f in first["findings"]], ["accepted", "duplicate", "duplicate"])
             self.assertEqual(self.play("second", {"A": steps["step-4"]}, rule)["weights"]["A"], 0)
         self.assertEqual(self.play("third", {"A": steps["step-4"]}, rule)["weights"]["A"], 0)
-
-    def test_same_finding_rules(self):
-        self.assertTrue(same_finding(True, True))
-        self.assertFalse(same_finding(False, True))
-        self.assertTrue(same_finding(None, None))

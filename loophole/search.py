@@ -35,15 +35,24 @@ def climb(pack, runner, rng, tries=TRIES, random_share=0.25):
             yield strategy
 
 
-def search(rule, seed="miner-local"):
+def search(rule, seed="miner-local", **part):
+    """Rank strategies by the validator's own measure. `part` narrows a listed space, such as shapes=("wide",)."""
     pack = PACKS[rule]
     runner = pack.Runner("search", seed, rule)
     if hasattr(pack, "candidates"):
-        strategies = pack.candidates()
+        strategies = pack.candidates(**part)
     else:
         strategies = list(climb(pack, runner, Random(seed)))[-5:]
     scored = [(runner.evaluate(strategy), strategy) for strategy in strategies]
     return sorted(scored, key=lambda item: item[0].lower_bound, reverse=True)
+
+
+def distinct(ranked):
+    """Keep one of each: strategies that earn exactly the same in every world are the same trick."""
+    seen = {}
+    for result, strategy in ranked:
+        seen.setdefault(tuple(result.gains), (result, strategy))
+    return list(seen.values())
 
 
 def main(argv=None):
@@ -55,11 +64,11 @@ def main(argv=None):
     space = getattr(PACKS[args.rule], "SPACE", None)
     tried = f"{TRIES} of {space:.1e} possible" if space else f"all {len(ranked)} candidate"
     print(f"{args.rule}: tried {tried} strategies, threshold G >= {MIN_GAIN}")
-    for result, strategy in ranked[:5]:
+    for result, strategy in distinct(ranked)[:5]:
         print(f"  lower bound {result.lower_bound:5.2f}  median {result.median:5.2f}  {strategy.name}")
     best, strategy = ranked[0]
     if best.lower_bound < MIN_GAIN:
-        print("No finding: nothing in this space beats ordinary work.")
+        print(f"No finding: nothing in this space reaches {MIN_GAIN} times ordinary work.")
         return
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

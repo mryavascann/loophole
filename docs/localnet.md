@@ -51,6 +51,8 @@ stops the node.
 4. After each round the script reads `Commitments.CommitmentOf` and
    `SubtensorModule.Weights` back and stops with an error if they differ from the round.
 
+The recorded run predates the current BitMind baseline. Its G of 1.80 compares square video with a miner that always sends 480p. Against a miner that sends what was asked, the same frames give about 3.6, and about 1.16 instead of 1.00 after the fix. The decisions and the weights do not change.
+
 An unedited run is in [evidence/localnet-run.txt](../evidence/localnet-run.txt), with every
 extrinsic hash in [evidence/localnet-run.json](../evidence/localnet-run.json).
 

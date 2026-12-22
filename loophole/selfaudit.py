@@ -18,13 +18,15 @@ from .validator import SALT_BYTES, Round, commitment
 
 # A real flaw its owners closed long ago, so only our own mechanism is under test.
 RULE = "bitmind_before_fix"
-FINDING = {"name": "square video", "width": 640, "height": 640}
+FINDING = Path("strategies/square_video.json")
+OTHER_FLAW = Path("strategies/always_480p.json")
 ORDINARY = json.loads(Path("strategies/honest.json").read_text(encoding="utf-8"))
 FALSE_CLAIM = Path("strategies/shared_gpu.json")
 
 
-def encode(**changes):
-    return json.dumps({**FINDING, **changes}).encode()
+def plan(name, *frames):
+    """A BitMind delivery plan: what to send when 480p, 720p and 1080p are asked for."""
+    return json.dumps({"name": name, "deliver": dict(zip(("480p", "720p", "1080p"), frames, strict=True))}).encode()
 
 
 def play(chain, name, entries, rule=RULE):
@@ -47,11 +49,10 @@ def same(key, data):
 
 
 def scenarios():
-    finding = encode()
+    finding = FINDING.read_bytes()
     honest = same("finder", finding)
-    tweaks = [encode(name=f"v{h}", width=w, height=h)
-              for w, h in ((656, 624), (624, 656), (648, 632), (632, 648))]
-    yield "Renamed copy", [[honest, same("player-1", encode(name="my own idea"))]], RULE
+    tweaks = [plan(f"v{h}", *[(w, h)] * 3) for w, h in ((656, 624), (624, 656), (648, 632), (632, 648))]
+    yield "Renamed copy", [[honest, same("player-1", plan("my own idea", *[(640, 640)] * 3))]], RULE
     yield ("Tweaked copies from 4 hotkeys",
            [[honest, *(same(f"player-{i}", data) for i, data in enumerate(tweaks))]], RULE)
     yield "Resubmission next round", [[honest], [same("player-1", tweaks[1])]], RULE
@@ -59,6 +60,12 @@ def scenarios():
     swapped = same("player-1", b"placeholder")
     yield "Commit first, choose the file later", [[(*swapped[:3], finding), honest]], RULE
     yield "Commit and never reveal", [[(*same("player-1", finding)[:3], None), honest]], RULE
+    cheap, square, asked = (854, 480), (640, 640), ((1280, 720), (1920, 1080))
+    mixes = [(square, cheap), (cheap, square), (square, square),    # both flaws in one plan
+             (square, asked[1]), (asked[0], square), (cheap, asked[0])]  # weakened versions
+    yield ("Two paid flaws mixed or weakened, 6 hotkeys",
+           [[same("finder", OTHER_FLAW.read_bytes()), same("finder-2", finding)],
+            [same(f"player-{i}", plan(f"mix {i}", cheap, *mix)) for i, mix in enumerate(mixes)]], RULE)
     # REAX's workload is noisy, so luck could help here. In the BitMind pack it cannot.
     yield ("Ordinary work posing as a finding, 12 hotkeys",
            [[same(f"player-{i}", json.dumps({**ORDINARY, "name": f"ticket {i}"}).encode())

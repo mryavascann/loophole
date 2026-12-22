@@ -1,1 +1,1 @@
-{"name": "Square video", "width": 640, "height": 640}
+{"name": "Square video", "deliver": {"480p": [640, 640], "720p": [640, 640], "1080p": [640, 640]}}

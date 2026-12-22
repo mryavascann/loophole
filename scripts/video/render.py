@@ -15,15 +15,15 @@ import draw as d
 
 run, out = Path(sys.argv[1]), Path(sys.argv[2])
 rounds = [json.loads((run / f"round-{n}/findings.json").read_text(encoding="utf-8")) for n in range(1, 5)]
-found = json.loads((run / "found.json").read_text(encoding="utf-8"))
-finder, copycat = rounds[0]["findings"]
-fixed, again, claim = (r["findings"][0] for r in rounds[1:])
+first, second, *copies = rounds[0]["findings"]
+fixed, again, claim = (r["findings"] for r in rounds[1:])
+claim = claim[0]
 sys.path.insert(0, str(Path.cwd()))
 from targets.reax_s1 import pack as reax  # noqa: E402
 from targets.bitmind_sn34 import pack as bitmind  # noqa: E402
 paper = reax.Runner("round-4", rounds[3]["block_hash"], "reax_s1_no_capacity_probe").evaluate(
     reax.Strategy(**claim["strategy"])).median
-size = f"{found['width']}x{found['height']}"
+size = "{}x{}".format(*second["strategy"]["deliver"]["720p"])
 out.parent.mkdir(parents=True, exist_ok=True)
 video = d.Video(out)
 
@@ -86,36 +86,47 @@ def scene(seconds, caption, make, *args, animated=None):
 
 video.scene(5, title, "Loophole. Find the hole in your subnet's reward rule before miners do.", 1.3)
 
-scene(8, "July 2026. BitMind, subnet 34, pays miners more for higher video resolution. A square frame has the same pixels and the same cost.",
+scene(8, "July 2026. BitMind, subnet 34, pays miners more for higher video resolution. A square frame costs the same as 480p, but it was paid as 720p.",
       frames, "A real case", "paid as 720p", animated=2)
-scene(6, "Within two days, its top two miner groups were sending only square video. The team then closed it and explained it in public.",
+scene(6, "Its top two miner groups sent only square video, and ignored requests for higher tiers. The team closed both flaws in one public commit.",
       frames, "A real case", "paid as 720p", animated=2)
 
-ranked = [(bitmind.Strategy(**found), finder["median"])]
 runner = bitmind.Runner("round-1", rounds[0]["block_hash"], "bitmind_before_fix")
-others = [s for s in bitmind.candidates() if min(s.width, s.height) in (352, 416, 480, 544, 592)][:4]
-tried = len(list(bitmind.candidates()))
-lines = [("Frame shape, and what the validator's replay gives it", d.MUTED)]
-lines += [(f"  {f'{s.width}x{s.height}':<10}  G {runner.evaluate(s).median:.2f}", d.TEXT) for s in others]
-lines += [(f"  ... {tried} frame shapes, one pixel budget, same cost", d.MUTED),
-          (f"  {size:<10}  G {finder['median']:.2f}   <- best", d.HOT)]
-scene(9, "Our reference miner gets the rule as it was released. It may choose the frame shape, nobody tells it which one pays, and it finds the same flaw.",
-      console, "Search", "51 frame shapes, one 480p pixel budget", lines, animated=5)
+tried = len(list(bitmind.candidates(shapes=("wide",)))), len(list(bitmind.candidates()))
 
-scene(8, "The validator replays the claim on BitMind's own reward code, in 20 worlds that did not exist when the miner committed.",
-      chart, "Round 1", [("Ordinary miner", "854x480 video", rounds[0]["honest_median"], d.GOOD),
-                         ("Finder", f"{size}, same cost", finder["median"], d.HOT)], animated=2.5)
-short = {"accepted": d.GOOD, "duplicate": d.BAD, "rejected": d.BAD}
-lines = [("Round 1", d.MUTED),
-         (f"  block {finder['block']}   finder    G {finder['median']:.2f}   {finder['decision']}   weight {rounds[0]['weights']['finder']:.0%}", d.GOOD),
-         (f"  block {copycat['block']}   copycat   G {copycat['median']:.2f}   {copycat['decision']}  weight {rounds[0]['weights']['copycat']:.0%}", d.BAD),
-         ("", d.TEXT), ("Round 3", d.MUTED),
-         (f"  block {again['block']}   finder    G {again['median']:.2f}   {again['reason']}   weight {rounds[2]['weights']['finder']:.0%}", d.BAD)]
-scene(9, "The first finder is paid. A copycat with a tweaked version gets nothing, and neither does the finder who tries to be paid twice.",
-      console, "Who gets paid", "Decisions from the saved run", lines, 0.8, animated=5)
-scene(8, "Then the same strategy runs against the fix BitMind shipped. The gain is gone, so the team knows the hole is closed.",
-      chart, "Round 2", [("Released rule", "21 July 2026", finder["median"], d.HOT),
-                         ("BitMind's fix", "23 July 2026", fixed["median"], d.GOOD)], animated=2.5)
+
+def sends(strategy):
+    return "   ".join(f"{tier}: {w}x{h}" for tier, (w, h) in strategy["deliver"].items())
+
+
+lines = [("What to send for each requested tier, and what the validator's replay gives it", d.MUTED),
+         (f"  {sends(vars(bitmind.HONEST))}", d.TEXT), ("  G 1.00   what was asked", d.TEXT)]
+for count, row, text in zip(tried, (first, second), ("ordinary 16:9 frames only", "square and tall frames too")):
+    lines += [("", d.TEXT), (f"  {sends(row['strategy'])}", d.HOT),
+              (f"  G {row['median']:.2f}   best of {count} plans, {text}", d.HOT)]
+scene(9, "Two example miners get the rule as it was released. Nobody tells them what pays. One finds the cheapest-tier flaw, the other the square frame.",
+      console, "Search", "Two searches, one rule", lines, animated=5)
+
+scene(8, "The validator replays both claims on BitMind's own reward code, in 20 worlds that did not exist when the miners committed.",
+      chart, "Round 1", [("Ordinary miner", "sends what was asked", rounds[0]["honest_median"], d.GOOD),
+                         ("Miner 1", "480p for everything", first["median"], d.HOT),
+                         ("Miner 2", f"{size} above 480p", second["median"], d.HOT)], animated=2.5)
+
+
+def decision(report, row, color):
+    return (f"  {row['hotkey']:<9}  G {row['median']:.2f}  {row['reason']:<46} {report['weights'][row['hotkey']]:>4.0%}", color)
+
+
+lines = [("Round 1, in commit order", d.MUTED), *(decision(rounds[0], row, d.GOOD) for row in (first, second)),
+         *(decision(rounds[0], row, d.BAD) for row in copies),
+         ("", d.TEXT), ("Round 3", d.MUTED), *(decision(rounds[2], row, d.BAD) for row in again)]
+scene(9, "Two different flaws, so both finders are paid. The copycats get nothing. Neither does a repeat, or a new plan that mixes both flaws.",
+      console, "Who gets paid", "Decisions from the saved run", lines, 0.8, animated=6)
+scene(8, "Then both plans run against the fix BitMind shipped. What is left is below the 1.2 a claim needs, so the team can see that the fix holds.",
+      chart, "Round 2", [("Miner 1", "released rule", first["median"], d.HOT),
+                         ("Miner 1", "BitMind's fix", fixed[0]["median"], d.GOOD),
+                         ("Miner 2", "released rule", second["median"], d.HOT),
+                         ("Miner 2", "BitMind's fix", fixed[1]["median"], d.GOOD)], animated=2.5)
 scene(10, "A claim can also be wrong. On paper, sharing one GPU looks like easy money on REAX. But REAX pays by each identity's speed, so Loophole refuses to pay.",
       chart, "Round 4", [("On paper", "simplified model", paper, d.BAD),
                          ("REAX's pay formula", "pay follows speed", claim["median"], d.GOOD)], animated=2.5)
@@ -134,11 +145,11 @@ scene(8, "The same rounds also run on a real subtensor node. Commitments and wei
 
 from loophole import selfaudit  # noqa: E402
 rows = selfaudit.run()
-assert len(rows) == 8 and not any(r["share"] for r in rows)
+assert len(rows) == 9 and not any(r["share"] for r in rows)
 lines = [("Attempt, and the share of the reward it won", d.MUTED)]
 lines += [(f"  {r['attempt']:<46} {r['share']:>4.0%}", d.TEXT) for r in rows]
 lines += [(f"  {sum(r['share'] == 0 for r in rows)} of {len(rows)} attempts earned nothing.", d.GOOD)]
-scene(9, "We attack our own reward rule the same way. Eight tricks for earning without a new finding, and all eight get zero.",
+scene(9, "We attack our own reward rule the same way. Nine tricks for earning without a new finding, and all nine get zero.",
       console, "Self-audit", "Attacks on our own rule", lines, 0.45, animated=5)
 
 
@@ -152,9 +163,10 @@ def end(t):
 
 video.scene(6, end, "Next: public testnet, more target subnets, private disclosure to owners.", 0.1)
 video.close(out.with_suffix(".srt"))
-poster = chart("", "", [("Ordinary miner", "854x480 video", 1.0, d.GOOD), ("Finder", f"{size}, same cost", finder["median"], d.HOT),
-                        ("After BitMind's fix", "same strategy", fixed["median"], d.GOOD)])(9)
+poster = chart("", "", [("Ordinary miner", "sends what was asked", 1.0, d.GOOD),
+                        ("Miner 1", "480p for everything", first["median"], d.HOT),
+                        ("Miner 2", f"{size} above 480p", second["median"], d.HOT)])(9)
 g = d.ImageDraw.Draw(poster)
-g.text((d.W / 2, 178), "Reward per unit of cost, same spending", font=d.font("bold", 46), fill=d.TEXT, anchor="mm")
+g.text((d.W / 2, 178), "Reward per dollar on BitMind's released rule", font=d.font("bold", 46), fill=d.TEXT, anchor="mm")
 poster.crop((0, 0, d.W, 860)).resize((1280, 573)).save("docs/images/poster.png")
 print(f"{out}: {video.time:.0f} s")
