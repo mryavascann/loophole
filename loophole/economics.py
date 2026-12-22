@@ -168,14 +168,14 @@ def main():
     print(f"TELL OR USE: a live rule on a median subnet pays miners {pay:.2f} TAO a day, "
           f"first finding {live:.2f} TAO")
     waits = (0, 1, 2, 4, 8, 16)
-    table("Expected TAO when a miner with 10% of the pay and a 1.8x flaw uses it, then reports",
+    table("Expected TAO when a miner with 10% of the pay and a 2x flaw uses it, then reports",
           ["flaw lasts on average", *(f"wait {d}d" for d in waits)],
-          [[f"{1 / ends:.0f} days", *(f"{tell_after(d, pay, live, .1, 1.8, ends):.2f}" for d in waits)]
+          [[f"{1 / ends:.0f} days", *(f"{tell_after(d, pay, live, .1, 2.0, ends):.2f}" for d in waits)]
            for ends in (1 / 2, 1 / 5, 1 / 10, 1 / 30)])
     shares = (0.05, 0.1, 0.25, 0.5)
     table("Report at once if the flaw is expected to last fewer days than this",
           ["flaw earns", *(f"{s:.0%} of pay" for s in shares)],
-          [[f"{g}x", *(f"{patience(pay, live, s, g):.1f}" for s in shares)] for g in (1.2, 1.8, 3)])
+          [[f"{g}x", *(f"{patience(pay, live, s, g):.1f}" for s in shares)] for g in (1.2, 2, 3.5)])
 
     issued = (OWNER_SHARE + VALIDATOR_SHARE) * BLOCKS_PER_DAY * 30
     recent = NETWORK["live_subnets_registered_in_last_days"]["30"]

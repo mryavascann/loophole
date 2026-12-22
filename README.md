@@ -44,6 +44,24 @@ Subnet teams about to launch or change a reward rule. In July BitMind had to cha
 
 **Why a subnet and not a tool.** A tool replays the attacks its author thought of. Loophole pays an open field of miners for the one nobody listed, and any validator can check a claim by running it.
 
+| Alternative | How Loophole differs |
+| --- | --- |
+| [Bitsec](https://docs.bitsec.ai/incentive-mechanism/) (SN60) | Bitsec looks for code vulnerabilities. Loophole looks for profitable behaviour that the code allows, and proves it by replaying the target's scoring code |
+| [RedTeam](https://github.com/RedTeamSubnet/RedTeam) (SN61) | Its miners solve security challenges such as bot detection. Here the target is a subnet's reward rule |
+| [Preflight](https://github.com/Adwaitbytes/preflight) | It checks a fixed list of 27 rules. Loophole pays for the case that is not on a list |
+
+## Who pays, and what miners earn
+
+A team burns Loophole alpha to list its rule. At most 80% of that burn can ever be paid out, so an owner who plants a hole loses money. Each finding earns half of what is left. No finding, no pay: the rest is burned. Miners search first and register only with a finding in hand.
+
+| Example at mainnet prices of 22 December 2026 | TAO |
+| --- | ---: |
+| Minimum listing | 14.30 |
+| First finding | 5.89 |
+| Owner who plants a hole and wins everything | -2.75 |
+
+The payout rule is code and simulated with `python -m loophole.economics`. It joins the round code with the testnet work. [The full economics](docs/economics.md) also covers when a miner is better off reporting a flaw than using it.
+
 ## How a round works
 
 ![One round: commit, new block, reveal, replay, pay](docs/images/round.svg)
@@ -116,6 +134,7 @@ The baseline for BitMind is a miner that delivers the resolution each challenge 
 ## More
 
 - [Incentive design and threat model](docs/incentive-design.md)
+- [Economics: who pays, who earns, what cannot be farmed](docs/economics.md)
 - [How we got here](docs/how-we-got-here.md): 147 idea cards, what we threw away, and how we test our own claims
 - [Roadmap to the final submission](docs/roadmap.md)
 

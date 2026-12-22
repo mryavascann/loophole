@@ -104,17 +104,17 @@ which is negative for every fee, every pool and every H **as long as c is below 
 
 A miner on a live subnet can use the flaw quietly. Miner pay is a fixed pot, so the edge fades as others copy it, and it ends when the owner patches or somebody else reports it. Whoever reports second gets nothing.
 
-Example: a median subnet, a flaw that earns 1.8 times ordinary work (our measured BitMind case), and a miner with 10% of the pay. Reporting first is worth 4.08 TAO. Using the flaw earns about 0.64 TAO a day.
+Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's cheapest-tier flaw, as we measured it), and a miner with 10% of the pay. Reporting first is worth 4.08 TAO. Using the flaw earns about 0.78 TAO a day.
 
-**Reporting at once wins if the flaw is expected to last less than 6.4 days.** BitMind's lasted two days from release to fix, which is one case, not an average.
+**Reporting at once wins if the flaw is expected to last less than 5.2 days.** BitMind's lasted two days from release to fix, which is one case, not an average.
 
 | Report at once if the flaw would last fewer days than | 5% of the pay | 10% | 25% | 50% |
 | --- | ---: | ---: | ---: | ---: |
 | Flaw earns 1.2x | 45.3 | 24.1 | 11.9 | 9.4 |
-| 1.8x | 11.7 | 6.4 | 3.4 | 3.0 |
-| 3x | 4.9 | 2.8 | 1.7 | 1.7 |
+| 2.0x | 9.4 | 5.2 | 2.8 | 2.6 |
+| 3.5x | 4.0 | 2.4 | 1.5 | 1.5 |
 
-**Where reporting loses.** A large miner with a strong flaw that nobody else is close to finding earns more by staying quiet. If the flaw lasts 30 days on average, the miner above makes more by waiting. The owner can move the line: a burn of 30 TAO instead of 10 stretches 6.4 days to 19.9. And if the rule is not listed, reporting pays nothing at all. This is why the first customers are teams that have not launched, where there is nothing to exploit yet.
+**Where reporting loses.** A large miner with a strong flaw that nobody else is close to finding earns more by staying quiet. If the flaw lasts 30 days on average, the miner above makes more by waiting. The owner can move the line: a burn of 30 TAO instead of 10 stretches 5.2 days to 16.2. And if the rule is not listed, reporting pays nothing at all. This is why the first customers are teams that have not launched, where there is nothing to exploit yet.
 
 ## What we tried against it
 

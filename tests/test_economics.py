@@ -128,15 +128,15 @@ class MinersAndDisclosure(unittest.TestCase):
         pay = e.MINER_DAY["median"]
         reward = e.first_finding(minimum_fee(e.REGISTRATION, pay))[2]
         for share in (0.05, 0.1, 0.25, 0.5):
-            for gain in (1.2, 1.8, 3):
+            for gain in (1.2, 2.0, 3):
                 days = e.patience(pay, reward, share, gain)
                 quick, slow = 1 / (days * 0.9), 1 / (days * 1.1)
                 self.assertLess(e.tell_after(1, pay, reward, share, gain, quick), reward)
                 self.assertGreater(e.tell_after(1, pay, reward, share, gain, slow), reward)
 
     def test_the_edge_dies_when_everybody_copies(self):
-        self.assertAlmostEqual(e.quiet_gain(0.1, 1.8, 1), 0)
-        self.assertGreater(e.quiet_gain(0.1, 1.8, 0), e.quiet_gain(0.1, 1.8, 0.5))
+        self.assertAlmostEqual(e.quiet_gain(0.1, 2.0, 1), 0)
+        self.assertGreater(e.quiet_gain(0.1, 2.0, 0), e.quiet_gain(0.1, 2.0, 0.5))
 
 
 class Document(unittest.TestCase):
@@ -149,7 +149,7 @@ class Document(unittest.TestCase):
                      f"{fee:.2f} TAO", f"${fee * e.USD:,.0f}", f"{burned:,.0f} alpha", f"{reward:,.0f} alpha",
                      f"{tao:.2f} TAO", f"${tao * e.USD:,.0f}", f"{-e.planter_profit(fee):.2f} TAO",
                      f"{-e.planter_profit(fee, 0.5):.2f} TAO", f"{e.break_even_rivals():.0f} equal miners",
-                     f"{live:.2f} TAO", f"{e.patience(pay, live, .1, 1.8):.1f} days",
+                     f"{live:.2f} TAO", f"{e.patience(pay, live, .1, 2.0):.1f} days",
                      f"{e.registrations(20):.1f} TAO"):
             self.assertIn(text, DOC)
 

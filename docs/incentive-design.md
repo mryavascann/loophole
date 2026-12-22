@@ -87,9 +87,9 @@ So a minority cannot redirect rewards, and lying costs it income but not its sta
 
 ## Open design questions
 
-These are the parts we are designing between now and the final submission.
+The first and last are decided and simulated, and reach the round code with the testnet work. The other two are being designed for the final submission.
 
-- **Planted holes.** A target owner could ship a rule with a known hole and collect the reward for finding it. Plan: a live subnet enters with its public commit history, and its reward is capped by its registration cost. A team that has not launched pays a listing fee at least as large as the reward, so planting a hole can only win back its own fee. A hole introduced after listing pays nothing.
+- **Planted holes.** Decided: a listing burns alpha and at most 80% of it can ever be paid out, so an owner who plants a hole and wins everything still loses. This fails if payouts reach 100% of the burn or somebody else pays the fee. [Numbers and limits](economics.md#can-an-owner-plant-a-hole-and-collect).
 - **Slot spam.** A window closes after a fixed number of commits, so someone could fill it with empty ones. Plan: a time-based window and one commit per registered hotkey, so spam costs registrations.
 - **Disclosure.** Findings on live subnets must reach the owner before the public. Plan: miners encrypt the reveal to the validator set, the owner is told first, and publication follows a fix or a deadline.
-- **Keeping miners when nothing is found.** Plan: a small share for the closest verified attempt, and a finder's reward that decays until the target changes.
+- **Keeping miners when nothing is found.** Decided: nobody is paid for a close attempt, because ordinary work would collect it. Searching needs no registration, and an unfound hole keeps its reward for 90 days. [What a miner earns](economics.md#what-a-miner-earns).
