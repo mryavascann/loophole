@@ -1,0 +1,48 @@
+endpoint       ws://127.0.0.1:9944
+chain          Bittensor
+node_version   4.0.0-dev-26b0fa5537f
+runtime_spec   601
+genesis_hash   0x4f4ed819b73c76509d7637b09a03f1049a05ce8ad589cfb312aca9afc04f68d8
+bittensor_sdk  11.3.16
+
+Subnet setup
+  sudo network_rate_limit=0               block 581-2  0xb8a89a5157dea7be9509f4410fe565046f03144985b76f08a8a42441646a2970
+  sudo admin_freeze_window=0              block 587-2  0x0aca0604c9ddcf5cca5176cc46fece6011ce106584f366e57da798b7b28c8ac9
+  register_network                        block 593-2  0xde6e2b8af378965181af78c405d788f21bead8c13b1a7bb2ce4e439c0c65ba93
+  owner commit_reveal_weights_enabled=0   block 602-2  0x24121119e962a8412a1eb4646c5b0eb1b4545cd2beaa322638414aed42cad219
+  owner min_allowed_weights=1             block 610-2  0xda7b43569331e108bba8dfd31d89ef5429c6452d30f4897f7e2d1ebcf44f6d1d
+  start_call                              block 615-2  0x980a2aa93e2839ec39a2d4895970c0f68dcf86b71bc314f15636b019db82bf78
+  burned_register (shielded)              block 625-3  0xd042a29c5c0e14e738ecd87ac75a119e6e2e9852037f71e8179d5e06c52a9e72
+  burned_register (shielded)              block 634-3  0x7cb758eb2cd6f97f38efb35fb1906a2674e984eb1fcf5ae0e24b83257df59d06
+  burned_register (shielded)              block 642-3  0x2d232752e5de28a4322177faf1f488d6e9666897411e73f7561be85ccb93746d
+  add_stake 10 TAO                        block 650-2  0x77c1d9f2c33dbdb47386855bff3ead1b35a194db2397318ad98f7caa71aa7461
+  netuid 3
+  owner     uid 0  5CSdARNi5KzHjDuA49zrvsZrPGmS2nLFFzW4LpWJ6ox4hFpN
+  validator uid 1  5EZvPbziQZxroVqReGntxPsPiDMxXdEBSmJNwGoBMU4ePCGS
+  finder    uid 2  5FNwU4rg52GioFqYmn8HwF4vC4kS1iBv2aQgdTLA9D6QUTtR
+  copycat   uid 3  5GHAAR5j56ocdVz28LLm8GRZ1xvMauvPKbapUA4qQkka5CzJ
+
+round-1: rule bitmind_before_fix, finder = square_video.json, copycat = square_video_copy.json
+  commit window is blocks 654 to 693
+  Commitments.set_commitment              block 662-2  0x2e1e66850c6136ff085b7f2cd208f4a8b80498a05b8e82a9cb5051a7f3576408
+  Commitments.set_commitment              block 667-2  0xea4ed518c7febde81b2996adc039cdb514d50c5680c70f77c25883f18a0ec127
+  seed block 694  0x2f19d2e337fd55d81b1c995faa86b1c98362a2ee95636d821c268a2d9235b1fb
+  waiting for block 725 (weights rate limit)
+  SubtensorModule.set_mechanism_weights   block 726-2  0x7c75d19b7e38382d93efea29528128802f3965f77400b28417c1c81a756a236c
+  finder   uid 2  G 1.80  accepted: first verified finding
+  copycat  uid 3  G 1.80  duplicate: same finding, committed earlier this round
+  read back from chain storage:
+    CommitmentOf[3, finder] = 2bce0775dfaad792a038257c45fe20d9e5cee6cfcd121f41d1ad31de2ce69566 (block 662)
+    CommitmentOf[3, copycat] = 3fcf019dcc8266be2988bf1c62023b42197f3f2be97754a9c3cb37674e15e796 (block 667)
+    Weights[3, validator] = [(2, 65535)]  (uid, u16)
+
+round-2: rule bitmind_after_fix, finder = square_video.json
+  commit window is blocks 729 to 768
+  Commitments.set_commitment              block 733-2  0x635ceb1aca3eda94bf5102297f43ffebcd3596e82e894c58a558076570ac7f6b
+  seed block 769  0x30099c744e2ff375854cdc67010c1a9b9b2f4485f77f247547e9ad6e897ebeb0
+  waiting for block 826 (weights rate limit)
+  SubtensorModule.set_mechanism_weights   block 827-2  0xdb806c7cd4aed0dcb380fb6ca04634c9c2ee3e3737607b234a79e6a35f5bff5b
+  finder   uid 2  G 1.00  rejected: no real gain: lower bound below 1.2
+  read back from chain storage:
+    CommitmentOf[3, finder] = 33ae6eb0880a47c42ff758177307aac5af681483eee8b9a19ed8c31c4d5ed04a (block 733)
+    Weights[3, validator] = [(0, 65535)]  (uid, u16)

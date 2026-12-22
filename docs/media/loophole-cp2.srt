@@ -31,9 +31,13 @@ Then the same strategy runs against the fix BitMind shipped. The gain is gone, s
 A claim can also be wrong. On paper, sharing one GPU looks like easy money on REAX. But REAX pays by each identity's speed, so Loophole refuses to pay.
 
 9
-00:01:03,000 --> 00:01:12,000
-We attack our own reward rule the same way. Eight tricks for earning without a new finding, and all eight get zero.
+00:01:03,000 --> 00:01:11,000
+The same rounds also run on a real subtensor node. Commitments and weights are signed on a private local chain, then read back from its storage.
 
 10
-00:01:12,000 --> 00:01:18,000
+00:01:11,000 --> 00:01:20,000
+We attack our own reward rule the same way. Eight tricks for earning without a new finding, and all eight get zero.
+
+11
+00:01:20,000 --> 00:01:26,000
 Next: public testnet, more target subnets, private disclosure to owners.

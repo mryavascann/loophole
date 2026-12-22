@@ -4,7 +4,7 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
-[![Watch the 78-second demo](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
+[![Watch the 86-second demo](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
 
 ## See it work
 
@@ -67,12 +67,18 @@ python -m unittest
 
 The first command writes the best strategy it finds. The second finds nothing. These first targets are small on purpose, so you can check every answer by hand. Richer rules need better searches, and that is the job this subnet pays for.
 
+## It also runs on a real subtensor node
+
+We built the official `subtensor` node (v601) from source and ran the same rounds on a private local chain: real registrations, commitments signed by each miner's hotkey, seeds from a real block hash, weights set by the validator and read back from chain storage. The finder ends with the full weight, the copycat with none. In the round without a finding, the weight goes to the subnet owner's UID.
+
+[How to reproduce it](docs/localnet.md) · [Unedited run](evidence/localnet-run.txt) · [Every extrinsic hash](evidence/localnet-run.json)
+
 ## What is real and what is simulated
 
 | Real | Simulated |
 | --- | --- |
 | BitMind's reward files before and after the fix, and REAX's scoring and capacity files, byte for byte ([BitMind source](targets/bitmind_sn34/SOURCE.md), [REAX source](targets/reax_s1/upstream/SOURCE.md)) | The work itself: which challenges arrive, how fast a GPU answers, that a shared GPU's speed splits evenly, that every video passes verification |
-| The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain and block hashes |
+| The search, commit and reveal, hash checks, replay, duplicate detection, ledger and weights | In `loophole.demo`, the chain and block hashes. The [local node run](docs/localnet.md) uses real ones, on a private chain with one validator |
 | BitMind's published challenge mix and price table | Prices are fixed at the values in the file, live price lookups are off |
 
 The baseline for BitMind is a miner that sends ordinary 16:9 480p to every challenge, which the release allowed. BitMind's fix also started to discount video below the requested resolution. That part hits both miners equally, so it does not change G here. G covers the video part of the reward for one model, Seedance 2.0.

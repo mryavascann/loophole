@@ -119,6 +119,19 @@ scene(8, "Then the same strategy runs against the fix BitMind shipped. The gain 
 scene(10, "A claim can also be wrong. On paper, sharing one GPU looks like easy money on REAX. But REAX pays by each identity's speed, so Loophole refuses to pay.",
       chart, "Round 4", [("On paper", "simplified model", paper, d.BAD),
                          ("REAX's pay formula", "pay follows speed", claim["median"], d.GOOD)], animated=2.5)
+node = json.loads(Path("evidence/localnet-run.json").read_text(encoding="utf-8"))
+uids = {account["uid"]: name for name, account in node["accounts"].items()}
+calls = {e["block"]: e for e in node["extrinsics"]}
+lines = [(f"subtensor runtime {node['node']['runtime_spec']}, private local chain, netuid {node['netuid']}", d.MUTED)]
+for r in node["rounds"]:
+    lines += [("", d.TEXT), (f"Rule {r['rule']}", d.MUTED)]
+    for f in r["findings"]:
+        lines.append((f"  block {f['block']}  {uids[f['uid']]:<8} commits  {calls[f['block']]['extrinsic_hash'][:18]}...", d.TEXT))
+    lines.append((f"  block {r['seed_block']}  hash seeds the 20 worlds", d.TEXT))
+    lines += [(f"  stored weight  {uids[uid]:<8} {weight / 65535:.0%}", d.GOOD) for uid, weight in r["stored_weights"]]
+scene(8, "The same rounds also run on a real subtensor node. Commitments and weights are signed on a private local chain, then read back from its storage.",
+      console, "On a real node", "Recorded run: evidence/localnet-run.json", lines, 0.4, animated=6)
+
 from loophole import selfaudit  # noqa: E402
 rows = selfaudit.run()
 assert len(rows) == 8 and not any(r["share"] for r in rows)
