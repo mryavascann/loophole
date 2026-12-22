@@ -1,29 +1,44 @@
 """The interface of chain.Chain, backed by a real subtensor node.
 
-Commitments, block hashes and weights live on chain. `bittensor` is imported only
-when a SubtensorChain is created, so the dependency-free demo works without it.
+Commitments, block hashes, listing burns, weights and miner pay live on chain. `bittensor` is
+imported only when a SubtensorChain is created, so the dependency-free demo works without it.
 """
 
 from hashlib import blake2b
 import json
+from math import ceil, floor
 from pathlib import Path
 import re
 
-from .chain import OWNER, Money
+from .burns import has_burn, listings, message, miner_pay
+from .chain import OWNER
 from .validator import Round
 
+COST = ("SubnetRegistrationRuntimeApi", "get_network_registration_cost")
+PRICE = ("SwapRuntimeApi", "current_alpha_price")
 
-class SubtensorChain(Money):
+
+def steps(row):
+    """Weights as the chain stores them: whole numbers, the largest is 65535. A miner's part is rounded
+    up and the owner's down, or a debt smaller than one step would never be settled."""
+    largest = max(row.values())
+    return {key: (floor if key == OWNER else ceil)(weight / largest * 65535) for key, weight in row.items()}
+
+
+class SubtensorChain:
     """`block` is the finalized block this object last looked at, not the live head.
 
     A round reads `block` and `block_hash` several times; pinning keeps them consistent.
+    `burns` and `payouts` hold what the chain's events said in every block from `since` on.
     """
 
-    def __init__(self, endpoint, netuid, validator, miners, root=Path("runs")):
-        """Wallets sign for one validator and its miners. Miners are keyed by hotkey address."""
+    def __init__(self, endpoint, netuid, validator, miners, root=Path("runs"), since=None):
+        """Wallets sign for one validator and its miners. Miners are keyed by hotkey address.
+
+        `since` is the first block to read events from, by default the next one this object pins.
+        """
         import bittensor as bt
 
-        super().__init__()
         self.bt = bt
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
@@ -34,18 +49,54 @@ class SubtensorChain(Money):
         self.sub = bt.Subtensor(endpoint)
         self.commitments = {}
         self.extrinsics = []
+        self.burns = []      # every listing burn, as budget.py expects it
+        self.payouts = []    # (block, {hotkey: rao}) for every epoch that paid miners
+        self.unread = since  # the first block whose events were not read yet
         self.block = 0
         self.advance()
 
     # Blocks
 
     def advance(self, to=None):
-        """Wait until block `to` (default: any newer block) is finalized, then pin it."""
-        target = self.block + 1 if to is None else to
-        while (head := self.sub.finalized_block) < target:
-            self.sub.wait_for_block()
+        """Wait until block `to` (default: any newer block) is finalized, pin it and read the events up to it."""
+        head = self.wait_final(self.block + 1 if to is None else to)
         self.block = head if to is None else to
+        if self.netuid is not None:
+            self.unread = self.unread or self.block
+            while self.unread <= self.block:
+                self.read_events(self.unread)
+                self.unread += 1
         return self.block
+
+    def wait_final(self, block):
+        """Wait until a block is final, so that its number means the same block to everybody. Returns the newest one."""
+        while (head := self.sub.finalized_block) < block:
+            self.sub.wait_for_block()
+        return head
+
+    def read_events(self, block):
+        """Add the listings and the miner pay of one block. Every validator that reads it gets the same."""
+        events = self.sub.query(("System", "Events"), block=block)
+        if has_burn(events, self.netuid):
+            self.burns += listings(block, self.sub.block_info(block).extrinsics, events, self.netuid,
+                                   self.sub.runtime(COST, [], block=block))
+        pay = miner_pay(events, self.netuid)
+        if any(pay):
+            # An epoch runs before the transactions of its block, so the UIDs are those of the block before.
+            keys = {uid: self.query("Keys", self.netuid, uid, block=block - 1) for uid, rao in enumerate(pay) if rao}
+            # The chain burns what goes to any hotkey of the subnet owner.
+            owner = self.query("SubnetOwner", self.netuid, block=block)
+            self.payouts.append((block, {key: pay[uid] for uid, key in keys.items()
+                                         if self.query("Owner", key, block=block) != owner}))
+
+    @property
+    def slot(self):
+        """Alpha the chain sets aside for miners in one tempo, at its present rate. Only shares the row out:
+        debts are settled with what an epoch really paid."""
+        burned, recycled, owner, validators, miners = self.query("SubnetEmissionWeights", self.netuid, block=self.block)
+        per_block = (self.query("SubnetAlphaOutEmission", self.netuid, block=self.block) * miners
+                     // (burned + recycled + owner + validators + miners))
+        return max(1, per_block * self.query("Tempo", self.netuid, block=self.block))
 
     @property
     def block_hash(self):
@@ -67,12 +118,15 @@ class SubtensorChain(Money):
 
     @property
     def uids(self):
-        """Hotkey -> UID, read from chain. `owner` stands for the subnet owner's hotkey."""
-        owner = self.query("SubnetOwnerHotkey", self.netuid)
-        return {OWNER: self.uid(owner), **{key: self.uid(key) for key in self.miners}}
+        """Hotkey -> UID at the pinned block. `owner` stands for the subnet owner's hotkey."""
+        return self.uids_at(self.block)
 
-    def uid(self, hotkey):
-        return self.query("Uids", self.netuid, hotkey)
+    def uids_at(self, block):
+        owner = self.query("SubnetOwnerHotkey", self.netuid, block=block)
+        return {OWNER: self.uid(owner, block), **{key: self.uid(key, block) for key in self.miners}}
+
+    def uid(self, hotkey, block=None):
+        return self.query("Uids", self.netuid, hotkey, block=block)
 
     @property
     def validator_uid(self):
@@ -87,8 +141,8 @@ class SubtensorChain(Money):
             self.sub.wait_for_block()
         raise RuntimeError("the validator never received a permit")
 
-    def query(self, item, *params):
-        return self.sub.query(getattr(self.bt.storage.SubtensorModule, item), list(params))
+    def query(self, item, *params, block=None):
+        return self.sub.query(("SubtensorModule", item), list(params), block=block)
 
     # Extrinsics
 
@@ -103,6 +157,21 @@ class SubtensorChain(Money):
         self.extrinsics.append(entry)
         print(f"  {call:<39} block {block}-{index}  {entry['extrinsic_hash']}", flush=True)
         return entry
+
+    def list_rule(self, wallet, rule, pack_sha256, tao):
+        """What a team does: buy alpha, burn it and name the rule and pack, in one transaction that
+        happens completely or not at all. Any account can do it, no hotkey or registration is needed."""
+        price, pool = self.sub.runtime(PRICE, [self.netuid]), self.query("SubnetTAO", self.netuid)
+        calls = [
+            self.bt.calls.SubtensorModule.add_stake_burn(
+                hotkey=self.query("SubnetOwnerHotkey", self.netuid),  # any existing one, it keeps nothing
+                netuid=self.netuid, amount=tao,
+                # The most a rao of alpha may cost at the end of the purchase: its own price move plus 5%.
+                limit=price * (pool + tao) ** 2 * 105 // (pool ** 2 * 100)),
+            self.bt.calls.System.remark_with_event(remark=message(rule, pack_sha256).encode())]
+        call = self.bt.calls.Utility.batch_all(calls=[self.sub.compose(call) for call in calls])
+        return self.record("batch_all(add_stake_burn, remark)", wallet.coldkey.ss58_address,
+                           self.sub.submit_call(call, wallet))
 
     def commit(self, hotkey, digest):
         """The miner's hotkey publishes the digest with Commitments.set_commitment."""
@@ -130,23 +199,27 @@ class SubtensorChain(Money):
         text = stored.data
         return stored.block, text[2:] if text.startswith("0x") else text.encode().hex()
 
-    def set_weights(self, netuid, weights):
-        """Submit the row as the validator. `netuid` is the caller's local ID; ours is used."""
-        uids = self.uids
+    def wait_for_weights(self):
+        """Wait until the chain takes a new row, and read what happened meanwhile. Call this before the
+        debts are added up, or the row asks again for what an epoch paid during the wait."""
         last = self.query("LastUpdate", self.netuid)[self.validator_uid]
         ready = last + self.query("WeightsSetRateLimit", self.netuid)
         if self.sub.block < ready:
             print(f"  waiting for block {ready} (weights rate limit)", flush=True)
-            self.sub.wait_for_block(ready)
+            self.advance(ready)
+
+    def set_weights(self, netuid, weights):
+        """Submit the row as the validator. `netuid` is the caller's local ID; ours is used."""
+        self.wait_for_weights()
+        uids = self.uids_at(None)
+        weights = steps(weights)
         intent = self.bt.SetWeights(netuid=self.netuid, uids=[uids[key] for key in weights],
                                     weights=list(weights.values()))
         # With commit-reveal on, the SDK sends an encrypted row that the chain opens later.
         hidden = self.query("CommitRevealWeightsEnabled", self.netuid)
         call = "commit_timelocked_mechanism_weights" if hidden else "set_mechanism_weights"
-        entry = self.record("SubtensorModule." + call, self.validator.hotkey.ss58_address,
-                            self.sub.execute(intent, self.validator))
-        # Assumed, not read: a real validator takes this from the emission events at the end of an epoch.
-        self.pay_out(entry["block"], weights)
+        self.record("SubtensorModule." + call, self.validator.hotkey.ss58_address,
+                    self.sub.execute(intent, self.validator))
 
     def read_weights(self):
         """The validator's row as stored on chain: [(uid, u16 weight), ...]."""

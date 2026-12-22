@@ -159,18 +159,18 @@ A listing is a burn with a message: who burned, for which rule, the hash of the 
 | The chain paid somebody else | The debt stays open, because only what the chain really paid to that hotkey settles it |
 | The finder lost its UID | Its debt waits, and the next one is paid |
 
-**A validator that joins late** gets the same digits if it replays the rounds in order. It needs all listing burns and emission events, the blocks and rule of every round, the commitments and reveals at those blocks, and each version of the pack that was in use. Without all of them it cannot rebuild the ledger, and today three are hard to get. A normal node drops state after 256 blocks, so it needs an archive node. Reveals above 512 bytes are not on chain. The list of rounds is not published on chain yet. It can copy another validator's ledger, but it then trusts that validator.
+**A validator that joins late** gets the same digits if it replays the rounds in order. It needs all listing burns and emission events, the blocks and rule of every round, the commitments and reveals at those blocks, and each version of the pack that was in use. Without all of them it cannot rebuild the ledger, and today three are hard to get. A normal node drops state and events after 256 blocks, so it needs an archive node. Reveals above 512 bytes are not on chain. The list of rounds is not published on chain yet. It can copy another validator's ledger, but it then trusts that validator.
 
 ## What validators compute, and from what
 
 | Rule | Public data |
 | --- | --- |
-| Alpha burned by a listing | [`AddStakeBurn` event](https://www.bittensor.com/docs/tx/stake-burn): payer's hotkey, TAO in, alpha burned |
-| Which rule it pays for | Hash of the target pack (`pack_sha256` in every round report), published by the same key in the same transaction batch. A new hash from the same key moves its listings of that rule |
+| Alpha burned by a listing | [`AddStakeBurn` event](https://www.bittensor.com/docs/tx/stake-burn): TAO in. `AlphaBurned` event of the same call: the lister's coldkey and the alpha burned. The hotkey in `AddStakeBurn` is no proof of who paid, because the caller may name any |
+| Which rule it pays for | Name of the rule and hash of the target pack (`pack_sha256` in every round report), in a `System.remark_with_event` signed by the same coldkey in the same transaction batch. A new hash from the same key moves its listings of that rule. [The exact rule](localnet.md#how-a-listing-is-read) |
 | Minimum fee | Subnet registration cost, the target's emission split and moving price, all in chain storage |
 | Owner of a live rule | Subnet owner coldkey in chain storage |
 | Finding, order, seeds | Commit block, reveal, and a later block hash, as [today](incentive-design.md) |
-| Debt already paid | `IncentiveAlphaEmittedToMiners` event at the end of each epoch |
+| Debt already paid | `IncentiveAlphaEmittedToMiners` event at the end of each epoch, without the owner's hotkeys |
 
 Amounts are whole numbers of rao, a billionth of an alpha, so no validator needs a price feed or an opinion.
 
@@ -178,7 +178,7 @@ Amounts are whole numbers of rao, a billionth of an alpha, so no validator needs
 
 Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, and debts that become weights.
 
-**Still simulated:** the burns and the emission. The local chain keeps both in memory, one round of weights counts as one tempo, and the listing in the local node scripts is declared by the script. **Missing:** reading the two events from a real chain, the check that only the owner lists a live rule and its higher minimum fee, a market price for our alpha, and a testnet run. On a real chain a row of weights also stays until it is replaced, so a validator must send a new one every tempo or it overpays. With encrypted weights the payment lags behind, and the code does not handle that yet.
+**Real on our [local node](localnet.md):** the burn that opens a listing, its message, the registration cost behind the minimum fee, and what each epoch paid a miner. Validators read all four from the chain. **Still simulated:** in `loophole.demo` the chain keeps burns and emission in memory, and one round of weights counts as one tempo. **Missing:** the check that only the owner lists a live rule and its higher minimum fee, a market price for our alpha, and a testnet run. On a real chain a row of weights also stays until it is replaced, so a validator must send a new one every tempo or it overpays. An epoch that covers more blocks than usual also overpays a little. And if the validators that set weights hold less than half of the active stake, no miner is paid at all. With encrypted weights the payment lags behind, and the code does not handle that yet.
 
 ## Sources and assumptions
 

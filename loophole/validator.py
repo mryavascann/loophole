@@ -141,9 +141,9 @@ def covered_by(target, rule):
     return rules
 
 
-def open_listing(chain, lister, rule, tao, alpha, block=None):
+def open_listing(chain, lister, rule, tao, alpha):
     """What a team does: burn for its rule, and name the pack that validators should hold."""
-    chain.burn(lister, rule, pack_hash(rule), tao, alpha, block)
+    chain.burn(lister, rule, pack_hash(rule), tao, alpha)
 
 
 def read_ledger(chain):

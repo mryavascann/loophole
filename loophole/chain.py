@@ -33,7 +33,7 @@ class Burn:
 
 
 class Money:
-    """Listings and payouts, kept in memory. The localnet bridge uses it too, until it reads the real events."""
+    """Listings and payouts of the stand-in, kept in memory. SubtensorChain reads both from real events."""
     slot = 147_600_000_000               # alpha for miners per tempo: 41% of 360 alpha
     registration_cost = 285_996_215_426  # mainnet block 9,777,659, as in evidence/chain-snapshot.json
 

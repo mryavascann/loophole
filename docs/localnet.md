@@ -1,8 +1,8 @@
 # Loophole on a local subtensor chain
 
 `python -m loophole.demo` uses a small in-process stand-in for the chain. This page
-runs the same validator against a real subtensor node: real registration, real
-commitment extrinsics, real weight extrinsics, and values read back from chain storage.
+runs the same validator against a real subtensor node: a listing paid by a real burn, real
+registrations, commitments and weights, and miner pay read from the chain's own events.
 
 **This is a private development chain on one machine. It is not Bittensor testnet or
 mainnet, its TAO has no value, and nothing here has been deployed publicly.**
@@ -33,30 +33,94 @@ In a second terminal:
 ~/loophole-chain/venv/bin/python -m loophole.localnet_demo --json runs/localnet.json
 ```
 
-A run takes about two minutes. Every start of the node begins a new chain, and every run
-of the demo creates a new subnet, so it can be repeated on the same chain. `--pack`, `--finder` and `--copycat` choose the
-rule and the strategy files. If Ctrl+C is not available, `bash scripts/localnet/stop_node.sh`
+A run takes about four minutes. Every start of the node begins a new chain, and every run
+of the demo creates a new subnet, so it can be repeated on the same chain. `--pack`, `--finder`, `--second-finder` and `--copycat`
+choose the rule and the strategy files. If Ctrl+C is not available, `bash scripts/localnet/stop_node.sh`
 stops the node.
 
 ## What one run does
 
-1. `//Alice` registers a subnet and starts it. A validator (`//Bob`) and two miners
-   (`//Charlie`, `//Dave`) register hotkeys. The validator stakes 10 TAO and waits for the
-   validator permit the chain grants at the end of an epoch.
-2. Round 1: each miner's hotkey signs `Commitments.set_commitment` with its salted, 32-byte
-   commitment. After a window of 40 blocks, the hash of the next finalized block seeds the
-   test worlds. The miners reveal, the validator verifies and submits the weights.
-3. Round 2: the same strategy against the fixed rule. There is no finding, so the whole
-   weight goes to the subnet owner's UID. Subtensor burns miner emission assigned to it.
-4. After each round the script reads `Commitments.CommitmentOf` and
+It is the case of a customer that does not know its flaws yet.
+
+1. `//Alice` registers a subnet. A validator (`//Bob`) and three miners register hotkeys. Then the subnet
+   starts, and the validator stakes 50 TAO and waits for the validator permit the chain grants at the
+   end of an epoch.
+2. `//Team` lists its rule. One transaction buys alpha, burns it and names the rule and the pack.
+   The pack is a copy without BitMind's fix, so its hash is not the hash of the pack in this repository.
+3. Round 1: the two finders and a copycat sign `Commitments.set_commitment` with salted, 32-byte
+   commitments. After a window of 40 blocks, the hash of the next finalized block seeds the
+   test worlds. The validator verifies all three. Without a fix nobody can tell two flaws apart, so
+   the first claim is paid and the other two wait.
+4. After every epoch the validator reads what the chain paid and sends the next row, until nothing is
+   owed. What nobody is owed goes to the subnet owner's UID. Subtensor burns miner emission assigned to it.
+5. The fix arrives. The team names the new pack hash with a burn of 1 TAO. The validator judges the
+   old claims again: the second finder used another flaw and is paid, the copycat did not and gets nothing.
+6. After each round the script reads `Commitments.CommitmentOf` and
    `SubtensorModule.Weights` back and stops with an error if they differ from the round.
-
-The recorded run predates the current BitMind baseline. Its G of 1.80 compares square video with a miner that always sends 480p. Against a miner that sends what was asked, the same frames give about 3.6, and about 1.16 instead of 1.00 after the fix. The decisions and the weights do not change.
-
-It also predates listings. The scripts now declare a listing themselves, sized so that one row of weights settles it, because they do not read burns or emission from the node yet.
 
 An unedited run is in [evidence/localnet-run.txt](../evidence/localnet-run.txt), with every
 extrinsic hash in [evidence/localnet-run.json](../evidence/localnet-run.json).
+
+## How a listing is read
+
+A listing is one signed `Utility.batch_all` with exactly two calls, in this order:
+
+| Call | Why |
+| --- | --- |
+| `SubtensorModule.add_stake_burn(hotkey, netuid, amount, limit)` | Buys alpha and burns it. Any account may call it, there is no rate limit, and the least amount is the chain's minimum stake plus the swap fee. `limit` is the highest price in rao per alpha. With it the call spends everything or fails |
+| `System.remark_with_event("loophole:list:<rule>:<pack hash>")` | The message. Any account may send it. `Commitments.set_commitment` needs a hotkey registered on the subnet and keeps only the last message, and the burn is signed by a coldkey |
+
+A validator goes through the finalized blocks in order. In a block with an `AddStakeBurn` event for
+its subnet it looks at the transactions. [`loophole/burns.py`](../loophole/burns.py) has the one rule:
+anything that is not exactly this batch is only a burn. That covers a malformed message, two listings in
+one batch, a plain `batch`, and a call through a proxy or a multisig. A message without a burn, a batch
+that failed and another subnet's burn leave no event to look at. The tests run on
+[real blocks](../tests/recorded_blocks.json) recorded for each case.
+
+- **Who listed** is the coldkey in the `AlphaBurned` event. The hotkey in `AddStakeBurn` proves nothing,
+  because the caller may name anybody's.
+- **How much** is the TAO in `AddStakeBurn` and the alpha in `AlphaBurned`.
+- **The registration cost** is what the chain's own `get_network_registration_cost` returns for the state of
+  that block.
+
+## What the chain pays
+
+At the end of an epoch the chain emits `IncentiveAlphaEmittedToMiners` with an amount in rao for every
+UID. An epoch runs before the transactions of its block, so the UIDs belong to the hotkeys of the block
+before. The amounts for the subnet owner's hotkeys are left out, because the chain burns them. A debt is
+settled only with these amounts.
+
+Measured in the recorded runs and by watching single epochs of another subnet:
+
+- The miners' part is 0.41 alpha per block: 4.10 for a 10-block epoch and 49.20 for a 120-block epoch.
+  At the 360 blocks of a public network that would be 147.6. We did not measure that one.
+- In every payment the amount in the event is exactly what the miner's stake grew by in that block.
+- After a change of `tempo` one epoch covered 121 blocks, and the first finder got 0.28 alpha more than
+  it was owed. The validator knows the size of an epoch's payment only afterwards. A longer epoch overpays,
+  a shorter one leaves a rest for the next row.
+- **An epoch can pay no miner at all.** That happens when the hotkeys that set weights hold less than half
+  of the active stake. A hotkey counts as active for 13.9 epochs after its registration or its last weights:
+  1,667 blocks here, 5,000 on a public network. In an earlier run the owner's hotkey, which collects the
+  owner's 18% and sets no weights, outgrew a validator with 10 TAO in that time. The debt stayed open, as it
+  should, but nobody was paid.
+
+Weights are whole steps of 1/65535. The validator rounds a miner's part up, because a rest smaller than
+one step would never be paid. The last payment of a debt can be too high by up to two steps.
+
+A row stays until it is replaced, and the chain takes a new one every 100 blocks. So the validator first
+waits for that limit, reads what was paid meanwhile, and only then adds up the debts.
+
+## How far back a validator can read
+
+The node keeps the state of the last 256 finalized blocks, about 64 seconds here and 51 minutes at
+12 seconds per block. The SDK also needs the state of the block before, so 255 blocks back is the limit for
+burns and 254 for payments. Blocks and their transactions stay, but events are state and go away. A
+validator that asks too late gets an error and stops. It never skips a block.
+
+So a validator has to follow the chain without longer gaps, or use an archive node (the SDK takes
+`archive_endpoints`). To survive a restart without one it would have to store every burn, every epoch's
+payments, the commitments and reveals of each round, the seed block hashes and the last block it read. Our
+code keeps burns and payments in memory only.
 
 ## Three validators, one of them dishonest
 
@@ -64,13 +128,17 @@ extrinsic hash in [evidence/localnet-run.json](../evidence/localnet-run.json).
 ~/loophole-chain/venv/bin/python -m loophole.localnet_validators --json runs/localnet-validators.json
 ```
 
-This took about 13 minutes for all five cases; `--scenario one-liar` runs a single one.
+This takes about 15 minutes for all five cases; `--scenario one-liar` runs a single one.
 Each case gets a new subnet, so no validator carries over dividends from an earlier case.
 
 1. Three validators (`//Bob`, `//Eve`, `//Ferdie`) stake and get permits. Two miners commit,
    and after the seed block they publish salt and strategy on chain, in the same storage.
-2. Each validator is a separate process with its own ledger folder. It is told the subnet
-   and the block numbers, never the miners or their files. It reads commitments as of the seed
+   Before that a team lists the rule with a real burn, large enough that the debt to the finder fills an
+   epoch. The stakes are shares of the subnet's new pool, because its size depends on the chain's prices.
+   After each case the validators sell their stake, so that the next one starts at similar prices.
+2. Each validator is a separate process with its own ledger folder. It runs before the round
+   opens, because loading the packs can take longer than the node keeps a block's state. It is told the subnet and the block numbers, never the listing, the miners or their files. It
+   reads the burn from the chain's events, commitments as of the seed
    block, reveals as of the reveal block, and the seed hash from the node, and runs its own
    round. The three reports must be identical byte for byte, or the script stops.
 3. Validator 3 reaches the same decision. In the dishonest cases it is also told the copycat's
@@ -84,14 +152,16 @@ First epoch measured after all rows were in, from
 
 | Case | Liar's stake | Finder's incentive | Copycat's incentive | Liar's validator trust | Liar's dividends | Honest validators' dividends |
 | --- | --- | --- | --- | --- | --- | --- |
-| All honest | 37.3% | 100% | 0% | 1.00 | 37.3% | 62.7% |
-| One liar, whole weight | 32.3% | 100% | 0% | 0.00 | 0.0% | 100.0% |
-| One liar, half the weight | 40.5% | 100% | 0% | 0.50 | 25.5% | 74.5% |
-| Liar with most of the stake | 57.2% | 0% | 100% | 1.00 | 100.0% | 0.0% |
-| One liar, encrypted rows | 32.1% | 100% | 0% | 0.00 | 0.0% | 100.0% |
+| All honest | 35.5% | 100% | 0% | 1.00 | 35.5% | 64.5% |
+| One liar, whole weight | 35.2% | 100% | 0% | 0.00 | 0.0% | 100.0% |
+| One liar, half the weight | 33.2% | 100% | 0% | 0.50 | 19.9% | 80.1% |
+| Liar with most of the stake | 60.4% | 0% | 100% | 1.00 | 100.0% | 0.0% |
+| One liar, encrypted rows (earlier version) | 32.1% | 100% | 0% | 0.00 | 0.0% | 100.0% |
 
 Stake is the share of the three validators' alpha at that epoch. The JSON file has ten
-epochs per case and every extrinsic hash.
+epochs per case and every extrinsic hash. The last row is from an
+[earlier version](../evidence/localnet-validators-earlier.txt) of this code, commit `bbfbbe4`, in which the
+script declared the listing. It was not repeated with the present code.
 
 - **A lying minority moves nothing.** The copycat's incentive is 0 and the finder keeps all of
   it. A validator that gives its whole weight to the copycat also earns no dividends.
@@ -104,8 +174,8 @@ epochs per case and every extrinsic hash.
   from the chain data and see that the row is wrong, but the chain does not act on that.
 
 In the encrypted case commit-reveal was turned back on before the validators submitted, so each
-row was encrypted until the chain opened it with a public drand pulse. The node needs
-internet access for that. It hides rows while they could be copied; this run shows that it
+row was encrypted until the chain opened it with a public drand pulse. Encrypted weights need
+a node that can reach the public drand service, or no row is ever opened. It hides rows while they could be copied; this run shows that it
 works with our rounds, not that it stops weight copying.
 
 Not shown: validators run by different people, validators that disagree by accident, and
@@ -117,6 +187,8 @@ strategies need the HTTP path that `loophole.validator` already has.
 | On the chain | Still local |
 | --- | --- |
 | Subnet, UIDs, stake and validator permit | One operator runs all accounts |
+| The listing: alpha bought and burned, rule and pack hash named, all signed by the lister | The packs themselves, and which rule a round is about |
+| What an epoch pays each miner | The debts that follow from it |
 | Commitments, signed by each miner's hotkey | Reveals: in memory in `localnet_demo`, on chain in `localnet_validators` |
 | Block numbers and the block hash that seeds a round | Verification and the ledger of past findings run off chain, as validators do |
 | Weights, signed by each validator's hotkey | `localnet_demo` has a single validator; consensus is tested in `localnet_validators` |
@@ -128,11 +200,13 @@ strategies need the HTTP path that `loophole.validator` already has.
 | `commit_reveal_weights_enabled` | off (default on) | subnet owner | The weights can be read back at once instead of after a drand reveal |
 | `min_allowed_weights` | 1 (default 1024) | subnet owner | A round pays one winner, or burns |
 | `network_rate_limit` | 0 (default 7200 blocks) | root | A second run can create its own subnet |
+| `lock_reduction_interval` | 1 while the subnet registers, then the default 100800 blocks again | root | Every registration doubles the price of the next. A second run costs the same as the first |
+| `tempo` | 120 in `localnet_demo` (10 in this build) | root | The weights rate limit is 100 blocks. Every epoch gets its own row, as with the 360 blocks of a public network |
 | `admin_freeze_window` | 0 (default 10 blocks) | root | With 10-block epochs the owner would otherwise be locked out of settings |
 
 The fast runtime makes blocks every 0.25 seconds instead of 12 and epochs 10 blocks long
 instead of 360. The weights rate limit keeps its default, which is why the script waits
-before it submits. On a public network the two root settings are not ours to change, and
+before it submits. On a public network the root settings are not ours to change, and
 commit-reveal should stay on.
 
 ## Notes for reading the output
@@ -140,11 +214,12 @@ commit-reveal should stay on.
 - `burned_register ... not included, sending again` is expected. The SDK sends registrations
   only in encrypted form, for one coming block author, and they live for 8 blocks. At
   0.25 seconds per block that is 2 seconds, and some expire. The script sends them again.
-- Alice also sends the second and third validator 1,000 TAO each, to pay for their stake.
+- Alice also sends the team and the second and third validator 1,000 TAO each, and one finder 10.
 - `set_mechanism_weights` is the call SDK v11 uses for `SetWeights`.
 - The SDK leaves zero weights out of the row, so the copycat's 0 appears as an absent UID.
 - The node discards state older than 256 blocks, about a minute. The commitments and
-  weights are therefore read back right after each round. The extrinsics stay in the blocks.
+  weights are therefore read back right after each round. See
+  [how far back a validator can read](#how-far-back-a-validator-can-read).
 - `scripts/localnet/start_node.sh` adds the fourth genesis authority to the three that
   upstream `scripts/localnet.sh` starts. Without it the SDK sometimes refuses to encrypt.
 

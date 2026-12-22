@@ -1,4 +1,4 @@
-"""Commit, reveal, verify and set weights on a local subtensor node.
+"""One customer on a local subtensor node: a real burn lists a rule, and the chain pays who broke it.
 
     python -m loophole.localnet_demo
 
@@ -7,16 +7,24 @@ keys, so it refuses any endpoint that is not on this machine.
 """
 
 import argparse
+from contextlib import contextmanager
+from dataclasses import asdict
 from importlib.metadata import version
 import json
 from pathlib import Path
 import secrets
+import shutil
 from types import SimpleNamespace
+from unittest.mock import patch
 from urllib.parse import urlparse
 
+from .budget import ALPHA, TAO, minimum_fee
 from .chain import SALT_BYTES, commitment
-from .subtensor_chain import ChainRound, SubtensorChain
-from .validator import PACKS, open_listing
+from .packs import fingerprint, load
+from .subtensor_chain import COST, ChainRound, SubtensorChain
+from .validator import FINGERPRINTS, PACKS, owed, pack_hash, pay
+
+TEMPO = 120  # blocks per epoch. The weights rate limit is 100, so every epoch can get its own row, as on mainnet.
 
 
 def dev_wallet(coldkey, hotkey):
@@ -46,7 +54,7 @@ def register(chain, wallet, attempts=20):
     raise RuntimeError("registration was never included")
 
 
-def create_subnet(chain, owner):
+def create_subnet(chain, owner, tempo=None, tao=10):
     """Register a subnet, its validator and its miners. Returns every setting we changed."""
     bt, sub = chain.bt, chain.sub
     if sub.query(bt.storage.Sudo.Key) != owner.coldkey.ss58_address:
@@ -57,44 +65,117 @@ def create_subnet(chain, owner):
         chain.record(label, wallet.coldkey.ss58_address, result)
         return result
 
-    # Chain-wide limits that would otherwise make a second run wait for hours.
-    admin = bt.calls.AdminUtils
-    root_settings = {"network_rate_limit": admin.sudo_set_network_rate_limit(rate_limit=0),
-                     "admin_freeze_window": admin.sudo_set_admin_freeze_window(window=0)}
-    for name, call in root_settings.items():
-        call = bt.calls.Sudo.sudo(call=sub.compose(call))
-        chain.record(f"sudo {name}=0", owner.coldkey.ss58_address, sub.submit_call(call, owner))
+    admin, root_settings = bt.calls.AdminUtils, {}
 
-    chain.netuid = execute("register_network", bt.RegisterSubnet(), owner).data["netuid"]
+    def as_root(name, value, call):
+        call = bt.calls.Sudo.sudo(call=sub.compose(call))
+        chain.record(f"sudo {name}={value}", owner.coldkey.ss58_address, sub.submit_call(call, owner))
+        root_settings[name] = value
+
+    # Chain-wide limits that would otherwise make a second run wait for hours.
+    as_root("network_rate_limit", 0, admin.sudo_set_network_rate_limit(rate_limit=0))
+    as_root("admin_freeze_window", 0, admin.sudo_set_admin_freeze_window(window=0))
+    # Every registration doubles the price of the next one. Let it fall to its minimum first, so that a
+    # repeated run costs the same, then put the interval back: the fee of a listing follows this price.
+    interval = chain.query("NetworkLockReductionInterval")
+    for value in (1, interval):
+        as_root("lock_reduction_interval", value, admin.sudo_set_lock_reduction_interval(interval=value))
+        if value == 1:
+            netuid = execute("register_network", bt.RegisterSubnet(), owner).data["netuid"]
+    chain.netuid = netuid
     owner_settings = {"commit_reveal_weights_enabled": False, "min_allowed_weights": 1}
     for name, value in owner_settings.items():
         execute(f"owner {name}={int(value)}",
                 bt.SetHyperparameter(netuid=chain.netuid, name=name, value=value), owner)
-    execute("start_call", bt.StartCall(netuid=chain.netuid), owner)
     for wallet in (chain.validator, *chain.miners.values()):
         register(chain, wallet)
-    execute("add_stake 10 TAO", bt.AddStake(hotkey_ss58=chain.validator.hotkey.ss58_address,
-                                             netuid=chain.netuid, amount_tao=10), chain.validator)
+    # Emission starts here, and with it the owner's cut. The owner sets no weights, but its hotkey counts as
+    # active for its first 14 epochs. If it holds more stake than the validators by then, an epoch pays no
+    # miner. So the validator stakes right after.
+    execute("start_call", bt.StartCall(netuid=chain.netuid), owner)
+    execute(f"add_stake {tao} TAO", bt.AddStake(hotkey_ss58=chain.validator.hotkey.ss58_address,
+                                                netuid=chain.netuid, amount_tao=tao,
+                                                rate_tolerance=0.9), chain.validator)
     chain.wait_for_permit()
-    return {"root": dict.fromkeys(root_settings, 0), "owner": owner_settings}
+    if tempo:
+        as_root("tempo", tempo, admin.sudo_set_tempo(netuid=netuid, tempo=tempo))
+    root_settings["lock_reduction_interval"] = f"1 while the subnet registers, then {interval} again"
+    return {"root": root_settings, "owner": owner_settings}
 
 
-def declare_listing(chain, rule):
-    """A listing that no extrinsic paid for. Its first two findings are worth exactly one row of weights.
-
-    Block 0, so that validators in separate processes agree on it without reading an event.
-    """
-    open_listing(chain, "localnet-script", rule, tao=15 * 10**9, alpha=chain.slot * 5 // 3, block=0)
+def fund(chain, owner, wallet, tao):
+    chain.record(f"transfer {tao} TAO", owner.coldkey.ss58_address, chain.sub.execute(
+        chain.bt.Transfer(dest_ss58=wallet.coldkey.ss58_address, amount_tao=tao), owner))
 
 
-def play(chain, round_id, pack, files, names, window):
-    """One full round, then compare what the chain stores with what the validator meant."""
-    print(f"\n{round_id}: rule {pack}, "
-          + ", ".join(f"{names[key]} = {path.name}" for key, path in files.items()))
-    audit = ChainRound(chain, round_id, pack, window)
+def open_real_listing(chain, team, rule, alpha=0):
+    """Burn a tenth more than the minimum fee at this moment, or what buys `alpha` rao if that is more."""
+    chain.advance()
+    fee = minimum_fee(chain.sub.runtime(COST, [], block=chain.block)) * 11 // 10
+    tao, pool = chain.query("SubnetTAO", chain.netuid), chain.query("SubnetAlphaIn", chain.netuid)
+    return burn(chain, team, rule, pack_hash(rule), max(fee, tao * alpha // (pool - alpha)))
+
+
+def burn(chain, team, rule, pack_sha256, tao):
+    entry = chain.list_rule(team, rule, pack_sha256, tao)
+    chain.advance(entry["block"])
+    found = chain.burns[-1]
+    if (found.block, found.index) != (entry["block"], entry["index"]):
+        raise RuntimeError("the burn cannot be read back as a listing")
+    print(f"    {found.tao / TAO:,.2f} TAO bought and burned {found.alpha / ALPHA:,.2f} alpha, "
+          f"for {rule}, pack {pack_sha256[:12]}")
+    return found
+
+
+def without_fix(rule, folder):
+    """The same pack before anybody knows a fix. Its files differ, so its hash does too."""
+    ignore = shutil.ignore_patterns("after", "__pycache__")
+    shutil.copytree(Path(PACKS[rule].__file__).parent, folder, ignore=ignore)
+    with (folder / "pack.py").open("a", encoding="utf-8", newline="\n") as file:
+        file.write(f"\n\n# No fix is known yet.\nRULES, FLAWS, EXAMPLES = {{{rule!r}: None}}, {{}}, {{}}\n")
+    return load(folder)
+
+
+@contextmanager
+def holding(pack, rule):
+    """Judge with this version of the pack."""
+    with patch.dict(PACKS, {rule: pack}), patch.dict(FINGERPRINTS, {rule: fingerprint(Path(pack.__file__).parent)}):
+        yield
+
+
+def show(report, names):
+    for row in report["findings"]:
+        print(f"  {names[row['hotkey']]:<9} uid {row['uid']}  G {row['median']:.2f}  {row['decision']}: {row['reason']}")
+    for row in [*report["settled"], *report["findings"]]:
+        for award in row["awards"]:
+            print(f"  {names[row['hotkey']]:<9} is owed {award['rao'] / ALPHA:,.6f} alpha for: {award['flaw']}")
+
+
+def check_storage(chain, report, digests, names):
+    """Compare what the chain stores with what the validator meant."""
+    stored = {key: chain.read_commitment(key) for key in digests}
+    print("  read back from chain storage:")
+    for key, (block, digest) in stored.items():
+        print(f"    CommitmentOf[{chain.netuid}, {names[key]}] = {digest} (block {block})")
+    row, uids = chain.read_weights(), chain.uids
+    print(f"    Weights[{chain.netuid}, validator] = {row}  (uid, u16)")
+    if {key: digest for key, (_, digest) in stored.items()} != digests or \
+            {uid for uid, weight in row if weight} != {uids[key] for key, weight in report["weights"].items() if weight}:
+        raise RuntimeError("chain storage does not match the round")
+    return {"round_id": report["round_id"], "rule": report["pack"], "pack_sha256": report["pack_sha256"],
+            "seed_block": report["block"], "seed_block_hash": "0x" + report["block_hash"],
+            "findings": [{k: r.get(k) for k in ("hotkey", "uid", "block", "commitment", "median", "lower_bound",
+                                                "decision", "reason", "awards")} for r in report["findings"]],
+            "settled": report["settled"], "slot": report["slot"], "intended_weights": report["weights"],
+            "stored_commitments": {k: {"block": b, "digest": d} for k, (b, d) in stored.items()},
+            "stored_weights": row}
+
+
+def play(chain, round_id, rule, files, names, window):
+    """One full round: commit, seed block, reveal, verify, set weights."""
+    audit = ChainRound(chain, round_id, rule, window)
     print(f"  commit window is blocks {chain.block + 1} to {audit.deadline}")
-    secret = {key: (secrets.token_bytes(SALT_BYTES), path.read_bytes())
-              for key, path in files.items()}
+    secret = {key: (secrets.token_bytes(SALT_BYTES), path.read_bytes()) for key, path in files.items()}
     digests = {key: commitment(key, *pair) for key, pair in secret.items()}
     for key, digest in digests.items():
         audit.commit(key, digest)
@@ -102,30 +183,31 @@ def play(chain, round_id, pack, files, names, window):
     print(f"  seed block {chain.block}  0x{chain.block_hash}")
     for key, pair in secret.items():
         audit.reveal(key, *pair)
-    report = audit.finish()
-    for row in report["findings"]:
-        print(f"  {names[row['hotkey']]:<8} uid {row['uid']}  G {row['median']:.2f}  "
-              f"{row['decision']}: {row['reason']}")
+    report = audit.finish(on_report=lambda report: show(report, names))
+    return check_storage(chain, report, digests, names)
 
-    print("  read back from chain storage:")
-    stored = {key: chain.read_commitment(key) for key in files}
-    for key, (block, digest) in stored.items():
-        print(f"    CommitmentOf[{chain.netuid}, {names[key]}] = {digest} (block {block})")
-    row = chain.read_weights()
-    print(f"    Weights[{chain.netuid}, validator] = {row}  (uid, u16)")
-    uids = chain.uids
-    paid = {uid for uid, weight in row if weight}
-    if {k: digest for k, (_, digest) in stored.items()} != digests or \
-            paid != {uids[key] for key, weight in report["weights"].items() if weight}:
-        raise RuntimeError("chain storage does not match the round")
-    return {"round_id": round_id, "rule": pack, "seed_block": report["block"],
-            "seed_block_hash": "0x" + report["block_hash"],
-            "findings": [{k: r.get(k) for k in ("hotkey", "uid", "block", "commitment", "median",
-                                                "lower_bound", "decision", "reason")}
-                         for r in report["findings"]],
-            "intended_weights": report["weights"],
-            "stored_commitments": {k: {"block": b, "digest": d} for k, (b, d) in stored.items()},
-            "stored_weights": row}
+
+def pay_debts(chain, names):
+    """Wait for the chain to pay, one epoch at a time, and send the next row until nothing is owed."""
+    epochs = []
+    while debts := owed(chain):
+        before, patience = len(chain.payouts), chain.block + 4 * TEMPO
+        while len(chain.payouts) == before:
+            if chain.advance() > patience:
+                raise RuntimeError("no epoch paid a miner. Does the validator hold most of the stake?")
+        chain.wait_for_weights()
+        for block, paid in chain.payouts[before:]:
+            for key, rao in paid.items():
+                grew = chain.query("TotalHotkeyAlpha", key, chain.netuid, block=block) \
+                    - chain.query("TotalHotkeyAlpha", key, chain.netuid, block=block - 1)
+                print(f"  epoch at block {block} paid {names[key]} {rao / ALPHA:,.6f} alpha, "
+                      f"its stake grew by {grew / ALPHA:,.6f}")
+                epochs.append({"block": block, "hotkey": key, "paid_rao": rao, "stake_grew_rao": grew,
+                               "owed_before": debts})
+        pay(chain)
+        print(f"  still owed {sum(rao for _, rao in owed(chain)) / ALPHA:,.6f} alpha, "
+              f"weights are now {chain.read_weights()}")
+    return epochs
 
 
 def describe_node(chain, endpoint):
@@ -143,49 +225,72 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--endpoint", default="ws://127.0.0.1:9944")
-    parser.add_argument("--pack", default="bitmind_before_fix", choices=sorted(PACKS))
-    parser.add_argument("--finder", type=Path, default=Path("strategies/square_video.json"))
+    parser.add_argument("--pack", default="bitmind_before_fix",
+                        choices=sorted(rule for rule, pack in PACKS.items() if pack.RULES[rule]),
+                        help="a rule with a known fix, which is hidden at first")
+    parser.add_argument("--finder", type=Path, default=Path("strategies/always_480p.json"))
+    parser.add_argument("--second-finder", type=Path, default=Path("strategies/square_video.json"),
+                        help="should use another flaw")
     parser.add_argument("--copycat", type=Path, default=Path("strategies/square_video_copy.json"))
-    parser.add_argument("--burn-pack", default="bitmind_after_fix", choices=sorted(PACKS),
-                        help="second round, expected to end without a finding")
     parser.add_argument("--window", type=int, default=40, help="commit window in blocks")
     parser.add_argument("--json", type=Path, help="also write the result here")
     args = parser.parse_args()
     if urlparse(args.endpoint).hostname not in ("127.0.0.1", "localhost", "::1"):
         parser.error("development keys are only for a node on this machine")
 
-    owner = dev_wallet("//Alice", "//Alice//loophole")
+    owner, team = dev_wallet("//Alice", "//Alice//loophole"), dev_wallet("//Team", "//Team//loophole")
     validator = dev_wallet("//Bob", "//Bob//loophole")
-    finder = dev_wallet("//Charlie", "//Charlie//loophole")
-    copycat = dev_wallet("//Dave", "//Dave//loophole")
-    chain = SubtensorChain(args.endpoint, None, validator, [finder, copycat])
+    miners = {"finder-1": dev_wallet("//Charlie", "//Charlie//loophole"),
+              "finder-2": dev_wallet("//Eve", "//Eve//loophole"),
+              "copycat": dev_wallet("//Dave", "//Dave//loophole")}
+    chain = SubtensorChain(args.endpoint, None, validator, miners.values())
     node = describe_node(chain, args.endpoint)
 
     print("\nSubnet setup")
-    settings = create_subnet(chain, owner)
+    for wallet, tao in ((team, 1000), (miners["finder-2"], 10)):
+        fund(chain, owner, wallet, tao)
+    settings = create_subnet(chain, owner, tempo=TEMPO, tao=50)
     # Every fresh chain has the same genesis and netuids, so name the folder by a block hash.
     chain.root = Path("runs") / f"localnet-{chain.extrinsics[0]['block_hash'][2:14]}"
     chain.root.mkdir(parents=True)
-    finder, copycat = finder.hotkey.ss58_address, copycat.hotkey.ss58_address
+    miners = {name: wallet.hotkey.ss58_address for name, wallet in miners.items()}
     names = {owner.hotkey.ss58_address: "owner", validator.hotkey.ss58_address: "validator",
-             finder: "finder", copycat: "copycat"}
+             **{key: name for name, key in miners.items()}}
     accounts = {name: {"uid": chain.uid(key), "hotkey": key} for key, name in names.items()}
     print(f"  netuid {chain.netuid}")
     for name, account in accounts.items():
         print(f"  {name:<9} uid {account['uid']}  {account['hotkey']}")
+    print(f"  {'team':<9} no uid {team.coldkey.ss58_address}")
 
-    for rule in {args.pack: None, args.burn_pack: None}:
-        declare_listing(chain, rule)
-    print("  listings are declared by this script, no alpha was burned for them")
-    rounds = [play(chain, "round-1", args.pack,
-                   {finder: args.finder, copycat: args.copycat}, names, args.window),
-              play(chain, "round-2", args.burn_pack, {finder: args.finder}, names, args.window)]
+    files = dict(zip(miners.values(), (args.finder, args.second_finder, args.copycat)))
+    unfixed = without_fix(args.pack, (chain.root / f"{args.pack}_unfixed").resolve())
+    with holding(unfixed, args.pack):
+        print(f"\nThe team lists its rule {args.pack}. No fix is known, so the pack has none")
+        open_real_listing(chain, team, args.pack)
+        print("\nround-1: " + ", ".join(f"{names[key]} = {path.name}" for key, path in files.items()))
+        rounds = [play(chain, "round-1", args.pack, files, names, args.window)]
+        epochs = pay_debts(chain, names)
+
+    print("\nThe team has a fix. The pack that holds it has a new hash, named with a burn of 1 TAO")
+    burn(chain, team, args.pack, pack_hash(args.pack), TAO)
+    fixed = PACKS[args.pack].RULES[args.pack]
+    print(f"\nround-2: no new claims, the old ones are judged again with {fixed}")
+    chain.wait_for_weights()
+    report = ChainRound(chain, "round-2", fixed, 0).finish(on_report=lambda report: show(report, names))
+    rounds.append(check_storage(chain, report, {}, names))
+    epochs += pay_debts(chain, names)
+
+    burned = sum(burn.alpha for burn in chain.burns)
+    paid = {name: sum(pay.get(key, 0) for _, pay in chain.payouts) for name, key in miners.items()}
+    print(f"\nThe team burned {burned / ALPHA:,.6f} alpha. The chain paid "
+          + ", ".join(f"{name} {rao / ALPHA:,.6f}" for name, rao in paid.items())
+          + f". Together {sum(paid.values()) / burned:.1%} of the burn.")
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(
-            {"node": node, "netuid": chain.netuid, "changed_settings": settings,
-             "accounts": accounts, "rounds": rounds, "extrinsics": chain.extrinsics},
-            indent=2) + "\n", encoding="utf-8")
+            {"node": node, "netuid": chain.netuid, "changed_settings": settings, "accounts": accounts,
+             "burns": [asdict(burn) for burn in chain.burns], "rounds": rounds, "epochs": epochs,
+             "paid_rao": paid, "extrinsics": chain.extrinsics}, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

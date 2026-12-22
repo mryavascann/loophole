@@ -1,20 +1,14 @@
 """A validator that only reads the chain must reach the decision of one that took part."""
 
-from contextlib import redirect_stdout
-import io
 from pathlib import Path
 import shutil
-from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import OWNER, Chain, commitment
-from loophole.localnet_demo import declare_listing
 from loophole.localnet_validators import ObservedRound
 from loophole.selfaudit import versions
-from loophole.subtensor_chain import SubtensorChain
-from loophole.validator import owed
+from loophole.validator import open_listing, owed
 from targets.bitmind_sn34 import pack as bitmind
 
 RULE = "bitmind_before_fix"
@@ -32,13 +26,12 @@ class StoredChain(Chain):
         self.history = history
         self.miners = dict.fromkeys(history)
         self.uids = {OWNER: 0, **{key: uid for uid, key in enumerate(history, 1)}}
-        self.sub = self
 
     def advance(self, to=None):
         self.block = to
         self._hash = f"{to:064x}"
 
-    def wait_for_block(self, block):
+    def wait_final(self, block):
         pass
 
     def read_commitment(self, key, block):
@@ -51,11 +44,14 @@ def digest(key, data):
 
 
 class ObservedRoundTests(unittest.TestCase):
+    def list(self, chain):
+        open_listing(chain, "team", RULE, 15 * 10**9, chain.slot * 5 // 3)  # one row settles two findings
+
     def play(self, history):
         root = Path(f"test-{uuid4().hex}")
         self.addCleanup(shutil.rmtree, root)
         chain = StoredChain(root, history)
-        declare_listing(chain, RULE)
+        self.list(chain)
         report = ObservedRound(chain, "r", RULE, SEED, REVEAL).finish()
         return {row["hotkey"]: row["decision"] for row in report["findings"]}, report["weights"]
 
@@ -96,7 +92,7 @@ class ObservedRoundTests(unittest.TestCase):
         def validator(name, chain=None):
             mine = StoredChain(folder / name, history)
             if chain is None:
-                declare_listing(mine, RULE)
+                self.list(mine)
                 mine.burn("other team", RULE, mine.burns[0].pack_sha256, 15 * 10**9, 10**12 + 7, block=100)
             else:
                 mine.burns, mine.payouts = list(reversed(chain.burns)), list(chain.payouts)
@@ -123,35 +119,6 @@ class ObservedRoundTests(unittest.TestCase):
         self.assertIn("waiting", [key for key, _ in owed(first)])
         self.assertEqual(state(late), state(first))
         self.assertEqual(state(restarted), state(first))
-
-
-class LocalnetBridge(unittest.TestCase):
-    """What the node scripts add for listings, without a node."""
-
-    def test_the_declared_listing_is_settled_by_one_row(self):
-        chain = StoredChain(Path(f"test-{uuid4().hex}"), {
-            "finder": [(10, digest("finder", FINDING)), (60, SALT + FINDING), (110, digest("finder", FINDING)),
-                       (160, SALT + FINDING)]})
-        self.addCleanup(shutil.rmtree, chain.root)
-        declare_listing(chain, RULE)
-        first = ObservedRound(chain, "r1", RULE, 50, 90).finish()
-        second = ObservedRound(chain, "r2", "bitmind_after_fix", 150, 190).finish()
-        self.assertEqual(first["weights"], {OWNER: 0.0, "finder": 1.0})
-        self.assertEqual(second["weights"], {OWNER: 1.0, "finder": 0.0})
-        self.assertEqual(second["findings"][0]["reason"], "no real gain: lower bound below 1.2")
-
-    def test_the_bridge_counts_a_submitted_row_as_one_tempo(self):
-        bt = SimpleNamespace(SetWeights=lambda **intent: intent)
-        sub = SimpleNamespace(block=9, execute=lambda intent, wallet: intent)
-        with patch.object(SubtensorChain, "__init__", lambda self: super(SubtensorChain, self).__init__()):
-            chain = SubtensorChain()
-        chain.bt, chain.sub, chain.netuid = bt, sub, 1
-        chain.validator = SimpleNamespace(hotkey=SimpleNamespace(ss58_address="v"))
-        with (patch.object(SubtensorChain, "uids", {OWNER: 0, "a": 1}), patch.object(SubtensorChain, "validator_uid", 0),
-              patch.object(chain, "query", lambda item, *_: {"LastUpdate": [0]}.get(item, 0)),
-              patch.object(chain, "record", lambda *_: {"block": 7}), redirect_stdout(io.StringIO())):
-            chain.set_weights(1, {OWNER: 0.75, "a": 0.25})
-        self.assertEqual(chain.payouts, [(7, {"a": chain.slot // 4})])
 
 
 if __name__ == "__main__":
