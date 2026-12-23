@@ -156,6 +156,11 @@ def _save(path, data):
     temporary.replace(path)
 
 
+def knowledge(target, pack_sha256):
+    """What decides whether old claims need a new look: the pack, and the fixes it names."""
+    return sha256(repr((pack_sha256, target.RULES, getattr(target, "FLAWS", {}))).encode()).hexdigest()
+
+
 def covered_by(target, rule):
     """The rules whose listing pays for `rule`: itself, and every earlier version that its fixes lead to it."""
     rules = {rule}
@@ -229,21 +234,26 @@ class Round:
             raise ValueError("reveal does not match the commitment")
         self.reveals[key] = data
 
+    def version(self):
+        """The pack that judges this round, and its hash."""
+        return PACKS.get(self.pack), pack_hash(self.pack)
+
+    def burns(self):
+        """The burns that count in this round."""
+        return self.chain.burns
+
     def finish(self, on_report=None, submit=True):
         """Judge the round. A validator that catches up on old rounds passes submit=False."""
         if self.phase != "reveal":
             raise ValueError("round is not in reveal phase")
         chain = self.chain
-        target = PACKS.get(self.pack)
+        target, pack_sha256 = self.version()
         if target is None:
             raise ValueError("unknown target pack")
-        pack_sha256 = pack_hash(self.pack)
         runner = target.Runner(self.round_id, chain.block_hash, self.pack)
         ledger = read_ledger(chain)
-        budget, rules, uids = Budget(chain.burns, ledger), covered_by(target, self.pack), chain.uids
-        # What decides whether old claims need a new look: the pack, and the fixes it names.
-        knowledge = sha256(repr((pack_sha256, target.RULES, getattr(target, "FLAWS", {}))).encode()).hexdigest()
-        flaws = Attribution(target, (self.round_id, chain.block_hash), ledger, knowledge)
+        budget, rules, uids = Budget(self.burns(), ledger), covered_by(target, self.pack), chain.uids
+        flaws = Attribution(target, (self.round_id, chain.block_hash), ledger, knowledge(target, pack_sha256))
 
         # Older claims first, so that nobody can be paid now for a flaw that an earlier claim showed.
         budget.at(min((block for block, _ in chain.commitments.values()), default=chain.block))
