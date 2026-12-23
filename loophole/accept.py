@@ -34,7 +34,7 @@ NAME = re.compile("[A-Za-z0-9_-]{1,64}")
 
 
 def example(folder):
-    """The targets of our example team, with every rule name that they use."""
+    """The targets that need no vote, with every rule name that they use."""
     return story(folder) | {"taoshi": [accept(taoshi)]}  # `story` makes a version of this one for the key of that team
 
 
@@ -73,7 +73,7 @@ def check_list(path, rows, run=Cell):
     with TemporaryDirectory(ignore_cleanup_errors=True) as copies:
         ours = example(copies)
         for target in targets.keys() & ours.keys():
-            raise ValueError(f"{target} is a target of our example team")
+            raise ValueError(f"{target} is a target of ours")
         check_targets(ours | targets)
 
 

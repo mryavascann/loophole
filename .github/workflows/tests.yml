@@ -27,6 +27,11 @@ jobs:
         uses: ./
         with:
           pack: targets/bitmind_sn34
+      - name: The same scan of the rule by which we pay miners, as it is in this commit
+        if: runner.os == 'Linux'
+        run: |
+          cp -r targets/loophole_payout own_rule
+          python -m loophole.scan own_rule $(for name in budget chain live validator; do echo "--with loophole/$name.py=v3/$name.py"; done)
       - name: Every pack gives the same digits on this machine
         shell: bash
         run: python scripts/digits.py | diff --strip-trailing-cr evidence/digits.txt -

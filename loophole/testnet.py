@@ -38,7 +38,7 @@ from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, embargo_of, 
 from .localnet_demo import dev_wallet
 from .packs import fingerprint, load, privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
-from .story import story
+from .story import OWN_RULE, story
 from .subtensor_chain import COST, PRICE, SubtensorChain
 from .validator import Attribution, _save, is_move
 from .votes import Approved, Outdated, ballot
@@ -52,7 +52,10 @@ HOTKEYS = {"validator-1": "loophole-owner", "validator-2": "loophole-validator",
 TEAM = "loophole-team"  # the example customer
 PRIVATE = "private"
 PRIVATE_RULE = "taoshi_before_fix"  # plays a rule that is live, so its team reads every finding first
-VERSIONS = ("first_draft", "any_frame", "with_fix", PRIVATE)
+OWN = "own"  # the rule by which this subnet pays its miners. We list it ourselves, so there is always one to search
+NAMES = {"bitmind": ("first_draft", "any_frame", "with_fix"), "loophole": (OWN,), "taoshi": (PRIVATE,)}  # by target
+VERSIONS = [name for names in NAMES.values() for name in names]
+RULES = {PRIVATE: PRIVATE_RULE, OWN: OWN_RULE}  # the others are versions of RULE
 TEAM_KEY = Path("runs/testnet-team-key.json")  # the secret half, for `read`
 SETTINGS = {"tempo": ("Tempo", CYCLE), "min_allowed_weights": ("MinAllowedWeights", 1),
             # A row follows from public data, so there is nothing to hide, and hidden rows would pay a tempo late.
@@ -203,6 +206,7 @@ class Setup:
         for payer in dict.fromkeys(step.payer for step in later):
             yield self.funding(payer, [step for step in later if step.payer == payer])
         yield from later
+        yield self.listing(OWN)
 
     def on_subnet(self, read):
         return lambda: self.chain.netuid is not None and read()
@@ -227,14 +231,13 @@ class Setup:
                     self.on_subnet(lambda: self.chain.uid(key) is not None), lambda: self.register_hotkey(name))
 
     def listing(self, name):
-        team = self.wallets[TEAM]
-        rule = PRIVATE_RULE if name == PRIVATE else RULE
-        lister = team.coldkeypub.ss58_address
-        return Step(f"list {rule} with the pack {name}", TEAM, lambda: burn_for(self.chain, lister, rule)[0],
+        wallet, payer = (self.owner, HOTKEYS["validator-1"]) if name == OWN else (self.wallets[TEAM], TEAM)
+        rule, lister = RULES.get(name, RULE), wallet.coldkeypub.ss58_address
+        return Step(f"list {rule} with the pack {name}", payer, lambda: burn_for(self.chain, lister, rule)[0],
                     # The hash too: without its record `up` may have built another pack, which no listing names yet.
                     self.on_subnet(lambda: any((burn.lister, burn.rule, burn.pack_sha256) == (lister, *self.args.listed[name])
                                                for burn in self.chain.burns)),
-                    lambda: self.chain.list_rule(team, *self.args.listed[name], burn_for(self.chain, lister, rule)[0]))
+                    lambda: self.chain.list_rule(wallet, *self.args.listed[name], burn_for(self.chain, lister, rule)[0]))
 
     def stake(self, name):
         wallet, chain = self.wallets[name], self.chain
@@ -600,7 +603,7 @@ def pack_to_list(args):
         return args.listed[args.pack]
     folder = Path(args.pack)
     if not (folder / "pack.py").is_file():
-        raise SystemExit(f"no pack.py in {folder}. The packs of our example team are {', '.join(args.listed)}")
+        raise SystemExit(f"no pack.py in {folder}. Our own packs are {', '.join(args.listed)}")
     if args.rule not in (rules := load(folder).RULES):
         raise SystemExit(f"--rule has to name the rule that the listing is for: {', '.join(rules)}")
     return args.rule, fingerprint(folder)
@@ -683,7 +686,7 @@ def main(argv=None):
     command.add_argument("--rule", required=True, help="the rule that the file is for")
     command.add_argument("--anyway", action="store_true", help="send a file that this command would hold back")
     command = commands.add_parser("list")
-    command.add_argument("pack", help=f"a folder with your own pack, or one of our example team: {', '.join(VERSIONS)}")
+    command.add_argument("pack", help=f"a folder with your own pack, or one of ours: {', '.join(VERSIONS)}")
     command.add_argument("--rule", help="for your own pack: the rule that the listing is for")
     command.add_argument("--tao", type=float, help="how much to burn, by default the least that works")
     command = commands.add_parser("read")
@@ -711,9 +714,8 @@ def main(argv=None):
     def accept(record):
         # Each command has its own copies, or `submit` would replace the files of a running validator.
         ours = story((root / f"packs-{args.command}").resolve(), record.get("team_key"), record.get("embargo"), Cell)
-        private = ours.get("taoshi", [])
-        args.listed = {name: (PRIVATE_RULE if name == PRIVATE else RULE, version.digest)
-                       for name, version in zip(VERSIONS, ours["bitmind"] + private)}
+        args.listed = {name: (RULES.get(name, RULE), version.digest) for target, names in NAMES.items()
+                       for name, version in zip(names, ours.get(target, ()))}
         args.approved = Approved(args.accepted, since, partial(Cell, needs=() if args.without_walls else KERNEL), ours)
         args.walls = [wall for versions in ours.values() for version in versions for wall in getattr(version.pack, "WALLS", ())]
         if args.approved.rows and not args.without_walls:  # tried with a pack of our own, before validators approve another
@@ -722,7 +724,7 @@ def main(argv=None):
             except NoWalls as error:
                 raise SystemExit(f"{error}. Or put --without-walls before the command, if no key of value is on this machine") from None
         if both := ours.keys() & {row.get("target") for row in args.approved.rows}:
-            raise SystemExit(f"{args.accepted} uses a name of our example team: {', '.join(both)}")
+            raise SystemExit(f"{args.accepted} uses a name of ours: {', '.join(both)}")
         if set(record.get("packs", ())) - {version.digest for versions in ours.values() for version in versions}:
             raise SystemExit(f"the packs in this checkout are not those that {args.record} names. Go back to the commit "
                              "that wrote it. A change of a pack goes next to the old one, as a new pack")
@@ -755,7 +757,9 @@ def main(argv=None):
             versions = [version for each in args.targets.values() for version in each]
             args.since = {version.digest: version.since for version in versions if version.refused is None}
             args.refused = {version.digest for version in versions} - args.since.keys()
-            return read(chain, args, since) if args.command == "read" else list_rule(chain, args, wallet(TEAM))
+            if args.command == "read":
+                return read(chain, args, since)
+            return list_rule(chain, args, wallet(HOTKEYS["validator-1"] if args.pack == OWN else TEAM))
     except Outdated as error:
         raise SystemExit(str(error)) from None
     setup = Setup(chain, args, {**{key: wallet(coldkey, key) for key, coldkey in HOTKEYS.items()}, TEAM: wallet(TEAM)})

@@ -39,6 +39,8 @@ python -m loophole.testnet submit found.json --rule bitmind_derived_only_shape_o
 
 There is a second rule, `taoshi_before_fix`, which plays a rule that is live. With `--rule taoshi_before_fix` the command seals your file: [the team reads it first](incentive-design.md#live-rules-the-team-reads-first), everybody else 20 cycles later, and only then it is judged and paid. Here a file can have 432 bytes.
 
+The third one, `loophole_v3`, is [the code that decides who is paid here](../targets/loophole_payout/SOURCE.md). A strategy says when a miner commits, what it sends, from how many hotkeys, and whether it opens a listing itself. If you find a plan that beats honest searching, this subnet pays you for it.
+
 `loophole.search` only tries numbers. To mine with ideas, give the task to a coding agent, or read it yourself:
 
 ```console
@@ -80,7 +82,7 @@ python -m loophole.testnet read
 | | Test network | Mainnet plan |
 | --- | --- | --- |
 | Smallest listing | 1 TAO, because test TAO is handed out by hand | 10 TAO |
-| Who lists | An example team of ours, with old rules of BitMind and Taoshi | Teams with their own rule |
+| Who lists | We, with our own payout rule, and an example team of ours, with old rules of BitMind and Taoshi | Teams with their own rule, and we with ours |
 | Weights | In the open. They follow from public data, so hiding them would protect nothing | The same |
 
 The commands refuse to sign anything on mainnet.

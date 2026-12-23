@@ -20,12 +20,11 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from loophole.accept import add  # noqa: E402
-from loophole.demo import FIXED  # noqa: E402
 from loophole.live import CYCLE, Cycle  # noqa: E402
 from loophole.localnet_demo import dev_wallet, fund  # noqa: E402
 from loophole.packs import no_fix, variant  # noqa: E402
 from loophole.subtensor_chain import SubtensorChain  # noqa: E402
-from loophole.testnet import HOTKEYS, PRIVATE_RULE, RULE, TEAM, VERSIONS  # noqa: E402
+from loophole.testnet import HOTKEYS, OWN_RULE, PRIVATE_RULE, RULE, TEAM, VERSIONS  # noqa: E402
 from targets.infinitequant_sn89 import pack as customer  # noqa: E402
 
 NODE, ARCHIVE = "ws://127.0.0.1:9944", "ws://127.0.0.1:9948"
@@ -35,7 +34,7 @@ PRICE = ("--max-cost", "1050", "--max-burn", "1", "--embargo", "1")
 # One file for each of the first four cycles, and what the validators have to say about it in that cycle.
 SENT = [("finder-1", RULE, "square_video", "unread"),          # the first pack cannot read it
         ("copycat", RULE, "square_video_copy", "pending"),     # the second one can, and knows no fix
-        ("finder-2", FIXED, "as_asked", "rejected"),           # nothing gained, nothing paid
+        ("finder-2", OWN_RULE, "search_first", "rejected"),    # our own rule: ordinary work gains nothing
         ("finder-2", PRIVATE_RULE, "fee_trim", "accepted")]
 CUSTOMER_RULE, *_ = customer.RULES
 CUSTOMER, LIST, COPIER = (RECORD.parent / name for name in ("packs/customer_1", "accepted.json", "copier.json"))
@@ -181,7 +180,7 @@ def main():
              if names.get(key) == "validator-1"]
     checks = {
         "one subnet, although `up` was killed twice": owned == [netuid],
-        "three opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS) + 1,
+        "four opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS) + 1,
         "decisions": decisions == {(key, rule): decision for key, rule, _, decision in SENT} | {("finder-1", CUSTOMER_RULE): "accepted"},
         "the customer's pack counts from the cycle after the second vote": [[name, start < since <= start + 3] for name, since
                                                                             in evidence["approved"]] == [["customer", True]],

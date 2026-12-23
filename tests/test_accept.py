@@ -124,7 +124,7 @@ class Accept(unittest.TestCase):
         shape = "bitmind_derived_only_shape_open"  # only the packs of the test network have it as a rule
         with patch("loophole.accept.example", example):
             for reason, pack, target in ((f"taoshi and trading both have a rule {RULE}", folder, "trading"),
-                                         ("bitmind is a target of our example team", folder, "bitmind"),
+                                         ("bitmind is a target of ours", folder, "bitmind"),
                                          (f"bitmind and trading both have a rule {shape}", self.borrowed(shape), "trading")):
                 with self.subTest(reason), self.assertRaisesRegex(ValueError, reason):
                     add(self.path, pack, target)
