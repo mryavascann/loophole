@@ -285,7 +285,7 @@ class Strategy(Strategy):
             self.assertEqual(judging, version)
             self.assertEqual({burn.pack_sha256 for burn in burns}, {version.digest})  # the listing pays all the time
         # Validators refuse it, and the finder is paid once a pack reads the move.
-        self.targets = {"bitmind": [accept(self.draft), accept(bad, refused=True), accept(self.any_frame)]}
+        self.targets = {"bitmind": [accept(self.draft), accept(bad, refused=0), accept(self.any_frame)]}
         self.list(Cycle(counts).opens + 5, self.any_frame, tao=10**7, alpha=1)
         watcher = self.validator("watcher")
         self.run_until(watcher, Cycle(counts + 1 + EMBARGO + NOTICE + EMBARGO))
@@ -334,7 +334,7 @@ class Strategy(Strategy):
         self.list(Cycle(3).opens + 5, refused, tao=10**7, alpha=1, rule=TRIM_RULE)
         self.history.play("ann", Cycle(5), TRIM, TRIM_RULE)       # while it waits
         self.history.play("bob", Cycle(12), b'{"name": "t", "orders": [[0, 1000], [239, 1]]}', TRIM_RULE)
-        self.targets = {"taoshi": [accept(private), accept(refused, refused=True)]}
+        self.targets = {"taoshi": [accept(private), accept(refused, refused=0)]}
         validator = self.validator("one")
         reports = self.run_until(validator, Cycle(12 + EMBARGO))
         self.assertGreater(self.awards(validator)["ann"], 0)

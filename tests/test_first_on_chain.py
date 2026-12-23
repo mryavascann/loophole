@@ -189,7 +189,7 @@ class Reader(Base):
             with self.subTest(back=back):
                 self.history = History()
                 self.list(100, self.open, rule=RULE)
-                self.targets["bitmind"][1:] = [] if back else [Version(self.closed, digest(self.closed), 5, True)]
+                self.targets["bitmind"][1:] = [] if back else [Version(self.closed, digest(self.closed), 5, 5)]
                 self.name(Cycle(3).opens + 5, self.closed)
                 self.play("finder", Cycle(3), SQUARE)
                 if back:
@@ -205,7 +205,7 @@ class Reader(Base):
         """The first pack cannot read the file, so the claim is judged when a later one can. A refused one came between."""
         sizes = variant(bitmind, self.root / "packs" / "sizes", FIRST_DRAFT.replace(CLOSED_480P, RULE))
         refused = variant(bitmind, self.root / "packs" / "refused", "# closes both flaws, and something else is wrong with it\n")
-        self.targets["bitmind"] = [accept(sizes), Version(refused, digest(refused), 1, True), accept(self.closed)]
+        self.targets["bitmind"] = [accept(sizes), Version(refused, digest(refused), 1, 1), accept(self.closed)]
         self.history = History()
         self.list(100, sizes, rule=RULE)
         self.name(Cycle(3).opens + 5, refused)
@@ -403,7 +403,7 @@ class Named(Base):
         self.targets = {"bitmind": [accept(self.pack("plain")), accept(renamed)]}
         with self.assertRaisesRegex(ValueError, "open_abc"):
             self.validator("v")
-        self.targets["bitmind"][1] = accept(renamed, refused=True)
+        self.targets["bitmind"][1] = accept(renamed, refused=0)
         self.validator("v")
 
     def test_packs_count_in_the_order_of_the_list(self):
@@ -435,6 +435,51 @@ class Named(Base):
                 self.run_until(validator, Cycle(30))
                 awards = [(claim["hotkey"], len(claim["awards"])) for claim in read_ledger(validator.chain)]
                 self.assertEqual(awards, [("finder", 2), ("reader", 0)])  # both listings pay the finder
+
+    def test_a_burn_for_a_rule_of_a_later_pack_changes_nothing_that_was(self):
+        """A stranger opens a listing for a rule that only the third pack will have. While nobody knows that rule, the burn
+        says nothing. Later it must not bring back the pack that the second one replaced."""
+        first, second = self.pack("first"), self.pack("second", "a")
+        third = self.pack("third", "a", "b", tail="RULES['open_later'] = None\n")
+        self.targets = {"bitmind": [accept(first), accept(second), accept(third, since=10)]}
+        self.history = History()
+        self.list(100, first, rule=self.RULE)
+        self.list(Cycle(3).opens + 5, self.draft, rule="open_later", lister="stranger")
+        self.list(Cycle(4).opens + 5, second, tao=1, alpha=1, rule=self.RULE)
+        self.list(Cycle(6).opens + 5, third, rule="open_later")
+        self.history.play("finder", Cycle(8), move(b=.5), rule=self.RULE)
+        validator = self.validator("v")
+        self.run_until(validator, Cycle(12))
+        packs = [in_force(validator.chain, self.targets["bitmind"], Cycle(number))[0].pack for number in range(1, 13)]
+        self.assertEqual(packs, [first] * 4 + [second] * 5 + [third] * 3)
+        self.assertGreater(self.awards(validator)["finder"], 0)  # its hash counts from the cycle in which the rule is known
+
+    def test_what_is_left_of_a_mixed_file_has_to_be_enough_by_itself(self):
+        """One flaw was read in the pack that closes it. The rest is new, and no pack could read the file before."""
+        first, closes_a = self.pack("open", reads="ab"), self.pack("closes_a", "a", reads="ab")
+        every = self.pack("closes_all", "abc", keeps=["bc"])
+        for own, share in ((.1, []), (.3, [.4])):
+            with self.subTest(own=own):
+                story = [(2, closes_a), (5, "reader", move(a=.3, b=own, c=.05)), (6, every)]
+                self.assertEqual(self.paid([*map(accept, (first, closes_a, every))], story), {"reader": share})
+
+    def test_a_refused_pack_has_no_say_in_what_comes_later(self):
+        """It called every flaw closed, and it counted for a while. Its successor judges without it."""
+        first, wrong = self.pack("open"), self.pack("wrong", "abc")
+        right = self.pack("right", "a", tail="RULES['open_0'] = None\n")
+        story = [(2, wrong), (4, right), (6, "finder", move(b=.5))]
+        for refused, paid in ((None, {}), (5, {"finder": [.4]})):
+            with self.subTest(refused=refused):
+                self.assertEqual(self.paid([accept(first), accept(wrong, refused=refused), accept(right)], story), paid)
+
+    def test_a_burn_that_is_too_small_to_open_a_listing_names_nothing(self):
+        version = accept(self.pack("open"))
+        known = version.digest
+        burns = [Burn(100, 0, "team", self.RULE, known, TAO, 1000, 0), Burn(200, 0, "team", self.RULE, "f" * 64, 15 * TAO, 1000, 0),
+                 Burn(300, 0, "other", self.RULE, known, 15 * TAO, 1000, 0)]
+        found, seen, _ = in_force(SimpleNamespace(burns=burns, floor=10 * TAO), [version], Cycle(2))
+        self.assertEqual(found, version)
+        self.assertEqual([burn.pack_sha256 for burn in seen], [known, "f" * 64, known])
 
     def test_a_wrong_hash_costs_no_day(self):
         """The team names the right one next, on the same listing."""
@@ -507,31 +552,41 @@ class Sequence(unittest.TestCase):
     """The order alone, on random days with packs that are only a name."""
 
     def test_time_only_goes_forward(self):
-        for seed in range(400):
+        """Packs bring rules that nobody knew before, listings name packs that count later, and some packs are refused."""
+        back = 0
+        for seed in range(500):
             rng, versions, blocks = Random(seed), [], range(1, 12 * live.CYCLE)
-            embargo, since = rng.choice((0, 0, 3)), 0
+            embargo, since, rules = rng.choice((0, 0, 3)), 0, ["rule"]
             for number in range(rng.randint(2, 5)):
                 pack = ModuleType(f"pack_{number}")
-                pack.RULES, pack.OWNER_KEY, pack.EMBARGO = {"rule": None}, "ab" * 32 if embargo else None, embargo
-                refused = number > 0 and rng.random() < .3
+                rules = rules + [f"rule_{number}"] * (rng.random() < .4)
+                pack.RULES, pack.OWNER_KEY, pack.EMBARGO = dict.fromkeys(rules), "ab" * 32 if embargo else None, embargo
                 since = max(since, rng.choice((0, 0, rng.randint(0, 40))) if number else 0)
-                versions.append(Version(pack, f"{number:064}", rng.randint(0, 40) if refused else since, refused))
-            burns = [Burn(1, 0, "team", "rule", versions[0].digest, 15 * TAO, 1000, 0), Burn(1, 1, "other", "rule", versions[0].digest, 15 * TAO, 1000, 0)]
-            burns += [Burn(block, 0, rng.choice(("team", "team", "other")), "rule", rng.choice((*versions, None)) or "f" * 64, 1, 1, 0)
-                      for block in sorted(rng.sample(blocks, rng.randint(1, 8)))]
+                refused = rng.choice((None, None, since, since + rng.randint(1, 30))) if number else None
+                versions.append(Version(pack, f"{number:064}", since, refused))
+            burns = [Burn(1, i, key, "rule", rng.choice(versions[:1] * 3 + versions[-1:]).digest, 15 * TAO, 1000, 0)
+                     for i, key in enumerate(("team", "other"))]
+            burns += [Burn(block, 0, rng.choice(("team", "team", "other")), rng.choice(rules), rng.choice((*versions, None)) or "f" * 64,
+                           rng.choice((1, 10 * TAO)), 1, 0) for block in sorted(rng.sample(blocks, rng.randint(1, 8)))]
             burns = [replace(burn, pack_sha256=getattr(burn.pack_sha256, "digest", burn.pack_sha256)) for burn in burns]
             chain = SimpleNamespace(burns=burns, floor=10 * TAO)
-            claims, judged, last = [Cycle(rng.randint(1, 11)).opens + rng.randint(0, 239) for _ in range(30)], {}, -1
-            for cycle in map(Cycle, range(1, 70)):
+            claims, judged, last, before = [Cycle(rng.randint(1, 11)).opens + rng.randint(0, 239) for _ in range(30)], {}, None, {}
+            for cycle in map(Cycle, range(1, 90)):
                 chain.burns = [burn for burn in burns if burn.block <= cycle.closes]
                 found, _, order = in_force(chain, versions, cycle)
                 with self.subTest(seed=seed, cycle=cycle.number):
-                    self.assertGreaterEqual(versions.index(found), last)  # no pack is taken back
-                    last = versions.index(found)
-                    self.assertFalse(found.refused)
+                    self.assertFalse(found and found.is_out(cycle))
+                    if last and not last.is_out(cycle):  # no pack is taken back, unless validators refuse it
+                        self.assertGreaterEqual(versions.index(found), versions.index(last))
+                    back += bool(last and found and versions.index(found) < versions.index(last))
+                    if found and not last:  # nobody could send a claim before the first pack counted
+                        claims = [block for block in claims if Cycle.at(block).number >= cycle.number]
+                    last = found or last
+                    self.assertLessEqual(before.items(), order.counts.items())  # nor is the order written anew
+                    before = {version: counts for version, counts in order.counts.items() if counts <= cycle.number}
                     for block in claims:
                         if Cycle.at(block).number <= cycle.number and order.judged_from(block) <= cycle.number:
-                            if block not in judged:  # the first pack that judges a claim was named before it
+                            if found and block not in judged:  # the first pack that judges a claim was named before it
                                 self.assertLess(order.first[found], block)
                                 for version, named in order.first.items():  # and so do all that validators knew by then
                                     if named < block and version.since <= Cycle.at(named).number:
@@ -539,8 +594,10 @@ class Sequence(unittest.TestCase):
                             judged.setdefault(block, cycle.number)
                         else:
                             self.assertNotIn(block, judged)  # what is judged does not wait again
-            for block in claims:  # and nobody waits longer than for the last hash before it
-                self.assertLessEqual(judged[block], Cycle.at(block).number + embargo + DAY + len(versions))
+            for block in claims if last else ():  # and nobody waits longer than for the last hash before it
+                with self.subTest(seed=seed, block=block):
+                    self.assertLessEqual(judged[block], Cycle.at(block).number + embargo + DAY + len(versions))
+        self.assertGreater(back, 10)
 
 
 class Announced(unittest.TestCase):

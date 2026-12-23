@@ -96,11 +96,15 @@ def normal(path):
     return data if b"\0" in data else data.replace(b"\r\n", b"\n")
 
 
+def compiled(path):
+    """Files that Python leaves behind when it runs. They differ from machine to machine, and a `Cell` never reads them."""
+    return path.suffix == ".pyc" and path.parent.name == "__pycache__"
+
+
 def fingerprint(folder):
     """One hash over every file a pack is made of: SHA-256 of a sorted `sha256sum` style listing."""
     folder = Path(folder)
-    files = {path.relative_to(folder).as_posix(): path for path in folder.rglob("*") if path.is_file()}
-    files = {name: path for name, path in files.items() if "__pycache__" not in name.split("/")}
+    files = {path.relative_to(folder).as_posix(): path for path in folder.rglob("*") if path.is_file() and not compiled(path)}
     listing = [f"{name}\n{sha256(normal(path)).hexdigest()}\n" for name, path in sorted(files.items())]
     listing.append(f"../common.py\n{sha256(normal(SHARED)).hexdigest()}\n")
     return sha256("".join(listing).encode()).hexdigest()

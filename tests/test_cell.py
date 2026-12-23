@@ -11,7 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from loophole.cell import ROOT, Cell, Lost, move
+from loophole.cell import ROOT, Cell, Lost, NoWalls, move
 from loophole.live import Cycle, story
 from loophole.packs import find, fingerprint, load, privacy, variant
 from loophole.validator import attempt, closed_by, knowledge, read_ledger
@@ -108,7 +108,7 @@ class Hostile(unittest.TestCase):
         }.items():
             with self.subTest(name):
                 cell, bad = self.cell(code)
-                with self.assertRaisesRegex(OSError, "blocked|not permitted|denied"):
+                with self.assertRaisesRegex(ValueError, "blocked|not permitted|denied"):  # the pack's fault, so no validator stops
                     bad()
                 self.works(cell)
         self.assertTrue(secret.exists())
@@ -218,6 +218,44 @@ class Hostile(unittest.TestCase):
             orders.add(str(caught.exception))
         self.assertEqual(len(orders), 1)
 
+    def test_nothing_of_a_pack_runs_without_the_walls_it_needs(self):
+        folder = self.root / "needs"
+        variant(bitmind, folder, "raise RuntimeError('its code ran')\n", run=lambda folder: None)
+        with self.assertRaisesRegex(NoWalls, "no wall for: a moat"):
+            Cell(folder, needs=("guard", "a moat"))
+        with self.assertRaisesRegex(ValueError, "its code ran"):
+            Cell(folder, needs=("guard",))
+
+    def test_what_is_missing_for_everybody_is_the_packs_fault_and_not_this_machines(self):
+        for code, kind in (("open(__file__ + '.json')", ValueError), ("raise PermissionError(1, 'no')", ValueError),
+                           ("raise OSError(24, 'Too many open files')", OSError), ("raise MemoryError()", MemoryError)):
+            with self.subTest(code):
+                _, bad = self.cell(code)
+                with self.assertRaises(kind):
+                    bad()
+
+    def test_every_file_that_a_pack_can_read_is_in_its_hash(self):
+        folder = self.root / "hidden"
+        variant(bitmind, folder, "from pathlib import Path\nRULES = {Path(__file__).parent.joinpath('__pycache__', NAME).read_text(): None}\n"
+                "FLAWS = EXAMPLES = {}\n", run=lambda folder: None)
+        (folder / "__pycache__").mkdir()
+        text = (folder / "pack.py").read_text(encoding="utf-8")
+        for name, works in (("factor.json", True), ("factor.pyc", False)):
+            with self.subTest(name):
+                (folder / "pack.py").write_text(f"NAME = {name!r}\n" + text, encoding="utf-8", newline="\n")
+                hashes = []
+                for rule in ("one", "two"):
+                    (folder / "__pycache__" / name).write_text(rule, encoding="utf-8")
+                    hashes.append(fingerprint(folder))
+                self.assertEqual(hashes[0] != hashes[1], works)
+                if works:
+                    cell = Cell(folder)
+                    self.addCleanup(cell.stop)
+                    self.assertEqual(cell.RULES, {"two": None})
+                else:
+                    with self.assertRaisesRegex(ValueError, "not part of the pack's hash"):
+                        Cell(folder)
+
     def test_a_pack_that_cannot_be_loaded_says_so(self):
         folder = self.root / "broken"
         variant(bitmind, folder, "raise RuntimeError('no')\n", run=lambda folder: None)
@@ -228,8 +266,8 @@ class Hostile(unittest.TestCase):
         cell, _ = self.cell("pass")
         with open(cell.__file__, "a", encoding="utf-8") as file:
             file.write("\n# changed\n")
-        self.works(cell)
-        cell.stop()
+        with self.assertRaisesRegex(Lost, "changed after this validator started"):  # it may have read them just now
+            self.works(cell)
         with self.assertRaisesRegex(Lost, "changed after this validator started"):  # which costs no miner the claim
             attempt(lambda: self.works(cell), lambda: self.works(cell))
 

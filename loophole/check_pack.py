@@ -31,8 +31,8 @@ import time
 from typing import NamedTuple
 
 from targets.common import world_seeds
-from .cell import NOWHERE, Cell, Guard, Lost, check_rules, confine
-from .packs import (MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, find, fingerprint, flaws_of, index, live_subnet,
+from .cell import KERNEL, NOWHERE, Cell, Guard, Lost, check_rules, confine
+from .packs import (MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, compiled, find, fingerprint, flaws_of, index, live_subnet,
                     load, normal, privacy)
 
 BLOCKS = [f"check-block-{number}" for number in range(3)]
@@ -212,7 +212,7 @@ class Checks:
     def files(self):
         problems = []
         text = {path: normal(path).decode("utf-8", "replace") for path in sorted(self.folder.rglob("*"))
-                if path.is_file() and "__pycache__" not in path.parts}
+                if path.is_file() and not compiled(path)}
         names = {path.relative_to(self.folder).as_posix(): path for path in text}
         marked = [name for name, path in names.items() if PLACEHOLDER in text[path]]
         if marked and self.folder != TARGETS / TEMPLATE:
@@ -462,7 +462,7 @@ def child(folder, limit, second):
         random.seed(1)
     dice = random.getstate()
     clock = watch_clock(folder, 1000 * 86400 + 4321.5 if second else 0)
-    confine(folder, guard=False)  # the kernel blocks what our own guard only sees
+    walls = confine(folder, guard=False)  # the kernel blocks what our own guard only sees
     guard = Guard([folder, SHARED, Path(__file__).parent, sys.base_prefix, sys.prefix])
 
     def run(subject, action, private=False):
@@ -504,6 +504,9 @@ def child(folder, limit, second):
                  "A pack reads its own folder and nothing else. Replace network calls with recorded data")._asdict())
     else:
         say(Line("PASS", "isolated", "no network, no writes, no processes, no reads outside the pack")._asdict())
+        if not second and not set(KERNEL) <= set(walls):
+            say(Line("NOTE", "isolated", "this kernel does not hold a pack, only Python does",
+                     "Read a stranger's pack before you check it here, or check it on Linux on x86-64 with Landlock")._asdict())
 
 
 def start(folder, limit, second):
@@ -513,7 +516,7 @@ def start(folder, limit, second):
         env |= {name: os.environ[name] for name in ("SYSTEMROOT", "PATH") if name in os.environ}
     else:
         env = {**os.environ, **env}
-    env |= {"PYTHONHASHSEED": str(1 + second), "TZ": "AAA-9" if second else "UTC0"}
+    env |= {"PYTHONHASHSEED": str(int(second)), "TZ": "AAA-9" if second else "UTC0"}
     command = [sys.executable, "-P", "-m", "loophole.check_pack", str(folder),
                "--limit", str(limit), "--child", str(int(second))]
     try:
@@ -555,27 +558,40 @@ def check(folder, limit=LIMIT):
     return lines
 
 
+STUCK = "REFUSE THIS PACK. It builds no worlds for the claim of"
+
+
 def readings(pack, ledger):
     """What a new pack makes of every file that waits for one, oldest first.
 
     A pack decides what a file means, and whoever writes it has seen them all. So look here before you accept
     it: a file that said nothing when it was sent must not turn into a finding that somebody else sent later,
     and a pack must not call a flaw fixed that the team's real rule still has.
+
+    It must also build the worlds of every claim. One that it cannot judge is not known to hold any flaw of this pack,
+    so somebody could be paid for the same flaw again.
     """
-    lines = []
+    from .validator import Attribution
+    lines, worlds = [], Attribution(pack).find_worlds
     for claim in ledger:
-        if claim.get("waits") and claim["pack"] in pack.RULES:
+        if claim["pack"] not in pack.RULES:
+            continue
+        where = worlds(claim["pack"], claim["round_id"], claim["block_hash"])
+        if where is None:
+            lines.append(f"{STUCK} {claim['hotkey']} at block {claim['block']}")
+            continue
+        if claim.get("waits"):
             rule = claim["pack"]
             while pack.RULES[rule]:
                 rule = pack.RULES[rule]
             try:
                 strategy = pack.Strategy.parse(json.dumps(claim["strategy"]).encode())
-                gain = pack.Runner(claim["round_id"], claim["block_hash"], rule).evaluate(strategy).lower_bound
+                gain = pack.Runner(*where, rule).evaluate(strategy).lower_bound
                 reading = f"scores {gain:.2f} on {rule}, so it is {'' if gain >= MIN_GAIN else 'not '}paid if it came after this pack's hash"
             except (*REFUSED, Lost):
                 reading = "not read any more"
             lines.append(f"{claim['hotkey']} at block {claim['block']} sent {json.dumps(claim['strategy'])}, {reading}")
-        if "unread" in claim and claim["pack"] in pack.RULES:
+        if "unread" in claim:
             try:
                 reading = f"read as {json.dumps(asdict(pack.Strategy.parse(claim['unread'].encode())))}"
             except (*REFUSED, Lost):
@@ -605,7 +621,8 @@ def main(argv=None):
           + NOT_CHECKED)
     if args.ledger and not failed:
         waiting = readings(Cell(folder), json.loads(args.ledger.read_text(encoding="utf-8")))
-        print("\n".join(["", f"{len(waiting)} waiting files", *waiting]))
+        print("\n".join(["", f"{len(waiting)} files to look at", *waiting]))
+        failed += sum(line.startswith(STUCK) for line in waiting)
     return int(failed > 0)
 
 

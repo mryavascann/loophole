@@ -114,8 +114,25 @@ class OpenMoves(Listings):
         self.assertEqual([line.split()[0] for line in honest], ["team0", "finder0", "finder1"])
         self.assertIn('sent {"preset": 7}, still not read', honest[0])
         self.assertIn(f"sent {B.decode()}, read as ", honest[1])
-        self.assertIn('sent {"preset": 7}, read as {', readings(SimpleNamespace(RULES=TOY.RULES, Strategy=Generous), ledger)[0])
-        self.assertEqual(readings(SimpleNamespace(RULES={"other": None}, Strategy=Draft), ledger), [])
+        generous = SimpleNamespace(RULES=TOY.RULES, FLAWS=TOY.FLAWS, Strategy=Generous, Runner=TOY.Runner)
+        self.assertIn('sent {"preset": 7}, read as {', readings(generous, ledger)[0])
+        self.assertEqual(readings(SimpleNamespace(RULES={"other": None}, Strategy=Draft, Runner=TOY.Runner), ledger), [])
+
+    def test_a_pack_that_cannot_judge_an_old_claim_is_not_accepted(self):
+        """It would not know that somebody found the flaw already, and pay for it again."""
+        self.adopt()
+        self.assertEqual(self.round(A, who="finder"), [("accepted", 400)])
+        ledger = read_ledger(self.chain)
+        self.assertEqual(readings(TOY, ledger), [])
+
+        class Fails(TOY.Runner):
+            def __init__(self, round_id, block_hash, rule):
+                if round_id == ledger[0]["round_id"]:
+                    raise ValueError("self-check failed")
+                super().__init__(round_id, block_hash, rule)
+
+        line, = readings(SimpleNamespace(RULES=TOY.RULES, FLAWS=TOY.FLAWS, Strategy=TOY.Strategy, Runner=Fails), ledger)
+        self.assertTrue(line.startswith("REFUSE THIS PACK. It builds no worlds for the claim of finder0"), line)
 
     def test_junk_is_not_kept_and_cannot_stop_a_round(self):
         deep = b'{"a":' * 600 + b"1" + b"}" * 600

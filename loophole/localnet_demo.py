@@ -241,11 +241,11 @@ def main():
         parser.error("development keys are only for a node on this machine")
 
     owner, team = dev_wallet("//Alice", "//Alice//loophole"), dev_wallet("//Team", "//Team//loophole")
-    validator = dev_wallet("//Bob", "//Bob//loophole")
+    bob = dev_wallet("//Bob", "//Bob//loophole")
     miners = {"finder-1": dev_wallet("//Charlie", "//Charlie//loophole"),
               "finder-2": dev_wallet("//Eve", "//Eve//loophole"),
               "copycat": dev_wallet("//Dave", "//Dave//loophole")}
-    chain = SubtensorChain(args.endpoint, None, validator, miners.values())
+    chain = SubtensorChain(args.endpoint, None, bob, miners.values())
     node = describe_node(chain, args.endpoint)
 
     print("\nSubnet setup")
@@ -256,7 +256,7 @@ def main():
     chain.root = Path("runs") / f"localnet-{chain.extrinsics[0]['block_hash'][2:14]}"
     chain.root.mkdir(parents=True)
     miners = {name: wallet.hotkey.ss58_address for name, wallet in miners.items()}
-    names = {owner.hotkey.ss58_address: "owner", validator.hotkey.ss58_address: "validator",
+    names = {owner.hotkey.ss58_address: "owner", bob.hotkey.ss58_address: "validator",
              **{key: name for name, key in miners.items()}}
     accounts = {name: {"uid": chain.uid(key), "hotkey": key} for key, name in names.items()}
     print(f"  netuid {chain.netuid}")
@@ -283,7 +283,7 @@ def main():
     epochs += pay_debts(chain, names)
 
     burned = sum(burn.alpha for burn in chain.burns)
-    paid = {name: sum(pay.get(key, 0) for _, pay in chain.payouts) for name, key in miners.items()}
+    paid = {name: sum(row.get(key, 0) for _, row in chain.payouts) for name, key in miners.items()}
     print(f"\nThe team burned {burned / ALPHA:,.6f} alpha. The chain paid "
           + ", ".join(f"{name} {rao / ALPHA:,.6f}" for name, rao in paid.items())
           + f". Together {sum(paid.values()) / burned:.1%} of the burn.")

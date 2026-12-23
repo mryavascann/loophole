@@ -6,7 +6,8 @@ a strategy, or with what went wrong. It has no key, no environment and no termin
 
 On Linux on x86-64 the kernel holds it there: seccomp lets it compute and read, but not open a connection, write a file,
 start a program or touch another process, and Landlock lets it read Python, this repository's code and its own folder
-only. Elsewhere Python's own guard has to do, and that one a determined pack can get around. `WALLS` says what is up.
+only. Elsewhere Python's own guard has to do, and that one a determined pack can get around. `needs` names the walls
+without which the pack must not even be loaded.
 
 What no wall can do is make a pack fair, or answer. One that hangs at a block stops every validator there until they
 refuse it. So a person reads its code before anybody accepts it.
@@ -27,7 +28,7 @@ import sys
 from threading import Timer
 
 from targets.common import Result
-from .packs import SHARED, fingerprint, load
+from .packs import SHARED, compiled, fingerprint, load
 
 ROOT = Path(__file__).resolve().parent.parent
 PATIENCE = 120      # seconds for one answer. `check_pack` allows 5 seconds of work, so this is a hang, not a slow machine
@@ -39,11 +40,16 @@ MOST = 4            # processes at one time. The one that was not asked for long
 ABOUT = ("RULES", "FLAWS", "OWNER_KEY", "EMBARGO", "SUBNET")
 NOWHERE = str(ROOT / "loophole" / "nothing-is-here")  # to look for compiled files. The pack's hash leaves them out
 NAME = re.compile("[A-Za-z0-9_]{1,64}")  # of a rule, as it goes on chain
-START = "import sys; sys.path.insert(0, sys.argv[1]); from loophole.cell import work; work(sys.argv[2])"
+KERNEL = ("files", "system calls")  # the walls that only the kernel can put up
+START = "import sys; sys.path.insert(0, sys.argv[1]); from loophole.cell import work; work(*sys.argv[2:])"
 
 
 class Lost(OSError):
     """The process died or did not answer. Whoever asked may ask again, and a new one starts."""
+
+
+class NoWalls(ValueError):
+    """This system lacks a wall without which the pack must not run. None of its code did."""
 
 
 class Cell:
@@ -51,8 +57,8 @@ class Cell:
 
     running = []  # all cells with a process, the one that was asked last at the end
 
-    def __init__(self, folder, patience=PATIENCE):
-        self.folder, self.patience, self.process = Path(folder).resolve(), patience, None
+    def __init__(self, folder, patience=PATIENCE, needs=()):
+        self.folder, self.patience, self.needs, self.process = Path(folder).resolve(), patience, needs, None
         self.__file__, self.digest = str(self.folder / "pack.py"), fingerprint(self.folder)
         self.__name__ = f"cell of {self.folder.name}"
         about = self.ask("about")
@@ -67,9 +73,13 @@ class Cell:
             lambda data: move(self.ask("parse", data=base64.b64encode(data).decode())))})
         self.Runner = lambda round_id, block_hash, rule: Runner(self, [round_id, block_hash, rule])
 
-    def start(self):
+    def unchanged(self):
         if fingerprint(self.folder) != self.digest:
+            self.stop()
             raise Lost(f"the files of {self.folder} changed after this validator started, restart it")
+
+    def start(self):
+        self.unchanged()
         for idle in Cell.running[:1 - MOST or None]:
             idle.stop()
         # Windows needs the first of these to start Python at all, and a set has the same order everywhere with the second.
@@ -77,7 +87,7 @@ class Cell:
         environment = {name: os.environ[name] for name in ("SYSTEMROOT",) if name in os.environ} | {"PYTHONHASHSEED": "0"}
         self.asked = 0
         self.process = subprocess.Popen(
-            [sys.executable, "-P", "-s", "-B", "-c", START, str(ROOT), str(self.folder)], cwd=ROOT, env=environment,
+            [sys.executable, "-P", "-s", "-B", "-c", START, str(ROOT), str(self.folder), *self.needs], cwd=ROOT, env=environment,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     def stop(self):
@@ -118,18 +128,22 @@ class Cell:
             self.stop()
             raise Lost(f"{self.__name__} ended or gave no answer in {self.patience} s")
         # What a round makes of an error depends on the kind: is it the file, or is this machine short of something?
-        if short := {"MemoryError": MemoryError, "OSError": OSError}.get(kind):
+        if known := {one.__name__: one for one in KINDS}.get(kind):
             self.stop()  # whoever asks again gets a process with nothing in its memory
-            raise short(str(value))
+            raise known(str(value))
         if kind != "answer":
             raise ValueError(str(value))
         return value
+
+
+KINDS = MemoryError, OSError, NoWalls  # errors that are not about the file, and stay what they are on the way out
 
 
 class Runner:
     def __init__(self, cell, world):
         self.cell, self.world = cell, world
         answer = cell.ask("world", world=world)
+        cell.unchanged()  # a pack may read its files as late as now
         self.seeds, self.twin = [str(seed) for seed in answer["seeds"]], result(answer["twin"])
 
     def evaluate(self, strategy):
@@ -170,7 +184,11 @@ def shape(names):
 
 # From here on: what runs inside.
 
-def work(folder):
+# A file that is not there, or that a wall keeps away, is missing on every machine. Other errors of this kind, for example
+# too many open files, are this machine's own trouble, and then the validator has to stop instead of judging anybody.
+PACKS_FAULT = FileNotFoundError, PermissionError, NotADirectoryError, IsADirectoryError
+
+def work(folder, *needs):
     """Answer questions about one pack until the other side goes away."""
     questions, answers = os.fdopen(os.dup(0), "rb"), os.fdopen(os.dup(1), "wb")
     nothing = os.open(os.devnull, os.O_RDWR)
@@ -179,6 +197,9 @@ def work(folder):
     walls, pack, broken = [], None, None
     try:
         walls = confine(Path(folder))
+        if missing := set(needs) - set(walls):  # said here, before any code of the pack runs
+            raise NoWalls(f"this system cannot hold a pack, it has no wall for: {', '.join(sorted(missing))}. Use Linux on x86-64 "
+                          "with Landlock")
         sys.pycache_prefix = NOWHERE
         pack = load(folder)
     except (Exception, SystemExit) as error:
@@ -210,7 +231,9 @@ def work(folder):
                 raise broken
             answer = json.dumps([asked["number"], "answer", known[asked["what"]](asked)])
         except (Exception, SystemExit) as error:
-            kind = next((kind.__name__ for kind in (MemoryError, OSError) if isinstance(error, kind)), "ValueError")
+            kind = "ValueError"
+            if not isinstance(error, PACKS_FAULT):
+                kind = next((kind.__name__ for kind in KINDS if isinstance(error, kind)), kind)
             answer = json.dumps([asked["number"], kind, f"{type(error).__name__}: {error}"[:300]])
         answers.write(answer.encode() + b"\n")
         answers.flush()
@@ -234,7 +257,7 @@ def confine(folder, guard=True):
             system_calls()
             walls.append("system calls")
     if guard:
-        Guard(readable, block_reads=True).on = True
+        Guard(readable, block_reads=True, pack=folder).on = True
         walls.append("guard")
     return walls
 
@@ -248,8 +271,9 @@ TOUCHES = ("socket.", "subprocess.", "shutil.", "urllib.", "http.", "ftplib.", "
 class Guard:
     """Record and block network, writes and processes. Reads outside of what is `readable` are recorded, or blocked too."""
 
-    def __init__(self, readable, block_reads=False):
+    def __init__(self, readable, block_reads=False, pack=None):
         self.on, self.seen, self.block_reads = False, {}, block_reads
+        self.pack = pack and Path(os.path.realpath(pack))
         self.readable = [Path(os.path.realpath(path)) for path in readable]
         sys.addaudithook(self.hook)
 
@@ -265,6 +289,8 @@ class Guard:
             if set(mode or "") & set("wax+") or (flags or 0) & (os.O_WRONLY | os.O_RDWR):
                 self.block(f"writes {os.fsdecode(name)}")
             path = Path(os.path.realpath(os.fsdecode(name)))
+            if self.pack and compiled(path) and path.is_relative_to(self.pack):
+                self.block(f"reads {path}, which is not part of the pack's hash")
             if not any(path.is_relative_to(root) for root in self.readable):
                 if self.block_reads:
                     self.block(f"reads {path}")

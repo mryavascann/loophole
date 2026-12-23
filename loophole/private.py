@@ -13,12 +13,12 @@ A miner that sent its team anything else is not paid.
 It needs `pip install pynacl`, imported only where it is used, because open rules do without.
 """
 
+import argparse
 from dataclasses import dataclass
 from functools import cache
 from hashlib import sha256
 import json
 from pathlib import Path
-import sys
 
 from .chain import FIELD, SALT_BYTES
 from .validator import _save
@@ -128,4 +128,6 @@ def opened(owner_key, lock, plain):
 
 
 if __name__ == "__main__":
-    print(f"OWNER_KEY = \"{key_file(Path(sys.argv[1]))[1].hex()}\"")
+    parser = argparse.ArgumentParser(description="Make the key of a team, or read it again, and print its public half.")
+    parser.add_argument("file", type=Path, help="holds the secret half, so keep it to yourself")
+    print(f"OWNER_KEY = \"{key_file(parser.parse_args().file)[1].hex()}\"")

@@ -61,7 +61,7 @@ A pack with a fix shows everybody how to use the flaw. So put its hash on chain 
 python -m loophole.testnet list path/to/my_rule --rule my_rule
 ```
 
-This burns a little on your open listing. Publish the pack right after it, and only then the fix in your own repository, which shows the flaw just as well. Miners who had committed before your burn are paid for what they found. Who commits later gets nothing for what the pack closes, if validators accept it within a day. So run the check before you burn, and keep every rule of the pack before in `RULES`: a claim on one of them may still wait. If you named a wrong hash, name the right one. [The rule](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second).
+This burns a little on your open listing. Publish the pack right after it, and only then the fix in your own repository, which shows the flaw just as well. Miners who had committed before your burn are paid for what they found. Who commits later gets nothing for what the pack closes, if validators accept it within a day. So run the check before you burn, and keep every rule of the pack before in `RULES`: a claim on one of them may still wait. If you named a wrong hash, name the right one. Otherwise burn nothing more on that listing until the pack counts: naming another pack ends the wait. [The rule](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second).
 
 ## How validators accept it
 
@@ -71,7 +71,7 @@ This burns a little on your open listing. Publish the pack right after it, and o
 python -m loophole.accept packs/my_rule_1 --target my_rule --since 1300
 ```
 
-Send the folder and the list in one pull request. GitHub checks every listed pack again, and we read its code: whether it is fair, and whether it does anything but compute. Each validator gets both with its next update and [runs the pack apart](incentive-design.md#a-pack-runs-apart) from its key. It refuses to start if a folder does not match its hash. A later version of your rule goes into a folder of its own, under the same `--target`. If a pack turns out wrong, `--refuse` takes it back. It never runs again, and validators judge as if it had never counted.
+Send the folder and the list in one pull request. GitHub checks every listed pack again, and we read its code: whether it is fair, and whether it does anything but compute. Each validator gets both with its next update and [runs the pack apart](incentive-design.md#a-pack-runs-apart) from its key. It refuses to start if a folder does not match its hash. A later version of your rule goes into a folder of its own, under the same `--target`. If a pack turns out wrong, `--refuse --since 1450` stops it from that cycle on, and the one before it judges again. What it had judged earlier stands, because the chain has paid for it. That keeps every listing within what it burned.
 
 ## If your rule is already live
 
@@ -110,11 +110,11 @@ A `NOTE` is not a failure. It marks something to look at, for example an ordinar
 - **Whether the pack is fair.** Costs, the ordinary miner and the simulated part need a person who knows the subnet.
 - **Whether the files are the real ones.** Compare the ids with GitHub: `gh api "repos/ORG/REPO/contents/PATH?ref=COMMIT" --jq .sha`
 - **Whether another machine agrees.** Both processes run on yours. Use the same Python version everywhere.
-- **Whether the code is honest.** On Linux [the kernel](incentive-design.md#a-pack-runs-apart) keeps it away from the network and your files. But a pack that is written to fool this check can, so read a stranger's pack before you check it.
+- **Whether the code is honest.** On Linux on x86-64 with Landlock [the kernel](incentive-design.md#a-pack-runs-apart) keeps it away from the network and your files. But a pack that is written to fool this check can, so read a stranger's pack before you check it.
 
 ## Did two validators run the same pack?
 
-`check_pack` prints a pack hash, and every round report holds it as `pack_sha256`. It covers all files in the folder except compiled ones, which are never read, and the shared `targets/common.py`, and it is the same on Windows and Linux. Any edit changes it, comments included. It does not cover Python or the rest of Loophole. A validator whose pack files change while it runs stops before it judges anything with them.
+`check_pack` prints a pack hash, and every round report holds it as `pack_sha256`. It covers all files in the folder and the shared `targets/common.py`. Only the `.pyc` files that Python puts into `__pycache__` are left out, and a pack that reads one is stopped. The hash is the same on Windows and Linux. Any edit changes it, comments included. It does not cover Python or the rest of Loophole. A validator whose pack files change while it runs stops before it judges anything with them, also in the middle of a round.
 
 ## How long it takes
 

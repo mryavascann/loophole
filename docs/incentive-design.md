@@ -43,7 +43,7 @@ A real customer has no fix when miners start. So this is the normal case, not th
 
 Example on BitMind's released rule, with the fix hidden at first. A square-frame plan for 720p only arrives first and is paid. Always sending 480p, a different flaw with a higher gain, arrives second and waits. When the fix ships, the second miner is paid for the cheapest-tier flaw. Someone who copies its public file and commits first in that round gets 0.
 
-**The work is bounded.** A hotkey can have one waiting claim per rule version, and each recorded claim is replayed only when the pack changes. In our test 256 waiting BitMind claims, one for every UID of a full subnet, took 2.4 seconds to settle. More claims need more registrations.
+**The work is bounded.** A hotkey can have one waiting claim per rule version, and each recorded claim is replayed only when the pack changes or its wait ends. In our test 256 waiting BitMind claims, one for every UID of a full subnet, took 13 seconds to settle if each came from a round of its own, and 2.5 if all came from one. More claims need more registrations.
 
 **What a team can do with it.** A team that never publishes a fix, or registers one fix for two flaws, leaves the second finder unpaid. It gets no alpha back for that. A waiting claim has no deadline. If the listing expired in the meantime, it still pays the claims made in time.
 
@@ -55,9 +55,9 @@ A pack with a fix is also a manual. It holds a working example of every flaw it 
 
 1. The team names the hash of its next pack with a small burn on its open listing. Nobody can read a pack from its hash.
 2. Then it shows the pack, and validators check it.
-3. A claim that was committed after the hash waits until that pack counts. If the pack closes what the file does, it is not paid. If the file still earns after the fix, it is.
+3. A claim that was committed after the hash waits until that pack counts. If the pack closes what the file does, it is not paid. If the pack reads the file and it still earns after the fix, it is.
 4. If validators have not accepted the pack 20 cycles later, about a day, the claim is judged without it. On a private rule the embargo comes on top. So a hash that stands for nothing delays a claim and takes nothing from it.
-5. Packs count one after the other, in the order of their hashes, and none before the claims from before its hash are judged. So no pack that was written after a claim is the first to judge it.
+5. Packs count one after the other, in the order of their hashes, and none before the claims from before its hash are judged. So no pack that was written after a claim is the first to judge it. A burn for a rule that validators do not know yet counts from the cycle in which they know it, and changes nothing before.
 
 A finding that was committed first is paid, whatever the team names after it. A file that mixes a new flaw with one from a pack is paid for the new one. And a listing pays for its 90 days: naming a pack that validators do not have does not stop it.
 
@@ -159,13 +159,13 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Send junk in another miner's name | A reveal that does not match is refused | protocol tests |
 | Stall the validator with an absurd file | Size and value limits, and an error rejects one file, not the round | protocol tests |
 | Put code into a pack that steals a validator's key | The pack runs [apart from it](#a-pack-runs-apart), and a person reads it before it counts | [isolation tests](../tests/test_cell.py) |
-| Make a pack that builds no worlds at some block, or hangs there | Everybody goes on to the hash of that hash. A pack that hangs is [refused](add-your-rule.md#how-validators-accept-it), and its cycles are judged again without it | [live tests](../tests/test_live.py) |
+| Make a pack that builds no worlds at some block, or hangs there | Everybody goes on to the hash of that hash. A pack that hangs, or runs out of memory in every world, stops the validator before it saves anything, and people [refuse it](add-your-rule.md#how-validators-accept-it) from that cycle on | [live tests](../tests/test_live.py) |
 
 ## A pack runs apart
 
 A target pack is code from another team, and every validator runs it. So the commands for the test network start each pack in [a process of its own](../loophole/cell.py), a new one for every round. It gets a block hash and a strategy, and it answers with its rules, the strategy as it read it, and finite numbers. The validator checks each answer. The process has no key and none of the validator's environment.
 
-On Linux on x86-64 the kernel holds it there. A seccomp filter refuses connections, new files, other programs and signals to other processes. Landlock lets it read Python, this repository's code and its own folder, and nothing else. Memory is limited to 2 GB. A file that crashes the pack or keeps it busy for two minutes ends that process and not the validator, and the file is refused. On other systems only a guard inside Python does this, which a determined pack can get around. So `validate` prints which walls are up, and does not run another team's pack without them.
+On Linux on x86-64 the kernel holds it there. A seccomp filter refuses connections, new files, other programs and signals to other processes. Landlock lets it read Python, this repository's code and its own folder, and nothing else. Memory is limited to 2 GB. A file that crashes the pack or keeps it busy for two minutes ends that process and not the validator, and the file is refused. On other systems only a guard inside Python does this, which a determined pack can get around. So no command for the test network loads another team's pack without these walls. The process itself checks them before the first line of the pack runs.
 
 No wall can tell whether the numbers are fair, or make a pack answer. So a person still reads a pack before it is [accepted](add-your-rule.md#how-validators-accept-it), and again whenever it changes. Strategies are data and carry no such risk.
 

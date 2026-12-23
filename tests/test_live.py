@@ -8,17 +8,19 @@ from contextlib import redirect_stdout
 from dataclasses import replace
 import io
 import json
+from math import inf
 from pathlib import Path
 import shutil
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
+from loophole import live
 from loophole.chain import OWNER, Chain, commitment
 from loophole.live import Cycle, Validator, Version, accept, audit, changes, naming, story
 from loophole.packs import fingerprint, no_fix, variant
 from loophole.subtensor_chain import steps, stored_bytes
-from loophole.validator import _save, read_ledger
+from loophole.validator import Attribution, _save, read_ledger
 from targets.bitmind_sn34 import pack as bitmind
 
 SQUARE = Path("strategies/square_video.json").read_bytes()
@@ -358,7 +360,7 @@ class Rounds(Live):
 
     def test_a_rule_belongs_to_one_target(self):
         self.targets["again"] = self.targets["bitmind"]
-        with self.assertRaisesRegex(ValueError, "two targets"):
+        with self.assertRaisesRegex(ValueError, "bitmind and again both have a rule"):
             self.validator("v1")
 
     def test_a_new_pack_counts_from_the_cycle_it_was_accepted_for(self):
@@ -553,6 +555,33 @@ class Machine(Live):
                                  {"ann": said, "junk": ("rejected", "invalid strategy")})
                 self.assertEqual({key for key, rao in self.awards(validator).items() if rao}, paid)
 
+    def test_a_later_pack_that_fails_at_the_block_of_an_old_claim_pays_no_copy(self):
+        """The first claim is judged again with the next hash that works. Else the pack would not know who came first."""
+        breaks = (f"class Runner(Runner):\n    def __init__(self, round_id, block_hash, rule):\n        if block_hash == {f'{Cycle(2).seed:064x}'!r}:\n"
+                  "            raise ValueError('self-check failed')\n        super().__init__(round_id, block_hash, rule)\n")
+        for name, text in (("works", ""), ("fails", breaks)):
+            with self.subTest(name):
+                self.history = History()
+                later = variant(self.fixed, self.root / "packs" / f"later_{name}", text)
+                self.targets = {"bitmind": [accept(self.any_frame), accept(later)]}
+                self.list(100, self.any_frame)
+                self.history.play("finder", Cycle(2), SQUARE)
+                self.history.play("copycat", Cycle(3), COPY)
+                self.list(Cycle(4).opens + 5, later, tao=1, alpha=1)
+                validator = self.validator(name)
+                self.run_until(validator, Cycle(6))
+                self.assertEqual({key for key, rao in self.awards(validator).items() if rao}, {"finder"})
+                self.assertEqual({claim["block_hash"] for claim in read_ledger(validator.chain)},
+                                 {f"{Cycle(number).seed:064x}" for number in (2, 3)})  # what the chain says stays on record
+
+    def test_a_rule_that_builds_no_worlds_moves_no_other_rule(self):
+        pack = variant(self.fixed, self.root / "packs" / "one_broken", "class Runner(Runner):\n    def __init__(self, round_id, block_hash, rule):\n"
+                       "        if rule == 'broken':\n            raise ValueError('no')\n        super().__init__(round_id, block_hash, rule)\n"
+                       "RULES['broken'] = None\n")
+        find = Attribution(pack).find_worlds
+        self.assertIsNone(find("broken", "round", "hash"))
+        self.assertEqual(find(RULE, "round", "hash"), ("round", "hash"))
+
     def test_an_earlier_pack_that_changed_on_disk_stops_the_validator_too(self):
         self.list(100, self.any_frame)
         self.list(Cycle(1).opens + 5, self.fixed, tao=1, alpha=1)
@@ -563,19 +592,43 @@ class Machine(Live):
         with self.assertRaisesRegex(SystemExit, "changed"):
             self.run_until(validator, Cycle(3))
 
-    def test_a_refused_pack_never_runs_and_a_pack_that_counts_can_be_refused(self):
-        """The way out if a pack hangs at some block: everybody refuses it and judges again with the one before."""
-        self.history = History()
-        self.list(100, self.any_frame)
-        self.list(Cycle(1).opens + 5, self.fixed, tao=1, alpha=1)
-        self.history.play("ann", Cycle(3), SQUARE)
-        self.targets = {"bitmind": [accept(self.any_frame), accept(self.fixed)]}
-        self.run_until(self.validator("v1"), Cycle(3))
-        self.targets["bitmind"][1] = Version(None, self.targets["bitmind"][1].digest, refused=True)
-        for name in ("v1", "v2"):
-            validator = self.validator(name)
-            self.run_until(validator, Cycle(4))
-            self.assertEqual({key for key, rao in self.awards(validator).items() if rao}, {"ann"})
+    def test_a_pack_that_counts_can_be_refused_from_some_cycle_on(self):
+        """The way out if a pack turns out wrong, or hangs. What the chain has paid stays paid, so the limit of the
+        listing holds, and a validator that starts later comes to the same ledger."""
+        greedy = variant(self.any_frame, self.root / "packs" / "greedy", f"RULES, FLAWS = {{{RULE!r}: 'cheap', 'cheap': None}}, {{}}\n"
+                         "class Runner(Runner):\n    def __init__(self, round_id, block_hash, rule):\n"
+                         f"        self.late = rule == 'cheap'\n        super().__init__(round_id, block_hash, {RULE!r})\n"
+                         "    def evaluate(self, strategy):\n        result = super().evaluate(strategy)\n"
+                         "        return Result([1.0] * 20) if self.late and strategy.name != 'friend' else result\n")
+        friend = json.dumps({**json.loads(SQUARE), "name": "friend"}).encode()
+        for refused, paid in ((None, {"friend"}), (6, {"friend"}), (2, {"ann"}), (0, {"ann"})):
+            with self.subTest(refused=refused):
+                self.history = History()
+                self.list(100, self.any_frame)
+                self.list(Cycle(1).opens + 5, greedy, tao=1, alpha=1)
+                self.history.play("ann", Cycle(3), SQUARE)          # the wrong pack says that this gains nothing
+                self.history.play("friend", Cycle(4), friend, commit=9)
+                self.history.play("bob", Cycle(6), COPY)
+                self.targets = {"bitmind": [accept(self.any_frame), accept(greedy)]}
+                running = self.validator(uuid4().hex)
+                self.run_until(running, Cycle(5))
+                self.targets["bitmind"][1] = accept(greedy, refused=refused)
+                ledgers = []
+                for name in (running.chain.root.name, uuid4().hex):
+                    validator = self.validator(name)
+                    self.run_until(validator, Cycle(8))
+                    ledgers.append(read_ledger(validator.chain))
+                    awards = self.awards(validator)
+                    self.assertEqual({key for key, rao in awards.items() if rao}, paid)
+                    self.assertLessEqual(sum(awards.values()), .8 * self.history.burns[0].alpha)
+                self.assertEqual(*ledgers)
+
+    def test_cycles_are_read_again_only_if_they_change(self):
+        one, two, gone = ["a", "1", 0, None], ["a", "2", 50, None], ["a", "2", 50, 70]
+        for before, now, first in (([one], [one], inf), ([one], [one, two], 50), ([one, two], [one, gone], 70),
+                                   ([one, gone], [one, ["a", "2", 50, 60]], 60), ([one, gone], [one], 50)):
+            with self.subTest(before=before, now=now):
+                self.assertEqual(live.first_change(before, now), first)
 
     def test_a_pack_that_changed_on_disk_stops_the_validator(self):
         validator = self.validator("v1")

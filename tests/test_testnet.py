@@ -25,8 +25,8 @@ except ModuleNotFoundError as error:
 from loophole import testnet
 from loophole.budget import LIFE, TAO
 from loophole.chain import OWNER, Burn, commitment
-from loophole.live import Cycle, Version, accept, naming, opening, story
-from loophole.packs import variant
+from loophole.live import NOTICE, Cycle, Version, accept, naming, opening, story
+from loophole.packs import fingerprint, variant
 from targets.bitmind_sn34 import pack as bitmind
 from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup,
                               main, plan, read, refusal, signer, submit, up)
@@ -288,24 +288,25 @@ class Apart(unittest.TestCase):
         self.assertEqual(said.stdout.split(), ["targets.bitmind_sn34.pack", "targets.reax_s1.pack", "targets.taoshi_sn8.pack"],
                          said.stderr[-300:])
 
-    def test_a_validator_does_not_run_them_where_the_kernel_cannot_hold_them(self):
+    def test_no_command_runs_them_where_the_kernel_cannot_hold_them(self):
+        """Every command may hold a key, or run on the machine that has it."""
         folder = Path(f"test-{uuid4().hex}")
         self.addCleanup(shutil.rmtree, folder)
         folder.mkdir()
-        record = folder / "testnet.json"
+        record, accepted = folder / "testnet.json", folder / "accepted.json"
         record.write_text(json.dumps({"genesis": TESTNET, "netuid": 6, "since": 1}), encoding="utf-8")
-        for walls, more, runs in ((["guard"], [], False), (["limits", "system calls", "guard"], [], False), (["guard"], ["--without-walls"], True),
-                                  (["limits", "files", "system calls", "guard"], [], True)):
-            with self.subTest(walls=walls, more=more), patch.object(testnet, "validate") as validate, \
-                    patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a")] * 3}), \
-                    patch.object(testnet, "read_list", lambda _: {"other": [Version(SimpleNamespace(WALLS=walls), "x")]}), \
-                    redirect_stdout(io.StringIO()):
-                if runs:
-                    main(["--record", str(record), "validate", "--as", "validator-1", *more])
-                else:
-                    with self.assertRaisesRegex(SystemExit, "Linux on x86-64"):
-                        main(["--record", str(record), "validate", "--as", "validator-1"])
-                self.assertEqual(validate.called, runs)
+        variant(bitmind, folder / "customer", "raise RuntimeError('its code ran')\n", run=lambda folder: None)
+        accepted.write_text(json.dumps([{"target": "customer", "pack": "customer", "sha256": fingerprint(folder / "customer"),
+                                         "since": 1, "refused": None}]), encoding="utf-8")
+        files = ["--record", str(record), "--accepted", str(accepted)]
+        with patch.object(testnet, "KERNEL", ("a wall that no system has",)), \
+                patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a")] * 3}), redirect_stdout(io.StringIO()):
+            for command in (["validate", "--as", "validator-1"], ["submit", "x.json", "--as", "finder-1", "--rule", RULE],
+                            ["list", "with_fix"], ["up"], ["plan"], ["read"], ["verify"]):
+                with self.subTest(command[0]), self.assertRaisesRegex(SystemExit, "no wall for.*Linux on x86-64"):
+                    main([*files, *command])
+            with self.assertRaisesRegex(ValueError, "its code ran"):
+                main([*files, "--without-walls", "verify"])
 
 
 class Running(unittest.TestCase):
@@ -759,6 +760,16 @@ class Mining(Base):
         self.assertEqual(len(self.node.published), 2)
         self.assertRegex(self.output.getvalue(), "waits for it, at most until cycle 23")
 
+    def test_a_second_file_is_not_shown_to_all_while_the_first_one_waits(self):
+        """A hotkey can have one waiting claim per rule. The second would be refused, and by then everybody can read it."""
+        self.name("0" * 64, block=Cycle(3).opens - 1, tao=TAO // 100)
+        self.submit(Cycle(3).opens + 20)
+        with self.assertRaisesRegex(SystemExit, "sent in cycle 3 still waits.*another hotkey"):
+            self.submit(Cycle(4).opens + 20)
+        self.assertEqual(len(self.node.published), 2)
+        self.submit(Cycle(3 + NOTICE + 1).opens + 20)
+        self.assertEqual(len(self.node.published), 4)
+
     def test_a_miner_does_not_give_a_finding_away_when_its_fix_was_first(self):
         fixed, cycle = self.targets["bitmind"][2], Cycle(3)
         self.name(fixed.digest, block=600, tao=TAO // 100)
@@ -770,10 +781,14 @@ class Mining(Base):
 
     def test_a_refused_pack_stops_no_miner(self):
         fixed = self.targets["bitmind"][2]
-        self.targets["bitmind"][2] = accept(fixed.pack, refused=True)
         self.name(fixed.digest, block=600, tao=TAO // 100)
-        self.submit(Cycle(3).opens + 20)
-        self.assertEqual(len(self.node.published), 2)
+        self.targets["bitmind"][2] = accept(fixed.pack, refused=4)  # until then it judges
+        with self.assertRaisesRegex(SystemExit, "closes what .* does is on chain"):
+            self.submit(Cycle(3).opens + 20)
+        for number, refused in ((3, 3), (4, 0)):
+            self.targets["bitmind"][2] = accept(fixed.pack, refused=refused)
+            self.submit(Cycle(number).opens + 20)
+            self.assertEqual(len(self.node.published), 2 * (number - 2))
 
     def test_who_committed_before_the_fix_can_go_on_after_it(self):
         fixed, cycle = self.targets["bitmind"][2], Cycle(3)

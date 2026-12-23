@@ -1,7 +1,7 @@
 """Commit and reveal rounds, first-finder accounting, and paying finders from listings."""
 
 from dataclasses import asdict
-from functools import cache, lru_cache
+from functools import cache
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -92,11 +92,13 @@ class Attribution:
     what its pack leaves out. Once a pack reads the move, it is judged like every other claim.
     """
 
-    def __init__(self, target, worlds=None, ledger=(), knowledge="", named=(), waits=None):
-        self.target, self.worlds, self.knowledge, self.named, self.waits = target, worlds, knowledge, named, waits
+    def __init__(self, target, ledger=(), knowledge="", named=(), waits=None):
+        self.target, self.knowledge, self.named, self.waits = target, knowledge, named, waits
         self.lower_bound = cache(self._lower_bound)
         self.runner = cache(target.Runner)
+        self.find_worlds = cache(self._find_worlds)
         self.sight = cache(lambda pack: self if pack is target else Attribution(pack))
+        self.closed_by = cache(lambda pack: closed_by(target, pack))
         self.held = {}      # flaw -> the claim that holds it
         self.claims = []
         for claim in (entry for entry in ledger if entry["pack"] in target.RULES):
@@ -142,17 +144,21 @@ class Attribution:
         rule, _ = most = max(gains, key=gains.get)
         return [most] if first(rule, self._earns(data, worlds, rule)) else []
 
-    def closes(self, data, worlds, rule):
+    def closes(self, data, rule, round_id, block_hash):
         """Does this pack know a fix for what a file does to a rule?"""
-        return rule in self.target.RULES and bool(self.target.RULES.get(self.latest(data, worlds, rule)))
+        if rule not in self.target.RULES:
+            return False
+        # Without worlds for all versions, those that it does build have to do. Whoever read this pack read its fix.
+        worlds = self.find_worlds(rule, round_id, block_hash) or (round_id, block_hash)
+        return bool(self.target.RULES.get(self.latest(data, worlds, rule)))
 
-    def _in_time(self, claim, data, worlds, gains):
+    def _in_time(self, claim, data, gains):
         """Without the flaws that a pack closes whose hash was on chain before this claim. Nothing is left if such a
         pack closes what the whole file does. Otherwise what is left has to be enough by itself."""
         earlier = [pack for block, pack in self.named if block < claim["block"]]
-        if any(self.sight(pack).closes(data, worlds, claim["pack"]) for pack in earlier):
+        if any(self.sight(pack).closes(data, claim["pack"], claim["round_id"], claim["block_hash"]) for pack in earlier):
             return {}
-        late = set().union(*(closed_by(self.target, pack) for pack in earlier)) & gains.keys()
+        late = set().union(*map(self.closed_by, earlier)) & gains.keys()
         return {flaw: gain for flaw, gain in gains.items() if flaw not in late and gain >= MIN_GAIN} if late else gains
 
     def _earns(self, data, worlds, rule):
@@ -160,8 +166,11 @@ class Attribution:
         return attempt(lambda: self.lower_bound(data, worlds, rule), lambda: self.target.Runner(*worlds, rule)) or 0.0
 
     def _judge_again(self, claim):
-        data, worlds = claim.get("unread") or json.dumps(claim["strategy"]), (claim["round_id"], claim["block_hash"])
+        data = claim.get("unread") or json.dumps(claim["strategy"])
         claim["judged_with"], claim["waits"] = self.knowledge, not claim["awards"] and self.waits(claim)
+        worlds = self.find_worlds(claim["pack"], claim["round_id"], claim["block_hash"])
+        if worlds is None:
+            return  # This pack cannot judge it. It keeps what it had, and `check_pack --ledger` says to refuse the pack.
 
         def reread():
             strategy = asdict(self.target.Strategy.parse(data.encode())) if "unread" in claim else claim["strategy"]
@@ -173,7 +182,7 @@ class Attribution:
             return  # Not readable now. It keeps what it had, and stops nobody.
         claim["strategy"], data = strategy, json.dumps(strategy)
         gains = self.gains(data, worlds, claim["pack"])
-        timely = gains if claim["waits"] else self._in_time(claim, data, worlds, gains)
+        timely = gains if claim["waits"] else self._in_time(claim, data, gains)
         settled = claim["awards"] and not timely  # One payment settles one flaw, and there is nothing else to pay.
         gains = gains if settled else timely
         claim["holds"] = self._first(data, worlds, gains)[:1 if settled else None] if gains and not claim["waits"] else []
@@ -188,20 +197,20 @@ class Attribution:
         for flaw in claim["holds"]:
             self.held.setdefault(tuple(flaw), claim)
 
-    def works(self, rule):
-        """Can the pack build the worlds of this round for every version that decides about this rule? If not, no miner
-        is to blame."""
-        line = self._line(rule)
-        versions = {*line, *(version for old in line[:-1] for version in flaws_of(self.target, old).values())}
-        return all(attempt(lambda: self.runner(*self.worlds, version), lambda: self.target.Runner(*self.worlds, version)) is not None
-                   for version in sorted(versions))
+    def _find_worlds(self, rule, round_id, block_hash):
+        """(round, hash) of the worlds in which claims on this rule from this round are judged.
 
-    def find_worlds(self, rules):
-        """Go on to the hash of the block hash, and so on, while the pack fails at one. Everybody gets the same worlds."""
+        If the pack fails to build those of the block hash, for any version that decides about the rule, no miner is to
+        blame. Then the hash of that hash has to do, and so on, for everybody and at any later time. None if all fail.
+        """
+        line = self._line(rule)
+        versions = sorted({*line, *(version for old in line[:-1] for version in flaws_of(self.target, old).values())})
         for _ in range(TRIES):
-            if all(map(self.works, rules)):
-                break
-            self.worlds = self.worlds[0], sha256(self.worlds[1].encode()).hexdigest()
+            worlds = round_id, block_hash
+            if all(attempt(lambda: self.runner(*worlds, version), lambda: self.target.Runner(*worlds, version)) for version in versions):
+                return worlds
+            block_hash = sha256(block_hash.encode()).hexdigest()
+        return None
 
     def keep_unread(self, entry, data, what):
         """Give a move the pack cannot judge its place in the order. One per hotkey, so places cost registrations."""
@@ -213,12 +222,12 @@ class Attribution:
 
     def claim(self, entry):
         """Judge a new claim and record it if it holds a flaw or has to wait. Returns (decision, reason)."""
-        data = json.dumps(entry["strategy"])
-        gains = self._in_time(entry, data, self.worlds, self.gains(data, self.worlds, entry["pack"]))
+        data, worlds = json.dumps(entry["strategy"]), self.find_worlds(entry["pack"], entry["round_id"], entry["block_hash"])
+        gains = self._in_time(entry, data, self.gains(data, worlds, entry["pack"]))
         if not gains:
             entry.update(shows=[], holds=[])
             return "rejected", "its fix was on chain before this commitment"
-        holds = self._first(data, self.worlds, gains)
+        holds = self._first(data, worlds, gains)
         shows = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN] or holds
         entry.update(judged_with=self.knowledge, shows=shows, holds=holds, waits=self.waits(entry))
         if holds and entry["waits"]:
@@ -260,7 +269,6 @@ def knowledge(target, pack_sha256):
     return sha256(repr((pack_sha256, target.RULES, getattr(target, "FLAWS", {}))).encode()).hexdigest()
 
 
-@lru_cache(maxsize=64)
 def closed_by(target, older):
     """The flaws of a pack that an older one closes too.
 
@@ -269,11 +277,12 @@ def closed_by(target, older):
     """
     if older is target:
         return {(rule, name) for rule, fix in target.RULES.items() if fix for name in flaws_of(target, rule)}
-    worlds, closed = ("check", "check-block-0"), set()  # any fixed worlds do, and `check_pack` has tried these
+    start, closed = ("check", "check-block-0"), set()  # any fixed worlds do, and `check_pack` has tried these
     now, then = Attribution(target), Attribution(older)
     for rule, examples in getattr(target, "EXAMPLES", {}).items():
         for data in (json.dumps(asdict(strategy)) for strategy in examples):
-            if then.closes(data, worlds, rule):
+            if then.closes(data, rule, *start):
+                worlds = now.find_worlds(rule, *start) or start
                 closed.update(flaw for flaw, gain in now.gains(data, worlds, rule).items() if gain >= MIN_GAIN)
     return closed
 
@@ -390,13 +399,7 @@ class Round:
             raise ValueError("unknown target pack")
         ledger = read_ledger(chain)
         budget, uids = Budget(self.burns(), ledger, chain.floor), chain.uids
-        flaws = Attribution(target, (self.round_id, chain.block_hash), ledger, knowledge(target, pack_sha256),
-                            self.named(target, pack_sha256), self.waits)
-        flaws.find_worlds(sorted(target.RULES.keys() & {self.pack, *map(self.rule_of, chain.commitments)}))
-        works = cache(flaws.works)
-
-        def new_runner(rule):
-            return target.Runner(*flaws.worlds, rule)
+        flaws = Attribution(target, ledger, knowledge(target, pack_sha256), self.named(target, pack_sha256), self.waits)
 
         # Older claims first, so that nobody can be paid now for a flaw that an earlier claim showed.
         budget.at(min((block for block, _ in chain.commitments.values()), default=chain.block))
@@ -425,24 +428,26 @@ class Round:
             if not funded:
                 row["reason"] = "no funded listing for this rule and pack when it was committed"
                 continue
-            entry = {"round_id": self.round_id, "block_hash": flaws.worlds[1], "pack": rule,
+            entry = {"round_id": self.round_id, "block_hash": chain.block_hash, "pack": rule,
                      "listings": [listing.id for listing in funded], "awards": []}
 
-            def honest(rule=rule):
-                return new_runner(rule)
+            worlds = flaws.find_worlds(rule, self.round_id, chain.block_hash)
 
-            strategy = attempt(lambda data=data: target.Strategy.parse(data), honest) if works(rule) else None
+            def honest(rule=rule, worlds=worlds):
+                return target.Runner(*worlds, rule)
+
+            strategy = attempt(lambda data=data: target.Strategy.parse(data), honest) if worlds else None
             if strategy is None:
                 row["reason"] = "invalid strategy"
                 if is_move(data):
                     entry = {**row, **entry}
-                    row["decision"], row["reason"] = flaws.keep_unread(entry, data, "read this move" if works(rule) else "build any worlds")
+                    row["decision"], row["reason"] = flaws.keep_unread(entry, data, "read this move" if worlds else "build any worlds")
                     entry.update(decision=row["decision"], reason=row["reason"])
                     if row["decision"] == "unread":
                         row["unread"] = entry["unread"]
                         ledger.append(entry)
                 continue
-            result = attempt(lambda rule=rule, strategy=strategy: flaws.runner(*flaws.worlds, rule).evaluate(strategy), honest)
+            result = attempt(lambda rule=rule, strategy=strategy, worlds=worlds: flaws.runner(*worlds, rule).evaluate(strategy), honest)
             if result is None:
                 row["reason"] = "invalid strategy"
                 continue
@@ -460,7 +465,8 @@ class Round:
                        paid_for=[name for _, name in entry["holds"]],
                        awards=budget.settle(entry, pack_sha256, self.award_block))
 
-        runner = attempt(lambda: flaws.runner(*flaws.worlds, self.pack), lambda: new_runner(self.pack))
+        worlds = flaws.find_worlds(self.pack, self.round_id, chain.block_hash)
+        runner = worlds and flaws.runner(*worlds, self.pack)
         rules = covered_by(target, self.pack).union(*(covered_by(target, row["rule"]) for row in findings))
         header = {"round_id": self.round_id, "pack": self.pack, "pack_sha256": pack_sha256,
                   "block": chain.block, "block_hash": chain.block_hash, "seeds": runner.seeds if runner else []}

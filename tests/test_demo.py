@@ -1,15 +1,40 @@
+import ast
 from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
 import re
 import shutil
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
 from loophole import demo, selfaudit
 from loophole.chain import Chain
+
+
+class Commands(unittest.TestCase):
+    """Some of them run only on a chain, so no other test here starts them."""
+
+    def test_each_one_starts(self):
+        for path in Path("loophole").glob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            if "ArgumentParser(" in text and '"__main__"' in text:
+                with self.subTest(path.stem):
+                    said = subprocess.run([sys.executable, "-m", f"loophole.{path.stem}", "--help"], capture_output=True, text=True)
+                    self.assertEqual((said.returncode, said.stdout[:6]), (0, "usage:"), said.stderr[-300:])
+
+    def test_no_function_takes_the_name_of_something_its_module_imports(self):
+        """Python would then find no value at the first use, and only when that line runs."""
+        for path in [*Path("loophole").glob("*.py"), *Path("scripts").rglob("*.py"), *Path("targets").rglob("pack.py")]:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            imported = {alias.asname or alias.name.split(".")[0] for node in tree.body
+                        if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
+            for function in (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)):
+                stored = {node.id for node in ast.walk(function) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)}
+                self.assertEqual(stored & imported, set(), f"{path}: {function.name}")
 
 
 class DemoTests(unittest.TestCase):
