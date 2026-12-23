@@ -66,7 +66,7 @@ If a search costs 1 TAO, the 30% row supports fewer than 2 miners at the minimum
 
 **Why not pay the closest attempts?** A miner that submits ordinary work scores G = 1.0 without searching. Any reward for "closest" pays that miner, and pays it again for every extra hotkey. We also looked at paying for better scores on old, already fixed rules. Our own search on the Taoshi rule stops improving after about 300 tries ([table](../targets/taoshi_sn8/SOURCE.md)), so that would pay almost nobody for real progress. What keeps miners watching is the open budget: an unfound hole still pays up to 90 days after listing.
 
-**A second finder can wait a long time.** If the team never ships a fix, or closes two flaws with one fix and does not separate them in its pack, the second finder is not paid. The team gets no alpha back for that, because the burn is final. But a miner should know it before it reveals.
+**A second finder may wait forever,** if the team never ships a fix or does not separate two flaws in its pack. [How claims wait](incentive-design.md#claims-that-wait-for-a-fix).
 
 ## Can an owner plant a hole and collect?
 
