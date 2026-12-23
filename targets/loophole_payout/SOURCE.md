@@ -31,7 +31,7 @@ The baseline miner searches the rule and commits what it finds at once. A search
 
 ## Measurements
 
-Median G over 200 worlds from ten blocks, and in brackets the fourth-lowest of twenty, which decides:
+Median G over 200 worlds from ten blocks (rounds `m0` to `m9`, with the numbers 0 to 9 as block hashes), and in brackets the 40th lowest of them. The fourth-lowest of twenty decides about a claim.
 
 | What the miner does | `v1` | `v2` | `v3` |
 | --- | ---: | ---: | ---: |

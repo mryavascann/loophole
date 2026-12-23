@@ -6,7 +6,7 @@ You bring the reward rule, miners race to break it, and you get the exact strate
 
 [![BitMind's reward rule of July 2026 in the browser: a 640 x 640 frame earns 3.3 times what ordinary work earns, and BitMind's fix closes it](docs/images/try.gif)](https://mryavascann.github.io/loophole/#try)
 
-**[Break this rule in your browser](https://mryavascann.github.io/loophole/#try)** or [watch the video](https://mryavascann.github.io/loophole/).
+**[Break this rule in your browser](https://mryavascann.github.io/loophole/#try)** or [watch our Checkpoint 2 video](https://mryavascann.github.io/loophole/#video).
 
 ## See it work
 
@@ -33,7 +33,7 @@ The demo plays that rule as a new customer would. **G** is reward per dollar, co
 | Round 3 | BitMind's own fix arrives, and the miner tries again | **1.16** | 0, and 1,774 alpha stays on offer |
 | Round 4 | A false claim: three REAX (SN92) identities share one GPU. On paper it earns 2.70 | **0.90** | 0, REAX pays by measured speed |
 
-These are the numbers of [the run in our video](evidence/video.txt). Worlds are drawn from fresh random blocks, so yours will differ a little. The rule and the prices are BitMind's, the team's first scan is our example.
+These are the numbers of [this recorded run](evidence/video.txt). Worlds are drawn from fresh random blocks, so yours will differ a little. The rule and the prices are BitMind's, the team's first scan is our example.
 
 ## Who it is for
 
@@ -80,7 +80,7 @@ A team burns Loophole alpha to list its rule. At most 80% of that burn can ever 
 
 `python -m loophole.selfaudit` plays seventeen ways to earn from Loophole without finding anything new, eight more than at Checkpoint 2: copies from four hotkeys, a stolen commitment, two paid flaws mixed into new plans, reading the fix and sending what it closes, reserving a place with vague files, and more. All seventeen earn 0, and the tests fail if one ever does not.
 
-**Our payout rule is a target like any other.** [Its pack](targets/loophole_payout/SOURCE.md) runs the three versions we had so far, from the bytes on chain to the ledger. On the first, sending back the example from a team's own fix earned 3.5 times ordinary work. On today's version none of 805 plans beats it, and GitHub scans the rule again at every commit. The setup of our test subnet lists it first, at the owner's cost, so whoever breaks Loophole is paid by Loophole.
+**Our payout rule is a target like any other.** [Its pack](targets/loophole_payout/SOURCE.md) runs three versions of it, from the bytes on chain to the ledger. On the first, sending back the example from a team's own fix earned 3.5 times ordinary work. On today's version none of 805 plans beats it, and GitHub scans the rule again at every commit. The setup of our test subnet lists it too, at the owner's cost, so whoever breaks Loophole is paid by Loophole.
 
 ## It also runs on a real subtensor node
 

@@ -68,6 +68,11 @@ class Page(unittest.TestCase):
         for name in re.findall(r'(?:src|href|poster)="((?:images|media)/[^"]+)"', PAGE):
             self.assertTrue((ROOT / "docs" / name).is_file(), name)
 
+    def test_an_older_video_says_that_it_is_older(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for text in (PAGE, readme) if "loophole-cp2.mp4" in PAGE else ():
+            self.assertRegex(text, r"(?i)checkpoint 2 video")
+
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *_):
@@ -76,42 +81,72 @@ class Quiet(SimpleHTTPRequestHandler):
 
 @unittest.skipUnless(BROWSER, "set LOOPHOLE_BROWSER to run the page in a real browser")
 class InTheBrowser(unittest.TestCase):
-    def test_a_real_browser_shows_the_numbers_that_python_computes(self):
+    def setUp(self):
         from playwright.sync_api import sync_playwright
         server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT / "docs"))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-
-        def chain(socket):  # the newest block, always the same one here
-            def answer(message):
-                asked = json.loads(message)
-                result = f"0x{BLOCK}" if asked["method"] == "chain_getBlockHash" else {"number": "0x7b"}
-                socket.send(json.dumps({"jsonrpc": "2.0", "id": asked["id"], "result": result}))
-            socket.on_message(answer)
+        playwright = sync_playwright().start()
+        self.addCleanup(playwright.stop)
+        browser = playwright.chromium.launch(channel=None if BROWSER == "chromium" else BROWSER)
+        self.addCleanup(browser.close)
+        self.page = browser.new_page(viewport={"width": 390, "height": 800})
+        self.url = f"http://127.0.0.1:{server.server_port}/"
 
         def file(route):  # this commit, not what is on GitHub
             route.fulfill(path=ROOT / "targets" / route.request.url.split("/targets/")[1], headers={"Access-Control-Allow-Origin": "*"})
+        self.page.route("https://raw.githubusercontent.com/**", file)
 
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(channel=None if BROWSER == "chromium" else BROWSER)
-            page = browser.new_page()
-            page.route("https://raw.githubusercontent.com/**", file)
-            page.route_web_socket(re.compile("entrypoint-finney"), chain)
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
-            for width, height in FRAMES:
-                page.fill("[name=width]", str(width))
-                page.fill("[name=height]", str(height))
-                page.evaluate("document.getElementById('answer').replaceChildren()")
-                page.click("#go")
-                page.wait_for_selector(".bar", timeout=90_000)
-                shown = page.evaluate("[...document.querySelectorAll('[data-gain]')].map(number => [Number(number.dataset.gain), number.textContent])")
-                told = page.inner_text("#answer")
-                want = expected(width, height)
-                self.assertEqual(shown, [[want[key], f"{want[key]:.2f}x"] for key in ("before", "after")], (width, height))
-                self.assertEqual([name for name in pack.FLAWS["bitmind_before_fix"] if name in told], want["holes"])
-                self.assertIn("Bittensor block 123.", told)
-            browser.close()
+    def chain(self, answers):
+        """The node that the page asks for the newest block. Here it always has the same answers."""
+        def answer(socket):
+            socket.on_message(lambda message: socket.send(json.dumps(
+                {"jsonrpc": "2.0", "id": json.loads(message)["id"], **answers[json.loads(message)["method"]]})))
+        self.page.route_web_socket(re.compile("entrypoint-finney"), answer)
+
+    def send(self, width, height, wait=".bar"):
+        self.page.fill("[name=width]", str(width))
+        self.page.fill("[name=height]", str(height))
+        self.page.evaluate("document.getElementById('answer').replaceChildren()")
+        self.page.click("#go")
+        self.page.wait_for_selector(wait, timeout=90_000)
+        return self.page.inner_text("#answer")
+
+    def test_a_real_browser_shows_the_numbers_that_python_computes(self):
+        self.chain({"chain_getBlockHash": {"result": f"0x{BLOCK}"}, "chain_getHeader": {"result": {"number": "0x7b"}}})
+        self.page.goto(self.url)
+        for width, height in FRAMES:
+            told, want = self.send(width, height), expected(width, height)
+            shown = self.page.evaluate("[...document.querySelectorAll('[data-gain]')].map(number => [Number(number.dataset.gain), number.textContent])")
+            self.assertEqual(shown, [[want[key], f"{want[key]:.2f}x"] for key in ("before", "after")], (width, height))
+            self.assertEqual([name for name in pack.FLAWS["bitmind_before_fix"] if name in told], want["holes"])
+            self.assertIn("Bittensor block 123.", told)
+
+    def test_a_node_that_answers_with_an_error_holds_nobody_up(self):
+        busy = {"error": {"code": -32000, "message": "too many requests"}}
+        for hash in (busy, {"result": f"0x{BLOCK}"}):
+            with self.subTest(hash):
+                self.chain({"chain_getBlockHash": hash, "chain_getHeader": busy})
+                self.page.goto(self.url)
+                self.assertNotIn("Bittensor block", self.send(640, 640))
+
+    def test_the_button_works_again_after_a_failed_download(self):
+        self.chain({"chain_getBlockHash": {"result": f"0x{BLOCK}"}, "chain_getHeader": {"result": {"number": "0x7b"}}})
+        python = "https://cdn.jsdelivr.net/**"
+        for name, fail in (("no connection", lambda route: route.abort()), ("no answer", lambda route: None)):
+            with self.subTest(name):
+                self.page.clock.install()
+                self.page.route(python, fail)
+                self.page.goto(self.url)
+                self.page.click("#go")
+                self.page.wait_for_timeout(500)
+                self.page.clock.fast_forward(61_000)
+                self.page.wait_for_selector("#go:enabled", timeout=5_000)
+                self.assertIn("could not load", self.page.inner_text("#answer"))
+                self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), 390)
+                self.page.unroute(python)
+                self.assertIn("You broke it", self.send(640, 640))
 
 
 if __name__ == "__main__":
