@@ -45,6 +45,14 @@ jobs:
         run: |
           ~/loophole-chain/venv/bin/python -c "import bittensor_core" # without it the test would be left out
           ~/loophole-chain/venv/bin/python -m unittest -v tests.test_private
+      - name: Leave out drand relays that do not answer
+        # The chain checks the signature of every pulse, so any relay will do. On 23 December 2026 api.drand.sh took
+        # requests and did not answer them, and the node got no pulse from the other four on its list either.
+        run: |
+          for relay in api.drand.sh api2.drand.sh api3.drand.sh drand.cloudflare.com; do
+            curl -fsS -m 5 -o /dev/null "https://$relay/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/latest" ||
+              echo "127.0.0.1 $relay" | sudo tee -a /etc/hosts
+          done
       - name: Start four authorities
         run: |
           mkdir -p runs/ci

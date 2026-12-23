@@ -190,7 +190,8 @@ epochs per case and every extrinsic hash. The last row is from
 
 In the encrypted case commit-reveal was turned back on before the validators submitted, so each
 row was encrypted until the chain opened it with a public drand pulse. Encrypted weights need
-a node that can reach the public drand service, or no row is ever opened. It hides rows while they could be copied; this run shows that it
+a node that can reach the public drand service, or no row is ever opened. The node knows five relays of it, and the workflow leaves out those
+that do not answer. It hides rows while they could be copied; this run shows that it
 works with our rounds, not that it stops weight copying.
 
 Not shown: validators run by different people, validators that disagree by accident, and
