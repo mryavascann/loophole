@@ -1,0 +1,70 @@
+# Loophole on the public test network
+
+The same rounds as in the demo, with nobody in charge of the clock. Commitments, reveals, listings and weights are on Bittensor's test network, and the block number says whose turn it is.
+
+You need Linux or WSL, Python 3.13 and `pip install bittensor==11.3.16`. The number of our subnet is in `testnet.json`. Until that file is in the repository, the subnet is not registered yet, and [the rehearsal](#the-rehearsal) is what you can run.
+
+## Check us. No wallet needed
+
+```console
+python -m loophole.testnet verify --json runs/check.json
+```
+
+It reads the chain from the subnet's first block, replays every claim on the target's own code and computes who is owed what. Then it compares that with the weights each validator sent: `same`, `differs` or `sent nothing`. It asks no validator for anything.
+
+## One cycle
+
+A cycle is 360 blocks, 72 minutes. Its number is the block number divided by 360.
+
+| Blocks | What happens |
+| --- | --- |
+| 0 to 239 | Miners commit a digest of their salted file and the name of the rule |
+| 240 | The hash of this block makes the worlds. Nobody could know it before |
+| 240 to 300 | Miners reveal the file |
+| after 300 | Every validator replays the claims, updates its ledger and sends one row of weights |
+
+A burn counts from the next cycle on. So a team that sees a commitment cannot change the pack under it.
+
+## Take part as a miner
+
+Register a hotkey, find a strategy, submit it. The file must fit on chain, so it can have 480 bytes.
+
+```console
+btcli subnets register --netuid NUMBER -n test -w YOUR_WALLET -H YOUR_HOTKEY
+python -m loophole.search bitmind_derived_only_shape_open --out found.json
+python -m loophole.testnet submit found.json --as YOUR_WALLET/YOUR_HOTKEY
+```
+
+The command commits, waits for the seed block and reveals. If it stops in between, run it again: the salt is on your disk before the digest is on chain. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
+
+## Run a validator
+
+```console
+python -m loophole.testnet validate --as YOUR_WALLET/YOUR_HOTKEY
+```
+
+It needs a permit, which the chain gives by stake at the end of an epoch. It can be stopped at any time. When it comes back, or when it starts weeks late, it rebuilds the missed cycles from the chain and reaches the same ledger.
+
+## How we run it
+
+`plan` shows every missing step, its price and how much test TAO one wallet needs for all of it. `up` does these steps. It looks at the chain before each one, so it can be stopped and started again without paying for anything twice.
+
+```console
+python -m loophole.testnet plan
+python -m loophole.testnet up
+python -m loophole.testnet list any_frame
+```
+
+## What differs from mainnet
+
+| | Test network | Mainnet plan |
+| --- | --- | --- |
+| Smallest listing | 1 TAO, because test TAO is handed out by hand | 10 TAO |
+| Who lists | An example team of ours, with BitMind's old rule | Teams with their own rule |
+| Weights | In the open. They follow from public data, so hiding them would protect nothing | The same |
+
+The commands refuse to sign anything on mainnet.
+
+## The rehearsal
+
+[`scripts/localnet/rehearse_testnet.py`](../scripts/localnet/rehearse_testnet.py) plays all of this on a private node with these same commands, and without root access to the chain. It kills `up` twice and a validator once, and it fails if a second subnet appears, a burn is repeated, or a row differs from the ledger. [How to start the node](localnet.md).

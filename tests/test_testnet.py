@@ -1,5 +1,6 @@
 """The commands for the public test network, against a stand-in for the SDK. The real one is tried on a local node."""
 
+from argparse import ArgumentTypeError
 from contextlib import redirect_stdout
 import io
 import json
@@ -14,7 +15,7 @@ from loophole import testnet
 from loophole.budget import TAO
 from loophole.chain import OWNER, Burn, commitment
 from loophole.live import Cycle, naming
-from loophole.testnet import HOTKEYS, MAINNET, RULE, TEAM, TESTNET, PublicChain, Setup, main, plan, refusal, submit, up
+from loophole.testnet import HOTKEYS, MAINNET, RULE, TEAM, TESTNET, PublicChain, Setup, main, plan, refusal, signer, submit, up
 
 DEFAULTS = {"Tempo": 360, "MinAllowedWeights": 8, "CommitRevealWeightsEnabled": True, "Burn": TAO // 1000}
 
@@ -37,7 +38,8 @@ class Node:
         self.store = {("SubnetOwnerHotkey", 5): "stranger", ("SubnetOwner", 5): "stranger"}
         self.keys = {5: {0: "stranger"}}
         self.refuse = 0
-        self.balances = SimpleNamespace(get=lambda address: SimpleNamespace(rao=2 * TAO))
+        self.money = {"loophole-owner": 10 * TAO}  # all test TAO arrives here
+        self.balances = SimpleNamespace(get=lambda address: SimpleNamespace(rao=self.money.get(address, 0)))
 
     @property
     def finalized_block(self):
@@ -69,7 +71,8 @@ class Node:
             self.refuse -= 1
             return SimpleNamespace(success=False, data=None)
         op, given, data = intent.op, intent.given, None
-        self.calls.append((op, given.get("name") or given.get("hotkey_ss58") or wallet.hotkey.ss58_address))
+        self.calls.append((op, given.get("name") or given.get("hotkey_ss58") or given.get("dest_ss58")
+                           or wallet.hotkey.ss58_address))
         if op == "RegisterSubnet":
             data = {"netuid": 6}
             self.store |= {("SubnetOwnerHotkey", 6): wallet.hotkey.ss58_address, ("SubnetOwner", 6): wallet.coldkey.ss58_address,
@@ -81,6 +84,10 @@ class Node:
             self.store["FirstEmissionBlockNumber", 6] = self.block
         elif op == "SetSubnetIdentity":
             self.store["SubnetIdentitiesV3", 6] = given
+        elif op == "Transfer":
+            sent = round(given["amount_tao"] * TAO)
+            self.money[wallet.coldkey.ss58_address] -= sent
+            self.money[given["dest_ss58"]] = self.money.get(given["dest_ss58"], 0) + sent
         elif op == "AddStake":
             self.store["TotalHotkeyAlpha", given["hotkey_ss58"], 6] = round(given["amount_tao"] * TAO)
         elif op == "BurnedRegister":
@@ -185,10 +192,20 @@ class Refusing(unittest.TestCase):
         self.assertEqual((node.calls, node.published), ([], []))
 
 
+class Naming(unittest.TestCase):
+    def test_our_names_and_anybody_elses_wallet(self):
+        self.assertEqual(signer("finder-1"), ("loophole-miners", "finder-1"))
+        self.assertEqual(signer("alice/miner"), ("alice", "miner"))
+        for wrong in ("alice", "alice/", "/miner", "a/b/c", ""):
+            with self.subTest(wrong=wrong), self.assertRaises(ArgumentTypeError):
+                signer(wrong)
+
+
 class SettingUp(Base):
     EXPECTED = [("RegisterSubnet", "validator-1"), ("SetHyperparameter", "min_allowed_weights"),
                 ("SetHyperparameter", "commit_reveal_weights_enabled"), ("StartCall", "validator-1"),
-                ("SetSubnetIdentity", "validator-1"), ("AddStake", "validator-1"), ("BurnedRegister", "validator-2"),
+                ("SetSubnetIdentity", "validator-1"), ("AddStake", "validator-1"), ("Transfer", "loophole-validator"),
+                ("Transfer", "loophole-miners"), ("Transfer", "loophole-team"), ("BurnedRegister", "validator-2"),
                 ("BurnedRegister", "finder-1"), ("BurnedRegister", "finder-2"), ("BurnedRegister", "copycat"),
                 ("AddStake", "validator-2"), ("list_rule", "a" * 64)]
 
@@ -269,12 +286,21 @@ class SettingUp(Base):
             first.register_hotkey("finder-1")
         self.assertEqual(self.node.store["Burn", 6], TAO // 100)
 
-    def test_the_plan_sends_nothing_and_finds_the_empty_wallet(self):
+    def test_the_plan_sends_nothing_and_says_how_much_to_ask_for(self):
+        """1 for the subnet, 1 for each stake, 1.1 to list, 0.02 for each of four hotkeys, 0.5 to each wallet for fees."""
         first = self.setup()
+        self.assertTrue(plan(first.chain, first))
+        self.node.money["loophole-owner"] = 5 * TAO
         self.assertFalse(plan(first.chain, first))
+        self.assertIn("needs 6.18 TAO and has 5", self.output.getvalue())
         self.assertEqual(self.node.calls, [])
-        lines = [line for line in self.output.getvalue().splitlines() if "send TAO here" in line]
-        self.assertEqual([line.split()[0] for line in lines], ["loophole-owner"])  # needs 2.1, has 2
+
+    def test_a_wallet_gets_only_what_it_lacks(self):
+        self.node.money |= {"loophole-team": 5 * TAO, "loophole-miners": TAO // 100}
+        first = self.setup()
+        up(first.chain, first)
+        self.assertNotIn(("Transfer", "loophole-team"), self.node.calls)
+        self.assertEqual(self.node.money["loophole-miners"], TAO // 2 + 3 * first.args.max_burn)
 
 
 class Reading(Base):
@@ -321,6 +347,10 @@ class Reading(Base):
 class Mining(Base):
     FILE = Path("strategies/square_video.json")
 
+    def setUp(self):
+        super().setUp()
+        self.node.keys[6] = {0: "validator-1", 1: "finder-1"}
+
     def submit(self, block, file=FILE):
         self.node.block = block
         chain = TestChain(self.node, 6, self.root)
@@ -345,6 +375,12 @@ class Mining(Base):
             self.submit(Cycle(3).opens + 20)
         self.submit(Cycle(3).seed + 7)
         self.check(Cycle(3))
+
+    def test_a_miner_without_a_uid_is_told_what_to_do(self):
+        self.node.keys[6] = {0: "validator-1"}
+        with self.assertRaisesRegex(SystemExit, "btcli subnets register --netuid 6"):
+            self.submit(Cycle(3).opens)
+        self.assertEqual(self.node.published, [])
 
     def test_a_file_that_does_not_fit_is_refused_before_anything_is_sent(self):
         big = self.root / "big.json"

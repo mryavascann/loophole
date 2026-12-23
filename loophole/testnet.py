@@ -7,7 +7,8 @@
     python -m loophole.testnet list any_frame              list the rule, or name another pack for it
     python -m loophole.testnet verify                      rebuild every round from the chain, without a wallet
 
-It signs for the test network only. With --dev it uses public development keys on a node on this machine.
+Instead of our own names, --as takes any wallet of yours as wallet/hotkey. It signs for the test network only.
+With --dev it uses public development keys on a node on this machine.
 """
 
 import argparse
@@ -44,6 +45,7 @@ SETTINGS = {"tempo": ("Tempo", CYCLE), "min_allowed_weights": ("MinAllowedWeight
 STAKE = TAO                # for each validator
 CHEAP = TAO // 50          # wait until a hotkey costs no more than this. The price of a new subnet falls for hours
 TRIES = 20
+SPARE = TAO // 2           # for the fees of one wallet
 RENAME = TAO // 100        # burned to name another pack for an open listing
 CHAIN_FIELD = 512          # bytes in one commitment
 
@@ -56,6 +58,16 @@ def refusal(genesis, endpoint, dev):
         local = urlparse(endpoint).hostname in ("127.0.0.1", "localhost", "::1")
         return None if local else "development keys are public, so they are only for a node on this machine"
     return None if genesis == TESTNET else "this is not Bittensor's public test network"
+
+
+def signer(text):
+    """(wallet, hotkey) behind one of our names, or behind wallet/hotkey."""
+    if text in HOTKEYS:
+        return HOTKEYS[text], text
+    parts = tuple(text.split("/"))
+    if len(parts) != 2 or not all(parts):
+        raise argparse.ArgumentTypeError(f"{text!r} is neither wallet/hotkey nor one of {', '.join(HOTKEYS)}")
+    return parts
 
 
 class PublicChain(SubtensorChain):
@@ -119,7 +131,7 @@ class PublicChain(SubtensorChain):
 @dataclass
 class Step:
     name: str
-    payer: str               # name of the wallet
+    payer: str               # name of the wallet. All of them get their TAO from the owner's
     cost: Callable           # rao, as far as it is known now
     done: Callable
     do: Callable             # returns whether the chain accepted it
@@ -133,49 +145,68 @@ class Setup:
         self.owner = wallets["validator-1"]
 
     def steps(self):
-        chain, args, on_subnet = self.chain, self.args, lambda read: lambda: self.chain.netuid is not None and read()
-        first = self.wallets["validator-1"], self.wallets["validator-2"]
+        chain = self.chain
+        later = [*(self.registration(name) for name in list(HOTKEYS)[1:]), self.stake("validator-2"), self.first_listing()]
         yield Step("register the subnet", HOTKEYS["validator-1"], lambda: chain.sub.runtime(COST, []),
                    lambda: chain.netuid is not None, self.register_subnet)
         for name, (item, value) in SETTINGS.items():
             yield Step(f"set {name} to {value}", HOTKEYS["validator-1"], lambda: 0,
-                       on_subnet(lambda item=item, value=value: int(chain.query(item, chain.netuid)) == value),
+                       self.on_subnet(lambda item=item, value=value: int(chain.query(item, chain.netuid)) == value),
                        lambda name=name, value=value: self.send(
                            f"owner {name}={value}", chain.bt.SetHyperparameter(netuid=chain.netuid, name=name, value=value)))
         yield Step("start emission", HOTKEYS["validator-1"], lambda: 0,
-                   on_subnet(lambda: chain.query("FirstEmissionBlockNumber", chain.netuid) is not None),
+                   self.on_subnet(lambda: chain.query("FirstEmissionBlockNumber", chain.netuid) is not None),
                    lambda: self.send("start_call", chain.bt.StartCall(netuid=chain.netuid)))
         yield Step("publish name and repository", HOTKEYS["validator-1"], lambda: 0,
-                   on_subnet(lambda: bool(chain.query("SubnetIdentitiesV3", chain.netuid))),
+                   self.on_subnet(lambda: bool(chain.query("SubnetIdentitiesV3", chain.netuid))),
                    lambda: self.send("set_subnet_identity", chain.bt.SetSubnetIdentity(
                        netuid=chain.netuid, subnet_name="Loophole", github_repo="https://github.com/mryavascann/loophole",
                        subnet_url="https://mryavascann.github.io/loophole/",
                        description="Find the hole in your subnet's reward rule before miners do.")))
-        yield self.stake("validator-1", first[0], on_subnet)
-        for name in list(HOTKEYS)[1:]:
-            key = self.wallets[name].hotkey.ss58_address
-            yield Step(f"register {name}", HOTKEYS[name],
-                       lambda: CHEAP if chain.netuid is None else min(args.max_burn, chain.query("Burn", chain.netuid)),
-                       on_subnet(lambda key=key: chain.uid(key) is not None),
-                       lambda name=name: self.register_hotkey(name))
-        yield self.stake("validator-2", first[1], on_subnet)
-        yield Step(f"list the rule with the pack {VERSIONS[0]}", TEAM, self.listing_fee,
-                   on_subnet(lambda: any(burn.lister == self.team and burn.rule == RULE for burn in chain.burns)),
-                   lambda: chain.list_rule(self.wallets[TEAM], RULE, args.packs[0][1], self.listing_fee()))
+        yield self.stake("validator-1")
+        for payer in dict.fromkeys(step.payer for step in later):
+            yield self.funding(payer, [step for step in later if step.payer == payer])
+        yield from later
 
-    @property
-    def team(self):
-        return self.wallets[TEAM].coldkeypub.ss58_address
+    def on_subnet(self, read):
+        return lambda: self.chain.netuid is not None and read()
+
+    def balance(self, address):
+        return self.chain.sub.balances.get(address).rao
+
+    def funding(self, payer, steps):
+        """What a wallet lacks for its steps. A wallet that can pay for them is left alone."""
+        address = next(wallet for key, wallet in self.wallets.items() if HOTKEYS.get(key, key) == payer).coldkeypub.ss58_address
+
+        def lacks(spare):
+            return sum(step.cost() for step in steps if not step.done()) + spare - self.balance(address)
+
+        return Step(f"send TAO to {payer}", HOTKEYS["validator-1"], lambda: lacks(SPARE), lambda: lacks(SPARE // 10) <= 0,
+                    lambda: self.send(f"transfer to {payer}", self.chain.bt.Transfer(
+                        dest_ss58=address, amount_tao=lacks(SPARE) / TAO)))
+
+    def registration(self, name):
+        key = self.wallets[name].hotkey.ss58_address
+        return Step(f"register {name}", HOTKEYS[name], lambda: self.args.max_burn,
+                    self.on_subnet(lambda: self.chain.uid(key) is not None), lambda: self.register_hotkey(name))
+
+    def first_listing(self):
+        team = self.wallets[TEAM]
+        return Step(f"list the rule with the pack {VERSIONS[0]}", TEAM, self.listing_fee,
+                    self.on_subnet(lambda: any(burn.lister == team.coldkeypub.ss58_address and burn.rule == RULE
+                                               for burn in self.chain.burns)),
+                    lambda: self.chain.list_rule(team, RULE, self.args.packs[0][1], self.listing_fee()))
 
     def listing_fee(self):
         """A tenth above the minimum, because the price may move before the burn lands."""
         return minimum_fee(self.chain.sub.runtime(COST, []), floor=self.chain.floor) * 11 // 10
 
-    def stake(self, name, wallet, on_subnet):
-        key, chain = wallet.hotkey.ss58_address, self.chain
+    def stake(self, name):
+        wallet, chain = self.wallets[name], self.chain
+        key = wallet.hotkey.ss58_address
         return Step(f"stake {STAKE / TAO:g} TAO on {name}", HOTKEYS[name], lambda: STAKE,
                     # What it earned counts too. Half is enough, or a small price move would buy again.
-                    on_subnet(lambda: chain.alpha_value(key) >= STAKE // 2),
+                    self.on_subnet(lambda: chain.alpha_value(key) >= STAKE // 2),
                     lambda: self.send(f"add_stake on {name}", chain.bt.AddStake(
                         hotkey_ss58=key, netuid=chain.netuid, amount_tao=STAKE / TAO, slippage_protection=False), wallet))
 
@@ -226,23 +257,17 @@ class Setup:
 
 
 def plan(chain, setup):
-    """Print every step, and what each wallet still needs."""
-    needs = {}
-    print(f"\n{'step':<44} {'wallet':<19} {'TAO':>8}  state")
+    """Print every step and what it costs. Returns whether the owner's wallet can pay for all of it."""
+    need, address = SPARE, setup.owner.coldkeypub.ss58_address
+    print(f"\n{'step':<44} {'paid by':<19} {'TAO':>8}")
     for step in setup.steps():
-        done = step.done()
-        cost = 0 if done else step.cost()
-        needs[step.payer] = needs.get(step.payer, TAO // 10) + cost  # a tenth for transaction fees
-        print(f"{step.name:<44} {step.payer:<19} {cost / TAO:>8.3f}  {'done' if done else 'to do'}")
-    print(f"\n{'wallet':<19} {'needs':>8} {'has':>10}  address")
-    enough = True
-    for name, need in needs.items():
-        address = next(setup.wallets[key] for key in setup.wallets
-                       if HOTKEYS.get(key, key) == name).coldkeypub.ss58_address
-        has = chain.sub.balances.get(address).rao
-        enough &= has >= need
-        print(f"{name:<19} {need / TAO:>8.3f} {has / TAO:>10.3f}  {address}" + ("" if has >= need else "  <- send TAO here"))
-    return enough
+        cost = 0 if step.done() else step.cost()
+        if step.payer == HOTKEYS["validator-1"]:
+            need += cost
+        print(f"{step.name:<44} {step.payer:<19} " + (f"{cost / TAO:>8.3f}" if cost else f"{'done' if step.done() else 'free':>8}"))
+    has = setup.balance(address)
+    print(f"\nThe wallet {HOTKEYS['validator-1']} pays for everything. It needs {need / TAO:g} TAO and has {has / TAO:g}.\n{address}")
+    return has >= need
 
 
 def up(chain, setup):
@@ -306,6 +331,8 @@ def submit(chain, args, wallet):
     key, data = wallet.hotkey.ss58_address, args.file.read_bytes()
     if len(data) > CHAIN_FIELD - SALT_BYTES:
         raise SystemExit(f"{args.file} has {len(data)} bytes, and {CHAIN_FIELD - SALT_BYTES} fit on chain")
+    if chain.uid(key) is None:
+        raise SystemExit(f"{key} has no place on the subnet: btcli subnets register --netuid {chain.netuid} -n test")
     chain.miners = {key: wallet}
     cycle = Cycle.at(chain.sub.block)
     if chain.sub.block > cycle.seed - 10 and not (chain.root / f"{key}-{cycle.number}.json").exists():
@@ -376,11 +403,11 @@ def main(argv=None):
         command.add_argument("--max-burn", type=lambda text: round(float(text) * TAO), default=CHEAP, metavar="TAO",
                              help="wait until a hotkey costs no more than this (default 0.02)")
     command = commands.add_parser("validate")
-    command.add_argument("--as", dest="name", required=True, choices=[name for name in HOTKEYS if name.startswith("validator")])
+    command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
     command.add_argument("--once", action="store_true", help="judge what is over, send one row and stop")
     command = commands.add_parser("submit")
     command.add_argument("file", type=Path)
-    command.add_argument("--as", dest="name", required=True, choices=[name for name in HOTKEYS if not name.startswith("validator")])
+    command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
     command.add_argument("--rule", default=RULE)
     command = commands.add_parser("list")
     command.add_argument("pack", choices=VERSIONS)
@@ -399,14 +426,13 @@ def main(argv=None):
     if record is None and args.command not in ("plan", "up"):
         parser.error(f"{args.record} is missing: `up` writes it")
     netuid, since = (record["netuid"], record["since"]) if record else (None, None)
-    name = getattr(args, "name", args.command)
+    name = "-".join(args.signer) if "signer" in args else args.command
     # `since` tells apart two subnets that once had the same number.
     root = Path(tempfile.mkdtemp()) if args.command == "verify" else Path("runs") / f"testnet-{netuid}-{since}" / name
     args.packs = [(pack, fingerprint(Path(pack.__file__).parent)) for pack in story((root / "packs").resolve())]
 
     def connect():
-        signer = wallet(HOTKEYS[args.name], args.name) if args.command == "validate" else None
-        chain = PublicChain(args.endpoint, netuid, signer, root)
+        chain = PublicChain(args.endpoint, netuid, wallet(*args.signer) if args.command == "validate" else None, root)
         if record and chain.genesis != record["genesis"]:
             raise SystemExit(f"{args.record} is about another network")
         if args.command not in ("plan", "verify") and (reason := refusal(chain.genesis, args.endpoint, args.dev)):
@@ -420,7 +446,7 @@ def main(argv=None):
     if args.command == "verify":
         return verify(chain, args, since)
     if args.command == "submit":
-        return submit(chain, args, wallet(HOTKEYS[args.name], args.name))
+        return submit(chain, args, wallet(*args.signer))
     if args.command == "list":
         return list_rule(chain, args, wallet(TEAM))
     setup = Setup(chain, args, {**{key: wallet(coldkey, key) for key, coldkey in HOTKEYS.items()}, TEAM: wallet(TEAM)})

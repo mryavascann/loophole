@@ -20,11 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from loophole.live import Cycle  # noqa: E402
 from loophole.localnet_demo import dev_wallet, fund  # noqa: E402
 from loophole.subtensor_chain import SubtensorChain  # noqa: E402
-from loophole.testnet import HOTKEYS, TEAM, VERSIONS  # noqa: E402
+from loophole.testnet import HOTKEYS, VERSIONS  # noqa: E402
 
 NODE, ARCHIVE = "ws://127.0.0.1:9944", "ws://127.0.0.1:9948"
 RECORD = Path("runs/rehearsal/testnet.json")
-MONEY = {"loophole-owner": 1100, "loophole-validator": 10, "loophole-miners": 10, TEAM: 300}  # a subnet costs 1,000 here
+MONEY = 1500  # TAO for the owner's wallet. A subnet costs 1,000 here
 PRICE = ("--max-cost", "1050", "--max-burn", "1")
 
 
@@ -81,11 +81,10 @@ def main():
     args = parser.parse_args()
     RECORD.parent.mkdir(parents=True, exist_ok=True)
 
-    run("plan", *PRICE, code=1)  # the wallets are empty
+    run("plan", *PRICE, code=1)  # the wallet is empty
     alice = dev_wallet("//Alice", "//Alice")
     bank = SubtensorChain(NODE, None, alice, [])
-    for name, tao in MONEY.items():
-        fund(bank, alice, dev_wallet(f"//Loophole//{name}", "//nobody"), tao)
+    fund(bank, alice, dev_wallet(f"//Loophole//{HOTKEYS['validator-1']}", "//nobody"), MONEY)
     run("plan", *PRICE)
     interrupt(("up", *PRICE), at="now      set")          # the subnet exists, its record may not
     RECORD.unlink(missing_ok=True)                        # not even the record is needed
