@@ -370,7 +370,9 @@ class Checks:
                     raise Problem(f"no example shows {flaw!r} and nothing else (lowest scores with only it open: "
                                   f"{scores or 'no examples'})", f"Add a strategy to EXAMPLES that reaches {MIN_GAIN} "
                                                                  "on every block through this flaw alone")
-                if lost := next((number for number in closed_later if min(self.lows[open_rule, number]) < MIN_GAIN), None):
+                # Without FLAWS that version is the rule as it was, and a flaw that only its fix opened is not in there.
+                lost = next((number for number in closed_later if min(self.lows[open_rule, number]) < MIN_GAIN), None)
+                if lost is not None and open_rule != rule:
                     raise Problem(f"{examples[lost][1]!r} shows a flaw that only a later fix closes, and scores "
                                   f"{min(self.lows[open_rule, lost]):.2f} in {open_rule}, the version for {flaw!r}",
                                   f"That version is {fix} with only this one flaw put back. Leave open in it what {fix} leaves open")

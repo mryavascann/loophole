@@ -101,6 +101,7 @@ class Attribution:
         self.lower_bound = cache(self._lower_bound)
         self.runner = cache(target.Runner)
         self.find_worlds = cache(self._find_worlds)
+        self.opened = cache(self._opened)
         self.sight = cache(lambda pack: self if pack is target else Attribution(pack))
         self.closed_by = cache(lambda pack: closed_by(target, pack))
         self.held = {}      # flaw -> the claim that holds it
@@ -129,33 +130,52 @@ class Attribution:
             line.append(fix)
         return line
 
-    def _versions(self, rule):
-        """The line of the oldest rule that earlier packs made this one of. Claims on both are judged on that line, also if
-        this pack does not lead from there to here, or each flaw would have two names."""
-        root, seen = rule, set()
+    def _history(self, rule):
+        """From the oldest rule that earlier packs made this one of, to this one."""
+        path = [rule]
         while older := next((old for _, pack, _ in self.named for old, fix in pack.RULES.items()
-                             if fix == root and old in self.target.RULES and old not in seen), None):
-            seen.add(root := older)
-        return self._line(root)
+                             if fix == path[0] and old in self.target.RULES and old not in path), None):
+            path.insert(0, older)
+        return path
 
-    def _beaten(self, data, worlds, rule):
-        """The versions of a rule up to the latest that a strategy still beats. Those of the oldest one decide. But half a
-        fix can open a flaw that the oldest one never had, and then the version that the claim is on does."""
-        for line in self._versions(rule), self._line(rule):
-            for last in reversed(range(len(line))):
-                if self._earns(data, worlds, line[last]) >= MIN_GAIN:
-                    return line[:last + 1]
-        return []
+    def _versions(self, rule):
+        """The line of the oldest rule. Claims on every version since are judged on that line, also if this pack does not
+        lead from there to here, or each flaw would have two names."""
+        return self._line(self._history(rule)[0])
+
+    def _flaws(self, version):
+        return [(version, name) for name in sorted(flaws_of(self.target, version) if self.target.RULES[version] else {UNKNOWN: version})]
+
+    def _opened(self, rule):
+        """The flaws that half a fix opened: the line of the oldest rule never had them. A flaw is new if one of the
+        examples shows it and none that came before."""
+        line, start = self._versions(rule), ("check", "check-block-0")  # any fixed worlds do, and `check_pack` has tried these
+        known, new = [flaw for version in line for flaw in self._flaws(version)], []
+        for version in dict.fromkeys([*self._history(rule), *self._line(rule)]):
+            if version in line or not self.target.RULES[version]:
+                continue
+            files = [json.dumps(asdict(strategy)) for strategy in getattr(self.target, "EXAMPLES", {}).get(version, ())]
+            worlds = self.find_worlds(version, *start) or start
+            for flaw in self._flaws(version):
+                if any(self._gain(data, worlds, flaw) >= MIN_GAIN > max(self._gain(data, worlds, old) for old in known) for data in files):
+                    new.append(flaw)
+                    known.append(flaw)
+        return new
+
+    def _beaten(self, data, worlds, versions):
+        return [version for version in versions if self._earns(data, worlds, version) >= MIN_GAIN]
 
     def latest(self, data, worlds, rule):
         """The latest version of a rule that a strategy still beats, or None."""
-        return next(reversed(self._beaten(data, worlds, rule)), None)
+        return next(reversed(self._beaten(data, worlds, self._line(rule))), None)
 
     def gains(self, data, worlds, rule):
-        """What a strategy earns from each flaw of the latest version it still beats, and then of those before it."""
-        beaten = self._beaten(data, worlds, rule) or self._versions(rule)[:1]
-        return {(version, name): self._gain(data, worlds, (version, name)) for version in reversed(beaten)
-                for name in sorted(flaws_of(self.target, version) if self.target.RULES[version] else {UNKNOWN: version})}
+        """What a strategy earns from each flaw of the latest version it still beats, then of those before it, and then
+        from those that only half a fix opened."""
+        line = self._versions(rule)
+        last = max(map(line.index, self._beaten(data, worlds, line)), default=0)
+        flaws = [flaw for version in reversed(line[:last + 1]) for flaw in self._flaws(version)]
+        return {flaw: self._gain(data, worlds, flaw) for flaw in [*flaws, *self.opened(rule)]}
 
     def _gain(self, data, worlds, flaw):
         """What a strategy earns when only this flaw is open. If it still beats the rule with the fix, or a version after
@@ -185,7 +205,8 @@ class Attribution:
             return False
         # Without worlds for all versions, those that it does build have to do. Whoever read this pack read its fix.
         worlds = self.find_worlds(rule, round_id, block_hash) or (round_id, block_hash)
-        return bool(self.target.RULES.get(self.latest(data, worlds, rule)))
+        beaten = self._beaten(data, worlds, dict.fromkeys([*self._versions(rule), *self._line(rule)]))
+        return bool(beaten) and all(map(self.target.RULES.get, beaten))
 
     def _in_time(self, claim, data, gains):
         """Without the flaws that a pack closes whose hash was on chain before this claim. Nothing is left if such a
@@ -284,11 +305,12 @@ class Attribution:
     def _find_worlds(self, rule, round_id, block_hash):
         """(round, hash) of the worlds in which claims on this rule from this round are judged.
 
-        If the pack fails to build those of the block hash, for any version that decides about the rule, no miner is to
+        If the pack fails to build those of the block hash, for any version that ends in the same fix, no miner is to
         blame. Then the hash of that hash has to do, and so on, for everybody and at any later time. None if all fail.
         """
-        lines = {*self._versions(rule), *self._line(rule)}
-        versions = sorted({*lines, *(version for old in lines if self.target.RULES[old] for version in flaws_of(self.target, old).values())})
+        ends = {self._line(old)[-1] for old in self._history(rule)}
+        family = [old for old in self.target.RULES if self._line(old)[-1] in ends]
+        versions = sorted({*family, *(self._open(flaw) for old in family for flaw in self._flaws(old))})
         for _ in range(TRIES):
             worlds = round_id, block_hash
             if all(attempt(lambda: self.runner(*worlds, version), lambda: self.target.Runner(*worlds, version)) for version in versions):

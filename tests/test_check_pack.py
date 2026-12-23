@@ -129,11 +129,20 @@ class CheckPackTests(unittest.TestCase):
     def test_a_version_for_one_flaw_leaves_open_what_only_a_later_fix_closes(self):
         """Else what a file earns from the later flaw is taken off what it earns from the earlier one."""
         for name, open_rule, words in (("as_fixed", "open_ac", None), ("too_closed", "open_a", "'c' shows a flaw that only a later fix closes")):
-            with self.subTest(name):
-                pack = letters(self.root / name, "abc", "ab", "c", tail=f"FLAWS['open_abc']['flaw a'] = {open_rule!r}\n")
+            with self.subTest(name):  # also if that example is the first of all
+                pack = letters(self.root / name, "abc", "ab", "c", tail=f"FLAWS['open_abc']['flaw a'] = {open_rule!r}\n"
+                                                                        "EXAMPLES = dict(reversed(EXAMPLES.items()))\n")
                 line = next(line for line in check(Path(pack.__file__).parent) if line.subject == "flaws")
                 self.assertEqual(line.status, "FAIL" if words else "PASS", line)
                 self.assertIn(words or "flaw a", line.reason)
+
+    def test_a_fix_may_open_a_flaw_that_the_next_one_closes(self):
+        """Without FLAWS the version for the first flaw is the team's old rule, where the new one cannot be open."""
+        pack = letters(self.root / "opens", "ab", reads="abcd", tail="""RULES, FLAWS = {"open_abc": "open_acd", "open_acd": "open_ac", "open_ac": None}, {}
+EXAMPLES = {"open_abc": [Strategy("b", {"b": 0.5})], "open_acd": [Strategy("d", {"d": 0.5})]}
+""")
+        line = next(line for line in check(Path(pack.__file__).parent) if line.subject == "flaws")
+        self.assertEqual(line.status, "PASS", line)
 
     def test_each_broken_pack_is_refused_for_the_right_reason(self):
         folders = {name: self.broken(name, edits) for name, (edits, _, _) in BROKEN.items()}
