@@ -98,7 +98,9 @@ def refuse(path, folder, since=None):
     known, digest = entries(path), fingerprint(folder)
     if digest not in [row.get("sha256") for row in known]:
         raise ValueError("this pack is not in the list")
-    _save(Path(path), [*known, {"refuse": digest, "since": since}])
+    rows = [*known, {"refuse": digest, "since": since}]
+    check_rows(rows)
+    _save(Path(path), rows)
 
 
 def main(argv=None):

@@ -1,5 +1,7 @@
 """Which packs count is what more than half of the validators' stake says on chain. The file only says what a hash means."""
 
+from contextlib import redirect_stdout
+import io
 import json
 from pathlib import Path
 from random import Random
@@ -204,8 +206,47 @@ class Deciding(Base):
         self.assertEqual((validator.next.number, self.paid(validator)), (5, {"ann"}))
         self.assertEqual(self.history.rows[-1][0], self.history.head)
 
+    def test_who_cannot_load_an_approved_pack_still_says_what_it_owes(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(2).opens - 1, "a", "b")
+        self.list(100, self.first, rule=RULE)
+        self.history.play("ann", Cycle(2), TRIM, rule=RULE)
+        running = self.validator("v")
+        self.run_until(running, Cycle(3))
+        add(self.path, self.folder(self.second), "customer")
+        self.vote(Cycle(5).opens - 1, "a", "b")
+
+        def run(folder):
+            if folder == self.folder(self.second).resolve():
+                raise OSError(28, "No space left on device")
+            return self.first
+        steady = self.validator("v", run)  # it has the new list, and nobody has approved that yet
+        self.run_until(steady, Cycle(3))
+        self.history.head = Cycle(5).opens + 20
+        steady.chain.advance()
+        with redirect_stdout(io.StringIO()) as told:
+            steady.update()  # as `validate` does while it waits. Nothing has to be judged with that pack yet
+        self.assertIn("No space left", told.getvalue())
+        for number in (5, 9):
+            with self.assertRaisesRegex(OSError, "No space"), redirect_stdout(io.StringIO()):
+                self.run_until(steady, Cycle(number))
+            self.assertEqual((self.history.rows[-1][0], steady.next.number), (self.history.head, 4))  # it paid, and judged nothing
+            with redirect_stdout(io.StringIO()):
+                steady = self.validator("v", run)  # started again, it cannot say which packs count, only what it owes
+        self.run_until(self.validator("v"), Cycle(9))
+        self.run_until(self.validator("late"), Cycle(9))
+        self.assertEqual(self.history.rows[-1][1], self.history.rows[-2][1])
+        with self.assertRaisesRegex(OSError, "No space"):
+            self.validator("new", run)  # whoever owes nothing yet hears of it at once
+
+    def test_a_row_of_ours_is_not_void(self):
+        """Whoever leaves out a row that others count would judge other cycles than they do, and not notice."""
+        add(self.path, self.folder(self.first), "customer")
+        with patch("loophole.votes.VOID", frozenset({heads(entries(self.path))[0].hex()})), self.assertRaisesRegex(ValueError, "VOID"):
+            self.validator("v")
+
     def test_a_hash_that_stands_for_nothing_stops_us_only_until_we_say_so(self):
-        """Half of the stake in one block is enough to approve 32 bytes that no list explains, and that is never taken back."""
+        """More than half of the stake in one block is enough to approve 32 bytes that no list explains, and that is never taken back."""
         self.history.store("a", Cycle(3).opens - 1, PREFIX + b"x" * 32)
         self.history.store("b", Cycle(3).opens - 1, PREFIX + b"x" * 32)
         self.vote(Cycle(3).opens, "a", "b", rows=[])

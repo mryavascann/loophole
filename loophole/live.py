@@ -377,11 +377,25 @@ class Validator:
         self.path, self.start, self.first = chain.root / STATE, first, Cycle.at(first).number
         self.update()
 
-    def update(self, judging=0):
-        """Take what validators have accepted by now. If that changes a cycle that is judged already, go back."""
-        if (targets := self.source(self.chain, judging)) == self.targets:
+    def update(self, judging=None):
+        """Take what validators have accepted by now. If that changes a cycle that is judged already, go back.
+
+        A pack may fail to load here alone. That stops us at the next cycle to judge and not before: what we owe has to be
+        said until then, and what the last start owed is on disk."""
+        try:
+            targets = self.source(self.chain, judging or 0)
+            if targets == self.targets:
+                return
+            check_targets(targets)
+        except Exception as error:
+            if judging is not None or self.targets is None and not self.path.exists():
+                raise
+            print(f"what validators approved cannot be used here right now: {type(error).__name__}: {error}")
+            if self.targets is None:
+                self.targets, self.embargo = {}, {}
+                self.accepted = json.loads(self.path.read_text(encoding="utf-8"))["accepted"]
+                self.load()
             return
-        check_targets(targets)
         self.targets = targets
         # By target. All its cycles wait equally long, so an older claim is never judged later.
         self.embargo = {name: embargo_of(versions) for name, versions in targets.items()}

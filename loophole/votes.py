@@ -21,7 +21,7 @@ from .validator import _save
 
 PREFIX, SIZE = b"loophole:packs:", 32
 SHOWN = (FIELD - len(PREFIX)) // SIZE  # 15 rows. Whoever is further behind than that approves nothing new
-# Hashes that were approved and that we go on without, as hex. Half of the stake in one block is enough to approve 32 bytes
+# Hashes that were approved and that we go on without, as hex. More than half of the stake in one block can approve 32 bytes
 # that no list explains, and what is approved stays. The way out is a commit that names them here: whoever runs it goes on.
 VOID = frozenset()
 
@@ -71,6 +71,8 @@ class Approved:
     def __init__(self, path, first, run, ours=()):
         self.path, self.first, self.run, self.ours = Path(path), first, run, dict(ours)
         self.rows, self.packs = entries(path), {}
+        if VOID & {head.hex() for head in heads(self.rows)}:
+            raise ValueError(f"VOID names a row of {self.path.name}. Everybody else counts that row, so nobody may leave it out")
         for row in self.rows:
             if "pack" in row and fingerprint(self.folder(row)) != row["sha256"]:
                 raise ValueError(f"{row['pack']} is not the pack that {self.path.name} names. Get both from one commit")

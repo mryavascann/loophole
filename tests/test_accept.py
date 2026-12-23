@@ -110,6 +110,9 @@ class Accept(unittest.TestCase):
             self.assertEqual(self.path.read_text(encoding="utf-8"), before)
         with self.assertRaisesRegex(ValueError, "not in the list"):
             refuse(self.path, outside)
+        with self.assertRaisesRegex(ValueError, "neither accepts"):
+            refuse(self.path, self.root / "packs" / "trading_1", since=-5)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), before)
 
     def test_no_entry_can_stop_every_validator(self):
         """What a round or the start of a validator would refuse is refused here, before it is in the list."""

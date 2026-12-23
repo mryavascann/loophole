@@ -275,6 +275,8 @@ class Refusing(unittest.TestCase):
         first = Burn(500, 0, WALLETS[TEAM].coldkeypub.ss58_address, RULE, "a", 2 * TAO, 10**12, TAO)
         with self.assertRaisesRegex(SystemExit, "refused"):
             self.with_packs(["a"], ["list", "with_fix"], burns=[first], refused=2)
+        with self.assertRaisesRegex(SystemExit, "refused"):
+            self.with_packs(["a"], ["list", "with_fix"], refused=2)
 
     def test_whoever_lacks_an_approved_row_is_told_so_in_one_line(self):
         def missing(*_):
