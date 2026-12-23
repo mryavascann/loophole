@@ -3,6 +3,7 @@
 from argparse import ArgumentTypeError
 from contextlib import redirect_stderr, redirect_stdout
 from importlib.util import module_from_spec, spec_from_file_location
+from dataclasses import asdict
 import io
 import json
 from pathlib import Path
@@ -647,7 +648,8 @@ class Mining(Base):
 
     def submit(self, block, file=FILE, rule=RULE, key="finder-1"):
         self.node.block = block
-        chain = TestChain(self.node, 6, self.root, since=1)
+        (self.root / "submit").mkdir(exist_ok=True)
+        chain = TestChain(self.node, 6, self.root / "submit", since=1)
         submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets), WALLETS[key])
         return chain
 
@@ -760,21 +762,43 @@ class Mining(Base):
         self.assertEqual(len(self.node.published), 2)
         self.assertRegex(self.output.getvalue(), "waits for it, at most until cycle 23")
 
-    def test_a_file_from_before_the_hash_does_not_wait_and_a_second_one_is_sent(self):
-        self.submit(Cycle(3).opens + 20)
-        self.name("0" * 64, block=Cycle(3).opens + 100, tao=TAO // 100)
-        self.submit(Cycle(4).opens + 20, Path("strategies/square_video_copy.json"))
-        self.assertEqual(len(self.node.published), 4)
+    def test_a_second_file_is_not_shown_to_all_if_validators_would_refuse_it(self):
+        """A hotkey can have one claim that waits for a pack, for a fix, or to be readable. Everybody could read the second."""
+        copy, empty = Path("strategies/square_video_copy.json"), ("0" * 64, Cycle(3).opens - 1)
+        for name, pack, named, why in (("a pack was named", 1, empty, "still waits"), ("no fix is known", 1, None, "waits for a fix"),
+                                       ("the hash came between them", 1, ("0" * 64, Cycle(3).opens + 100), "waits for a fix"),
+                                       ("the pack cannot read them", 0, None, "cannot be read yet")):
+            with self.subTest(name):
+                self.node.published.clear()
+                self.node.burns.clear()
+                shutil.rmtree(self.root / "submit", ignore_errors=True)
+                self.name(self.targets["bitmind"][pack].digest)
+                if named:
+                    self.name(named[0], block=named[1], tao=TAO // 100)
+                self.submit(Cycle(3).opens + 20)
+                with self.assertRaisesRegex(SystemExit, f"sent in cycle 3 {why}.*another hotkey"):
+                    self.submit(Cycle(4).opens + 20, copy)
+                self.assertEqual(len(self.node.published), 2)
 
-    def test_a_second_file_is_not_shown_to_all_while_the_first_one_waits(self):
-        """A hotkey can have one waiting claim per rule. The second would be refused, and by then everybody can read it."""
-        self.name("0" * 64, block=Cycle(3).opens - 1, tao=TAO // 100)
-        self.submit(Cycle(3).opens + 20)
-        with self.assertRaisesRegex(SystemExit, "sent in cycle 3 still waits.*another hotkey"):
-            self.submit(Cycle(4).opens + 20)
-        self.assertEqual(len(self.node.published), 2)
-        self.submit(Cycle(3 + NOTICE + 1).opens + 20)
-        self.assertEqual(len(self.node.published), 4)
+    def test_only_a_claim_is_in_the_way_of_a_second_file(self):
+        plain = self.root / "plain.json"
+        plain.write_text(json.dumps(asdict(self.targets["bitmind"][1].pack.HONEST)), encoding="utf-8")
+        for name, publish, file in (("it never landed", lambda *_: None, self.FILE), ("it was never shown", stop_after_publish, self.FILE),
+                                    ("it gained nothing", TestChain.publish, plain)):
+            with self.subTest(name):
+                self.node.published.clear()
+                self.node.burns.clear()
+                shutil.rmtree(self.root / "submit", ignore_errors=True)
+                self.name(self.targets["bitmind"][1].digest)
+                self.name("0" * 64, block=Cycle(3).opens - 1, tao=TAO // 100)
+                with patch.object(TestChain, "publish", publish):
+                    try:
+                        self.submit(Cycle(3).opens + 20, file)
+                    except (SystemExit, KeyboardInterrupt):
+                        pass
+                before = len(self.node.published)
+                self.submit(Cycle(4).opens + 20)
+                self.assertEqual(len(self.node.published), before + 2)
 
     def test_a_miner_does_not_give_a_finding_away_when_its_fix_was_first(self):
         fixed, cycle = self.targets["bitmind"][2], Cycle(3)
@@ -785,15 +809,23 @@ class Mining(Base):
                 self.submit(cycle.opens + 20)
             self.assertEqual(self.node.published, [])
 
+    def test_a_pack_that_counts_long_after_the_claim_is_judged_stops_no_miner(self):
+        fixed = self.targets["bitmind"][2]
+        self.name(fixed.digest, block=600, tao=TAO // 100)
+        self.targets["bitmind"][2] = accept(fixed.pack, since=40)
+        self.submit(Cycle(3).opens + 20)
+        self.assertEqual(len(self.node.published), 2)
+
     def test_a_refused_pack_stops_no_miner(self):
         fixed = self.targets["bitmind"][2]
         self.name(fixed.digest, block=600, tao=TAO // 100)
         self.targets["bitmind"][2] = accept(fixed.pack, refused=4)  # until then it judges
         with self.assertRaisesRegex(SystemExit, "closes what .* does is on chain"):
             self.submit(Cycle(3).opens + 20)
+        self.node.keys[6][2] = "finder-2"
         for number, refused in ((3, 3), (4, 0)):
             self.targets["bitmind"][2] = accept(fixed.pack, refused=refused)
-            self.submit(Cycle(number).opens + 20)
+            self.submit(Cycle(number).opens + 20, key=f"finder-{number - 2}")
             self.assertEqual(len(self.node.published), 2 * (number - 2))
 
     def test_who_committed_before_the_fix_can_go_on_after_it(self):

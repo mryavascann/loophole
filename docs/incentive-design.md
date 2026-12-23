@@ -57,7 +57,7 @@ A pack with a fix is also a manual. It holds a working example of every flaw it 
 2. Then it shows the pack, and validators check it.
 3. A claim that was committed after the hash waits until that pack counts. If the pack closes what the file does, it is not paid. If the pack reads the file and it still earns after the fix, it is.
 4. If validators have not accepted the pack 20 cycles later, about a day, the claim is judged without it. On a private rule the embargo comes on top. So a hash that stands for nothing delays a claim and takes nothing from it.
-5. Packs count one after the other, in the order of their hashes, and none before the claims from before its hash are judged. So no pack that was written after a claim is the first to judge it. A burn for a rule that validators do not know yet counts from the cycle in which they know it, and changes nothing before.
+5. Packs count one after the other, in the order of their hashes, and none before the claims from before its hash are judged. So no pack that was written after a claim is the first to judge it, unless validators refused all that were there before. A burn for a rule that validators do not know yet counts from the cycle in which they know it, and changes nothing before.
 
 A finding that was committed first is paid, whatever the team names after it. A file that mixes a new flaw with one from a pack is paid for the new one. And a listing pays for its 90 days: naming a pack that validators do not have does not stop it.
 

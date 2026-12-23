@@ -472,6 +472,16 @@ class Named(Base):
             with self.subTest(refused=refused):
                 self.assertEqual(self.paid([accept(first), accept(wrong, refused=refused), accept(right)], story), paid)
 
+    def test_old_claims_get_a_new_look_when_a_pack_is_refused_that_judged_them(self):
+        """Also if its successor counts already. Else the first finder gets nothing and a copy is paid."""
+        first, wrong = self.pack("open"), self.pack("wrong", "abc")
+        right = self.pack("right", "b", tail="RULES['open_0'] = None\n")
+        story = [(3, wrong), (4, "finder", move(a=.5)), (6, right), (14, "copycat", move(a=.5))]
+        for refused in (6, 8, 9, 12):
+            with self.subTest(refused=refused):
+                versions = [accept(first), accept(wrong, since=5, refused=refused), accept(right, since=8)]
+                self.assertEqual({key: got for key, got in self.paid(versions, story, last=30).items() if got}, {"finder": [.4]})
+
     def test_a_burn_that_is_too_small_to_open_a_listing_names_nothing(self):
         version = accept(self.pack("open"))
         known = version.digest

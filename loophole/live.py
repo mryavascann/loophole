@@ -149,7 +149,7 @@ class Order:
     decides what a file means. So everybody gets the time to run `check_pack --ledger` on it and to refuse it.
 
     Packs count one after the other, and none before the claims from before its hash are judged. So the first pack
-    that judges a claim was never written after it.
+    that judges a claim was never written after it, unless validators refused all that were there before.
 
     What a cycle knew stays as it was. A burn for a rule that validators do not know yet says nothing. Once they know the
     rule, it counts as if it had been made in the last block before that. And a pack that is refused after it counted keeps
@@ -203,6 +203,10 @@ class Order:
         """[(block of its hash, version)] for the pack in force and all before it."""
         past = self.versions[:self.versions.index(found) + 1]
         return [(self.first[version], version) for version in past if version in self.first and not version.is_out(self.cycle)]
+
+    def knowledge(self, found):
+        """What a round under the pack in force judges with."""
+        return knowledge(found.pack, found.digest, [version.digest for _, version in self.earlier(found)])
 
 
 def in_force(chain, versions, cycle):
@@ -272,9 +276,9 @@ def opening(chain, cycle, embargo):
 class LiveRound(Round):
     """One target's part of a cycle, rebuilt from what miners stored on chain. They may attack any of its rules."""
 
-    def __init__(self, chain, cycle, name, version, burns, rule, commitments, earlier, waits):
+    def __init__(self, chain, cycle, name, version, burns, rule, commitments, order, waits):
         super().__init__(chain, f"{name}-{cycle.number}", rule, 1)
-        self.earlier, self.waits = earlier, waits
+        self.order, self.earlier, self.waits = order, order.earlier(version), waits
         self.phase, self.cycle, self.chosen, self.known = "reveal", cycle, version, burns
         self.owner_key, self.embargo = privacy(version.pack)
         self.due = opening(chain, cycle, self.embargo) if self.embargo else None
@@ -329,6 +333,9 @@ class LiveRound(Round):
 
     def named(self, target, pack_sha256):
         return [(block, version.pack) for block, version in self.earlier]
+
+    def knows(self, target, pack_sha256):
+        return self.order.knowledge(self.chosen)
 
 
 def check_privacy(pack):
@@ -469,7 +476,7 @@ class Validator:
         paying, attacked = on_offer(version, burns, cycle.opens, chain.floor, ledger)
         commitments = {key: entry for key, entry in commitments.items() if entry[2] in attacked}
         old = [claim for claim in ledger if claim["pack"] in version.pack.RULES]
-        known = knowledge(version.pack, version.digest)
+        known = order.knowledge(version)
 
         def waits(claim):
             return cycle.number < order.judged_from(claim["block"])
@@ -479,7 +486,7 @@ class Validator:
             return None
         try:
             return LiveRound(chain, cycle, name, version, burns, paying[0].rule if paying else min(version.pack.RULES),
-                             commitments, order.earlier(version), waits).finish(submit=False)
+                             commitments, order, waits).finish(submit=False)
         finally:
             for known in self.targets[name]:  # a pack that runs apart starts every round anew, whatever it kept in mind
                 getattr(known.pack, "stop", lambda: None)()

@@ -36,7 +36,7 @@ from .localnet_demo import dev_wallet
 from .packs import fingerprint, load, privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
 from .subtensor_chain import COST, PRICE, SubtensorChain
-from .validator import Attribution, _save
+from .validator import Attribution, _save, is_move
 
 ENDPOINT = "wss://test.finney.opentensor.ai:443"
 TESTNET = "0x8f9cf856bf558a14440e75569c9e58594757048d7b3a84b5d25f6bd978263105"  # the first block of each network
@@ -400,19 +400,20 @@ def submit(chain, args, wallet):
     else:
         chain.advance()
         order = in_force(chain, versions, cycle)[2]
-        first = {burn.pack_sha256: burn.block for burn in reversed(order.named)}
-        for known in versions:  # also one that is accepted for a later cycle
-            if known.digest in first and known.runs and not known.is_out(cycle) and closes(known.pack, data, args.rule):
+        first, judged = {burn.pack_sha256: burn.block for burn in reversed(order.named)}, max(cycle.number, order.judged_from(cycle.seed))
+        for known in versions:  # also one that is accepted for a later cycle, if this claim waits for it
+            if (known.digest in first and known.runs and known.since <= judged and not known.is_out(cycle)
+                    and closes(known.pack, data, args.rule)):
                 raise SystemExit(f"a pack that closes what {args.file} does is on chain since block {first[known.digest]}, so it "
                                  "would not be paid. Nothing was sent")
-        for number in range(cycle.number):  # a second file would be open for all to read, and refused
+        for number in range(cycle.number):
             before = chain.root / f"{key}-{number}.json"
-            sent = json.loads(before.read_text(encoding="utf-8")) if before.exists() else {"rule": None}
-            if sent["rule"] == args.rule and order.judged_from(sent.get("block", Cycle(number).seed)) > cycle.number:
-                raise SystemExit(f"what this hotkey sent in cycle {number} still waits, and a hotkey can have one such claim per rule. "
-                                 "Nothing was sent. Use another hotkey, or come back later")
-        if (first := order.judged_from(cycle.seed)) > cycle.number:
-            print(f"a listing named a pack that does not count yet. This claim waits for it, at most until cycle {first}")
+            sent = json.loads(before.read_text(encoding="utf-8")) if before.exists() else {}
+            if "block" in sent and (why := in_the_way(version.pack, order, sent, data, args.rule)):
+                raise SystemExit(f"what this hotkey sent in cycle {number} {why}. So validators would refuse this file, and everybody "
+                                 "could read it. Nothing was sent. Use another hotkey, or come back later")
+        if judged > cycle.number:
+            print(f"a listing named a pack that does not count yet. This claim waits for it, at most until cycle {judged}")
         salt = secrets.token_bytes(SALT_BYTES)
         _save(path, {"rule": args.rule, "salt": salt.hex(), "data": data.hex()})
     digest = naming(commitment(key, salt, data), args.rule)
@@ -424,11 +425,11 @@ def submit(chain, args, wallet):
     stored = chain.read_commitment(key, cycle.seed - 1)
     if not stored or stored[0] < cycle.opens or stored[1] != digest.hex():
         raise SystemExit("the commitment did not land in time. Nothing was revealed, so try the next cycle")
-    _save(path, {"rule": args.rule, "salt": salt.hex(), "data": data.hex(), "block": stored[0]})
     if chain.read_commitment(key, chain.sub.block)[0] >= cycle.seed:
         return print("it is revealed already")
     if chain.sub.block > cycle.closes - 5:  # what lands too late is public or read by the team, and not paid
         raise SystemExit(f"the cycle closes at block {cycle.closes}. Nothing was revealed, so try the next one")
+    _save(path, {"rule": args.rule, "salt": salt.hex(), "data": data.hex(), "block": stored[0]})  # from here on it may be a claim
     chain.publish(key, seal(privacy(version.pack)[0], salt, data, opening(chain, cycle, embargo)) if embargo else salt + data)
     if chain.extrinsics[-1]["block"] > cycle.closes:
         raise SystemExit("the reveal landed after the cycle had closed")
@@ -463,9 +464,34 @@ def read(chain, args, since):
                           f"{datetime.fromtimestamp(time_of(due) / 1000, UTC):%Y-%m-%d %H:%M} UTC on")
 
 
+CHECK = "check", "check-block-0"  # the worlds of `check_pack`, for what has to be known before the real ones exist
+
+
 def closes(pack, data, rule):
-    """Does this pack know a fix for what a file does to a rule? On the worlds of `check_pack`, before the real ones exist."""
-    return Attribution(pack).closes(data.decode("utf-8", "replace"), rule, "check", "check-block-0")
+    """Does this pack know a fix for what a file does to a rule?"""
+    return Attribution(pack).closes(data.decode("utf-8", "replace"), rule, *CHECK)
+
+
+def in_the_way(pack, order, sent, data, rule):
+    """Why validators would refuse a file because of one that the same hotkey has shown, or None."""
+    if sent["rule"] not in pack.RULES:
+        return None
+    flaws = Attribution(pack)
+
+    def beats(data, rule):
+        """The latest version of the rule that a file beats, None if it earns nothing, or False if the pack cannot read it."""
+        try:
+            pack.Strategy.parse(data)
+        except Exception:
+            return False if is_move(data) else None
+        return flaws.latest(data.decode("utf-8"), flaws.find_worlds(rule, *CHECK) or CHECK, rule)
+
+    before, now = beats(bytes.fromhex(sent["data"]), sent["rule"]), beats(data, rule)
+    if before is False and now is False:
+        return "cannot be read yet"
+    if before and sent["rule"] == rule and order.judged_from(sent["block"]) > order.cycle.number:
+        return "still waits"
+    return "waits for a fix" if before and before == now and pack.RULES[before] is None else None
 
 
 def sealed_finding(chain, key, cycle, until, due, secret, public):

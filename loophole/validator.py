@@ -265,9 +265,10 @@ def _save(path, data):
             time.sleep(wait)
 
 
-def knowledge(target, pack_sha256):
-    """What decides whether old claims need a new look: the pack, and the fixes it names."""
-    return sha256(repr((pack_sha256, target.RULES, getattr(target, "FLAWS", {}))).encode()).hexdigest()
+def knowledge(target, pack_sha256, earlier=()):
+    """What decides whether old claims need a new look: the pack, the fixes it names, and the hashes of the packs that
+    have a say with it. One of those may be refused later."""
+    return sha256(repr((pack_sha256, target.RULES, getattr(target, "FLAWS", {}), *earlier)).encode()).hexdigest()
 
 
 def closed_by(target, older):
@@ -377,6 +378,10 @@ class Round:
         """[(the block in which a listing first named it, pack)] for every pack that counts or has counted."""
         return [(burn.block, target) for burn in self.burns() if burn.pack_sha256 == pack_sha256][:1]
 
+    def knows(self, target, pack_sha256):
+        """What this round judges with. A claim that was judged with something else gets a new look."""
+        return knowledge(target, pack_sha256)
+
     def waits(self, claim):
         """Is this claim behind the naming of a pack that does not count yet?"""
         return False
@@ -400,7 +405,7 @@ class Round:
             raise ValueError("unknown target pack")
         ledger = read_ledger(chain)
         budget, uids = Budget(self.burns(), ledger, chain.floor), chain.uids
-        flaws = Attribution(target, ledger, knowledge(target, pack_sha256), self.named(target, pack_sha256), self.waits)
+        flaws = Attribution(target, ledger, self.knows(target, pack_sha256), self.named(target, pack_sha256), self.waits)
 
         # Older claims first, so that nobody can be paid now for a flaw that an earlier claim showed.
         budget.at(min((block for block, _ in chain.commitments.values()), default=chain.block))
