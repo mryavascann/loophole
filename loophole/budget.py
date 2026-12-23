@@ -69,6 +69,7 @@ class Budget:
                 self.spent[award["listing"]] += award["rao"]
         self.listings = {}  # by id, in chain order
         self.latest = {}    # (lister, rule) -> its latest listing
+        self.named = set()  # hash of every pack that a listing named so far
 
     def at(self, block):
         """Read the burns made before `block`. Later calls must not go back in time.
@@ -88,6 +89,8 @@ class Budget:
                 name = f"{burn.block}-{burn.index}"
                 self.listings[name] = self.latest[burn.lister, burn.rule] = Listing(
                     burn.alpha, burn.block, name, burn.lister, burn.rule, burn.pack_sha256, self.spent[name])
+            if (burn.lister, burn.rule) in self.latest:
+                self.named.add(burn.pack_sha256)
             if listing:
                 for listing in self.listings.values():
                     if (listing.lister, listing.rule) == (burn.lister, burn.rule):

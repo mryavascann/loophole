@@ -14,8 +14,9 @@ from uuid import uuid4
 from loophole import testnet
 from loophole.budget import TAO
 from loophole.chain import OWNER, Burn, commitment
-from loophole.live import Cycle, naming
-from loophole.testnet import HOTKEYS, MAINNET, RULE, TEAM, TESTNET, PublicChain, Setup, main, plan, refusal, signer, submit, up
+from loophole.live import Cycle, Version, naming
+from loophole.testnet import (HOTKEYS, MAINNET, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup, main, plan, refusal,
+                              signer, submit, up)
 
 DEFAULTS = {"Tempo": 360, "MinAllowedWeights": 8, "CommitRevealWeightsEnabled": True, "Burn": TAO // 1000}
 
@@ -157,7 +158,7 @@ class Base(unittest.TestCase):
 
     def setup(self, netuid=None):
         args = SimpleNamespace(max_cost=3, max_burn=TAO // 50, record=self.root / "testnet.json",
-                               packs=[(None, "a" * 64), (None, "b" * 64), (None, "c" * 64)])
+                               versions={name: Version(None, letter * 64) for name, letter in zip(VERSIONS, "abc")})
         chain = TestChain(self.node, netuid, self.root)
         found = Setup(chain, args, WALLETS)
         if netuid is None:
@@ -184,7 +185,7 @@ class Refusing(unittest.TestCase):
         node = Node()
         with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder, MAINNET)), \
                 patch.object(testnet, "dev_wallet", lambda *_: WALLETS["finder-1"]), \
-                patch.object(testnet, "story", lambda folder: []):
+                patch.object(testnet, "story", lambda folder: {"bitmind": [None] * 3}):
             for command in (["up"], ["list", "with_fix"], ["submit", "strategies/honest.json", "--as", "finder-1"],
                             ["validate", "--as", "validator-1", "--once"]):
                 with self.subTest(command=command[0]), self.assertRaisesRegex(SystemExit, "mainnet"):

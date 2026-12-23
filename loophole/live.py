@@ -4,10 +4,11 @@ Everything a validator needs is on chain, so one that was switched off, or that 
 reaches the same ledger and the same weights as one that never stopped. So does anybody who checks.
 """
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
 import shutil
+from types import ModuleType
 
 from targets.bitmind_sn34 import pack as bitmind
 from .budget import Budget
@@ -20,6 +21,7 @@ from .validator import Round, _save, covered_by, knowledge, next_weights, owed, 
 
 CYCLE, COMMIT, REVEAL = 360, 240, 60  # blocks: 72, 48 and 12 minutes
 DIGEST = 32
+LANDING = 15  # blocks that a row may need from the last final block to its own
 
 
 @dataclass(frozen=True)
@@ -81,20 +83,30 @@ def changes(counter, low, high):
     return found
 
 
+@dataclass(frozen=True)
+class Version:
+    """A pack that validators accepted. It counts from cycle `since`, so everybody can update before that."""
+    pack: ModuleType
+    digest: str
+    since: int = 0
+
+
 def story(folder):
-    """The packs our own subnet accepts, oldest first: the three versions of the demo. Built anew on every start."""
+    """What our own subnet accepts, by target and oldest first: the three versions of the demo. Built anew on every start."""
     shutil.rmtree(folder, ignore_errors=True)
-    return [variant(bitmind, Path(folder) / name, text) for name, text in
-            (("live_first_draft", FIRST_DRAFT), ("live_any_frame", ANY_FRAME), ("live_with_fix", WITH_FIX))]
+    packs = [variant(bitmind, Path(folder) / name, text) for name, text in
+             (("live_first_draft", FIRST_DRAFT), ("live_any_frame", ANY_FRAME), ("live_with_fix", WITH_FIX))]
+    return {"bitmind": [Version(pack, fingerprint(Path(pack.__file__).parent)) for pack in packs]}
 
 
 class LiveRound(Round):
-    """One rule's part of a cycle, rebuilt from what miners stored on chain."""
+    """One target's part of a cycle, rebuilt from what miners stored on chain. They may attack any of its rules."""
 
-    def __init__(self, chain, cycle, rule, version, commitments=()):
-        super().__init__(chain, f"{rule}-{cycle.number}", rule, 1)
-        self.phase, self.cycle, self.chosen = "reveal", cycle, version
-        chain.commitments.update(commitments)
+    def __init__(self, chain, cycle, name, version, burns, rule, commitments):
+        super().__init__(chain, f"{name}-{cycle.number}", rule, 1)
+        self.phase, self.chosen, self.known = "reveal", version, burns
+        self.rules = {key: rule for key, (_, _, rule) in commitments.items()}
+        chain.commitments.update({key: (block, digest) for key, (block, digest, _) in commitments.items()})
         for key in commitments:
             stored = chain.read_commitment(key, cycle.closes)
             if stored and stored[0] >= cycle.seed:
@@ -105,83 +117,132 @@ class LiveRound(Round):
                     print(f"  {key}: {error}")
 
     def version(self):
-        return self.chosen
+        return self.chosen.pack, self.chosen.digest
 
     def burns(self):
-        return [burn for burn in self.chain.burns if burn.block < self.cycle.opens]
+        return self.known
+
+    def rule_of(self, key):
+        return self.rules[key]
 
 
 class Validator:
-    """Judges every finished cycle once and then says who is owed. `versions` are the accepted packs, oldest first."""
+    """Judges every finished cycle once and then says who is owed. `targets` are the accepted packs, oldest first."""
 
-    def __init__(self, chain, versions, first):
-        self.chain = chain
-        self.versions = [(pack, fingerprint(Path(pack.__file__).parent)) for pack in versions]
+    def __init__(self, chain, targets, first):
+        self.chain, self.targets = chain, targets
+        rules = [rule for versions in targets.values() for rule in {rule for version in versions for rule in version.pack.RULES}]
+        if len(rules) != len(set(rules)):
+            raise ValueError("a rule is in two targets")
+        self.accepted = {(name, version.digest, version.since) for name in targets for version in targets[name]}
         self.path = chain.root / "state.json"
         state = {"next": Cycle.at(first).number, "unread": first, "burns": [], "payouts": [], "ledger": []}
         if self.path.exists():
-            state = json.loads(self.path.read_text(encoding="utf-8"))
+            saved = json.loads(self.path.read_text(encoding="utf-8"))
+            changed = self.accepted ^ set(map(tuple, saved["accepted"]))
+            if any(since < saved["next"] for _, _, since in changed):
+                print("the packs accepted for past cycles are not those of the last start, so all cycles are read again")
+            else:
+                state = saved
         self.next = Cycle(state["next"])
         chain.unread = state["unread"]
         chain.burns = [Burn(**burn) for burn in state["burns"]]
         chain.payouts = [(block, paid) for block, paid in state["payouts"]]
         # A cycle that was not finished leaves files behind. It is judged again from the saved ledger.
         _save(chain.root / "ledger.json", state["ledger"])
-        for report in chain.root.glob("*/findings.json"):
-            if int(report.parent.name.rpartition("-")[2]) >= self.next.number:
-                shutil.rmtree(report.parent)
+        for folder in chain.root.iterdir():
+            name, _, number = folder.name.rpartition("-")
+            if name in targets and number.isdecimal() and int(number) >= self.next.number:
+                shutil.rmtree(folder)
 
     def save(self):
         chain = self.chain
         _save(self.path, {"next": self.next.number, "unread": chain.unread, "burns": [asdict(burn) for burn in chain.burns],
-                          "payouts": chain.payouts, "ledger": read_ledger(chain)})
+                          "payouts": chain.payouts, "ledger": read_ledger(chain), "accepted": sorted(self.accepted)})
 
     def catch_up(self, submit=True):
         """Judge every cycle that is over and final, then send one row. Returns the reports."""
         reports = []
-        while self.next.closes <= self.chain.final:
-            reports += self.judge(self.next)
-            self.next = Cycle(self.next.number + 1)
-            self.save()
-        if submit:
+        while True:
+            while self.next.closes <= self.chain.final:
+                reports += self.judge(self.next)
+                self.next = Cycle(self.next.number + 1)
+                self.save()
+            if not submit:
+                return reports
             self.chain.advance()
             self.chain.wait_for_weights()
-            pay(self.chain)
-            self.save()
-        return reports
+            if self.next.closes - self.chain.block > LANDING:
+                pay(self.chain)
+                self.save()
+                return reports
+            # The row would land after the next cycle, so it has to know that one too.
+            self.chain.wait_final(self.next.closes)
 
     def judge(self, cycle):
-        """All rounds of one cycle: one per rule that somebody attacked, and one per pack that changed."""
+        """One round per target that was attacked, or whose older claims have to be looked at again."""
         chain = self.chain
         chain.advance(cycle.seed)
         chain.refresh()
         chain.wait_final(cycle.closes)
-        by_rule = {}
+        commitments = {}
         for key in chain.miners:
             stored = chain.read_commitment(key, cycle.seed - 1)
             if stored and stored[0] >= cycle.opens and (entry := named(bytes.fromhex(stored[1]))):
-                by_rule.setdefault(entry[1], {})[key] = stored[0], entry[0]
-        budget = Budget([burn for burn in chain.burns if burn.block < cycle.opens], floor=chain.floor)
-        budget.at(cycle.opens)
-        listings = list(budget.listings.values())
-        reports = []
-        for rule, commitments in sorted(by_rule.items()):
-            if version := self.newest(rule, [listing for listing in listings if listing.open_at(cycle.opens)]):
-                reports.append(LiveRound(chain, cycle, rule, version, commitments).finish(submit=False))
-        for rule in sorted({listing.rule for listing in listings}):
-            version = self.newest(rule, listings)
-            if version and any(claim["pack"] in version[0].RULES and claim["judged_with"] != knowledge(*version)
-                               for claim in read_ledger(chain)):
-                reports.append(LiveRound(chain, cycle, rule, version).finish(submit=False))
-        return reports
+                commitments[key] = stored[0], *entry
+        burns = [burn for burn in chain.burns if burn.block < cycle.opens]
+        return [report for name in sorted(self.targets) if (report := self.round(cycle, name, burns, commitments))]
 
-    def newest(self, rule, listings):
-        """The latest accepted pack that a listing paying for this rule names. So nobody can bring an older one back."""
-        for pack, digest in reversed(self.versions):
-            if rule in pack.RULES and any(listing.pack_sha256 == digest and listing.rule in covered_by(pack, rule)
-                                          for listing in listings):
-                return pack, digest
-        return None
+    def round(self, cycle, name, burns, commitments):
+        """The report of this cycle's round for one target, or None if there is nothing to do."""
+        chain = self.chain
+        version, burns = self.in_force(cycle, name, burns)
+        if version is None:
+            return None
+        ledger = read_ledger(chain)
+        budget = Budget(burns, ledger, chain.floor)
+        budget.at(cycle.opens)
+        paying = [listing for listing in budget.listings.values()
+                  if listing.pack_sha256 == version.digest and listing.rule in version.pack.RULES]
+        attacked = {rule for rule in version.pack.RULES for listing in paying
+                    if listing.open_at(cycle.opens) and listing.rule in covered_by(version.pack, rule)}
+        commitments = {key: entry for key, entry in commitments.items() if entry[2] in attacked}
+        old = [claim for claim in ledger if claim["pack"] in version.pack.RULES]
+        known = knowledge(version.pack, version.digest)
+        if not commitments and not any(claim["judged_with"] != known or budget.settle(claim, version.digest, cycle.seed)
+                                       for claim in old):
+            return None
+        return LiveRound(chain, cycle, name, version, burns, paying[0].rule if paying else min(version.pack.RULES),
+                         commitments).finish(submit=False)
+
+    def in_force(self, cycle, name, burns):
+        """The one pack that judges a target in this cycle, and the burns as they count under it.
+
+        It is the latest accepted pack that any listing has named. A listing that names an older one follows,
+        so nobody can bring an older pack back, and a stranger's listing cannot leave the team's behind.
+        """
+        versions = [version for version in self.targets[name] if version.since <= cycle.number]
+        budget = Budget(burns, floor=self.chain.floor)
+        budget.at(cycle.opens)
+        while versions and versions[-1].digest not in budget.named:
+            versions.pop()
+        if not versions:
+            return None, burns
+        known = {version.digest for version in versions}
+        return versions[-1], [replace(burn, pack_sha256=versions[-1].digest) if burn.pack_sha256 in known else burn
+                              for burn in burns]
+
+
+def sent_rows(chain, first, last):
+    """{hotkey: [(block, row)]} of all rows that validators sent in [first, last], also those replaced since."""
+    found, blocks = {}, [last]
+    while blocks:
+        for key, (sent, row) in chain.rows(blocks.pop()).items():
+            rows = found.setdefault(key, [])
+            if sent >= first and (sent, row) not in rows:
+                rows.append((sent, row))
+                blocks.append(sent - 1)
+    return found
 
 
 def compare(chain, cycle):
@@ -190,25 +251,31 @@ def compare(chain, cycle):
     Call it before the next cycle is judged. A row says who is owed at the block its sender had read. That is
     the block before it landed, or one before an epoch that paid in between.
     """
-    verdicts = {}
-    for key, (sent, row) in chain.rows(min(Cycle(cycle.number + 1).closes, chain.final)).items():
-        if sent <= cycle.closes:
-            verdicts[key] = "sent nothing" if chain.final >= Cycle(cycle.number + 1).closes else "nothing yet"
-            continue
-        chain.advance(sent - 1)
-        paid = [block for block, _ in chain.payouts if cycle.closes < block < sent]
-        verdicts[key] = "differs"
-        for block in {sent - 1, *(block - 1 for block in paid)}:
-            chain.advance(block)
-            expected = steps(next_weights(chain, owed(chain)))
-            if {chain.uids[name]: weight for name, weight in expected.items() if weight} == row:
-                verdicts[key] = "same"
+    verdicts, after = {}, Cycle(cycle.number + 1).closes
+    for key, rows in sent_rows(chain, cycle.closes + 1, min(after, chain.final)).items():
+        if not rows:
+            verdicts[key] = "sent nothing" if chain.final >= after else "nothing yet"
+        elif all(matches(chain, cycle, sent, row) for sent, row in rows):
+            verdicts[key] = "same"
+        else:
+            verdicts[key] = "differs"
     return verdicts
 
 
-def audit(chain, versions, first):
+def matches(chain, cycle, sent, row):
+    chain.advance(sent - 1)
+    paid = [block for block, _ in chain.payouts if cycle.closes < block < sent]
+    for block in {sent - 1, *(block - 1 for block in paid)}:
+        chain.advance(block)
+        expected = steps(next_weights(chain, owed(chain)))
+        if {chain.uids[name]: weight for name, weight in expected.items() if weight} == row:
+            return True
+    return False
+
+
+def audit(chain, targets, first):
     """Every finished cycle from chain data alone: (cycle, reports, verdict on each validator's row)."""
-    validator = Validator(chain, versions, first)
+    validator = Validator(chain, targets, first)
     while validator.next.closes <= chain.final:
         cycle = validator.next
         reports = validator.judge(cycle)

@@ -44,13 +44,18 @@ jobs:
             src/reward.py=after/rule.py
 ```
 
-The result appears on the page of the run, with the strategy if there is one. The same on your machine: `python -m loophole.scan path/to/loophole_pack --with src/reward.py=after/rule.py`. Nothing is sent to us.
+The result appears on the page of the run, with the strategy if there is one. It names the files it tried. Nothing is sent to us. The same on your machine, from your own repository:
 
-A scan that finds nothing has tried your own list. To pay miners for a move that is not on it, [list the rule](economics.md) with the pack hash the scan prints.
+```console
+git clone https://github.com/mryavascann/loophole ../loophole
+PYTHONPATH=../loophole python -m loophole.scan loophole_pack --with src/reward.py=after/rule.py
+```
+
+A scan that finds nothing has tried your own list. To pay miners for a move that is not on it, [list the rule](economics.md) with the pack hash the scan prints. Validators read a new pack before they accept it, and only then a listing can name it.
 
 ## When a miner sends something your pack cannot read
 
-The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again and name the new pack hash with any burn on your listing. The claim is then judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).
+The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again, and once validators have accepted the new pack, name its hash with any burn on your listing. The claim is then judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).
 
 ## What the check covers
 

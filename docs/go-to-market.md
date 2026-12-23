@@ -10,11 +10,11 @@ On 22 December 2026, 27 of the 142 live subnets had been registered in the last 
 
 | Step | What the team does | What it gets | Price |
 | --- | --- | --- | --- |
-| 1. Scan | Keeps a test pack in its repository and adds [our GitHub step](add-your-rule.md#scan-every-change-of-your-rule-for-free) | Every change of its rule is tried against the known kinds of move, before it is live | Free, runs on the team's side |
+| 1. Scan | Keeps a test pack in its repository and adds [our GitHub step](add-your-rule.md#scan-every-change-of-your-rule-for-free) | Every change of its rule is tried against the moves on its own list, before it is live | Free, runs on the team's side |
 | 2. Pilot | Gives permission and one commit | We write that pack and search it | Free, private |
 | 3. Listing | Burns alpha for one rule | Other people search for moves that are not on the list yet, for 90 days | From 10 TAO |
 
-The scan is how Loophole stays in use between listings. It runs again on each change without us, and it prints the hash of the pack that a listing needs. So a team that wants more than its own list is one transaction away.
+The scan is how Loophole stays in use between listings. It runs again on each change without us, and it prints the hash of the pack that a listing needs. So a team that wants more than its own list has the pack ready: validators read it, and one burn opens the listing.
 
 ## The first offer: a free private pilot
 

@@ -2,6 +2,7 @@
 
     python -m loophole.check_pack taoshi_sn8
     python -m loophole.check_pack path/to/my_rule
+    python -m loophole.check_pack path/to/my_rule --ledger runs/ledger.json
 
 It runs the pack in two processes that differ in everything that should not matter: clock, time
 zone, environment, working directory, hash seed, global random seed and the order of the work.
@@ -555,10 +556,28 @@ def check(folder, limit=LIMIT):
     return lines
 
 
+def readings(pack, ledger):
+    """What a new pack makes of every file that waits for one, oldest first.
+
+    A pack decides what a file means, and whoever writes it has seen them all. So look here before you accept
+    it: a file that said nothing when it was sent must not turn into a finding that somebody else sent later.
+    """
+    lines = []
+    for claim in ledger:
+        if "unread" in claim and claim["pack"] in pack.RULES:
+            try:
+                reading = f"read as {json.dumps(asdict(pack.Strategy.parse(claim['unread'].encode())))}"
+            except REFUSED:
+                reading = "still not read"
+            lines.append(f"{claim['hotkey']} at block {claim['block']} sent {claim['unread']}, {reading}")
+    return lines
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("pack", help="a folder, or the name of one in targets/")
     parser.add_argument("--limit", type=float, default=LIMIT, help="processor seconds allowed per replay (default %(default)s)")
+    parser.add_argument("--ledger", type=Path, help="a validator's ledger.json: also show what the pack makes of waiting files")
     parser.add_argument("--child", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     folder = next((path for path in (Path(args.pack), TARGETS / args.pack) if (path / "pack.py").is_file()), None)
@@ -573,6 +592,9 @@ def main(argv=None):
     failed = sum(line.status == "FAIL" for line in lines)
     print(f"\n{folder.name}: " + (f"{failed} to fix" if failed else "sound") + f"\nPack hash {fingerprint(folder)}\n\n"
           + NOT_CHECKED)
+    if args.ledger and not failed:
+        waiting = readings(load(folder), json.loads(args.ledger.read_text(encoding="utf-8")))
+        print("\n".join(["", f"{len(waiting)} waiting files", *waiting]))
     return int(failed > 0)
 
 

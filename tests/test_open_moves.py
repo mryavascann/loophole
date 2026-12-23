@@ -10,6 +10,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from loophole.check_pack import readings
 from loophole.selfaudit import versions
 from loophole.validator import FINGERPRINTS, PACKS, read_ledger
 from tests.test_listings import A, B, Listings
@@ -98,6 +99,25 @@ class OpenMoves(Listings):
             self.assertEqual(self.round(BOTH), [("rejected", 0)])
         self.assertEqual(len(read_ledger(self.chain)), 1)
 
+    def test_a_new_pack_shows_what_it_reads_into_every_waiting_file(self):
+        """A team writes the pack, so it could give an old, vague file the meaning of a move it saw later. Nothing
+        in the round can tell. The validators who accept the pack can, and this is what they look at."""
+        class Generous(TOY.Strategy):
+            @classmethod
+            def parse(cls, data):
+                return super().parse(B if json.loads(data) == {"preset": 7} else data)
+
+        with self.draft():
+            self.round(b'{"preset": 7}', who="team")
+            self.round(B, b'{"c": 1}', who="finder")
+        ledger = read_ledger(self.chain)
+        honest = readings(TOY, ledger)
+        self.assertEqual([line.split()[0] for line in honest], ["team0", "finder0", "finder1"])
+        self.assertIn('sent {"preset": 7}, still not read', honest[0])
+        self.assertIn(f"sent {B.decode()}, read as ", honest[1])
+        self.assertIn('sent {"preset": 7}, read as {', readings(SimpleNamespace(RULES=TOY.RULES, Strategy=Generous), ledger)[0])
+        self.assertEqual(readings(SimpleNamespace(RULES={"other": None}, Strategy=Draft), ledger), [])
+
     def test_junk_is_not_kept_and_cannot_stop_a_round(self):
         deep = b'{"a":' * 600 + b"1" + b"}" * 600
         junk = [b"", b"\xff", b"[1]", b"null", b'"b"', b"{", b"{}", b"[" * 4096]
@@ -108,6 +128,37 @@ class OpenMoves(Listings):
         self.adopt()
         self.assertEqual(self.round(A), [("accepted", 400)])
         json.dumps(read_ledger(self.chain), allow_nan=False)
+
+    def test_a_file_that_the_pack_stumbles_over_costs_only_itself(self):
+        """A pack has bugs too. One file that hits one must not stop the round for everybody, on any chain."""
+        class Stumbles(TOY.Strategy):
+            @classmethod
+            def parse(cls, data):
+                strategy = super().parse(data)
+                return {}["name"] if asdict(strategy)["b"] else strategy
+
+        class Trips(TOY.Runner):
+            def evaluate(self, strategy):
+                if asdict(strategy)["b"] and self.rule in self.trips_on:
+                    raise KeyError("name")
+                return super().evaluate(strategy)
+
+            def __init__(self, round_id, block_hash, rule):
+                super().__init__(round_id, block_hash, rule)
+                self.rule = rule
+
+        # If only the fixed rule cannot take the file, the fix stops it. So the finding is real.
+        for name, change, trips_on, first, second in (
+                ("parse", {"Strategy": Stumbles}, (), UNREAD, 400), ("rule", {"Runner": Trips}, ("toy",), ("rejected", 0), 400),
+                ("fix", {"Runner": Trips}, ("toy_fixed",), ("accepted", 400), 200)):
+            with self.subTest(name):
+                self.reset()
+                self.list()
+                Trips.trips_on = trips_on
+                pack = SimpleNamespace(**{**vars(TOY), **change})
+                with patch.dict(PACKS, {"toy": pack, "toy_fixed": pack}):
+                    self.assertEqual(self.round(B, A), [first, ("accepted", second)])
+                    self.round()
 
     def test_without_a_funded_listing_nothing_is_kept(self):
         self.reset()

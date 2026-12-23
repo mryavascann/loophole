@@ -80,23 +80,23 @@ class Attribution:
         line = [rule]
         while fix := self.target.RULES[line[-1]]:
             line.append(fix)
-        rule = next((later for later in reversed(line) if self.lower_bound(data, worlds, later) >= MIN_GAIN), rule)
+        rule = next((later for later in reversed(line) if self._earns(data, worlds, later) >= MIN_GAIN), rule)
         fix = self.target.RULES[rule]
         names = getattr(self.target, "FLAWS", {}).get(rule, {fix: rule}) if fix else {UNKNOWN: rule}
-        return {(rule, name): self.lower_bound(data, worlds, self._open((rule, name))) for name in sorted(names)}
+        return {(rule, name): self._earns(data, worlds, self._open((rule, name))) for name in sorted(names)}
 
     def _first(self, data, worlds, gains):
         """The flaws this claim is the first to show. A paid strategy just below the line can clear it on
         another block, and its copy then does too. So a claim must also beat every holder on its own worlds."""
         holders = {json.dumps(claim["strategy"]) for claim in self.held.values()}
         return [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN and flaw not in self.held
-                and all(self._earns(holder, worlds, flaw) < gain for holder in holders)]
+                and all(self._earns(holder, worlds, self._open(flaw)) < gain for holder in holders)]
 
-    def _earns(self, holder, worlds, flaw):
+    def _earns(self, data, worlds, rule):
         try:
-            return self.lower_bound(holder, worlds, self._open(flaw))
-        except REFUSED:
-            return 0.0  # the updated pack no longer reads this file
+            return self.lower_bound(data, worlds, rule)
+        except Exception:
+            return 0.0  # this version of the rule, or an updated pack, does not take the file
 
     def _judge_again(self, claim):
         data, worlds = claim.get("unread") or json.dumps(claim["strategy"]), (claim["round_id"], claim["block_hash"])
@@ -105,12 +105,13 @@ class Attribution:
             if "unread" in claim:
                 claim["strategy"] = asdict(self.target.Strategy.parse(data.encode()))
                 data = json.dumps(claim["strategy"])
-            gains = self._gains(data, worlds, claim["pack"])
-            claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN]
-            claim["holds"] = self._first(data, worlds, gains)
-            claim.pop("unread", None)
-        except REFUSED:
+            self.lower_bound(data, worlds, claim["pack"])
+        except Exception:
             return  # Not readable now. It keeps what it had, and stops nobody.
+        gains = self._gains(data, worlds, claim["pack"])
+        claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN]
+        claim["holds"] = self._first(data, worlds, gains)
+        claim.pop("unread", None)
         if claim["awards"] and not claim["shows"]:
             # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw.
             claim["holds"] = [max(gains, key=gains.get)]
@@ -248,6 +249,10 @@ class Round:
         """The burns that count in this round."""
         return self.chain.burns
 
+    def rule_of(self, key):
+        """The rule that a hotkey's file is for."""
+        return self.pack
+
     def finish(self, on_report=None, submit=True):
         """Judge the round. A validator that catches up on old rounds passes submit=False."""
         if self.phase != "reveal":
@@ -256,9 +261,9 @@ class Round:
         target, pack_sha256 = self.version()
         if target is None:
             raise ValueError("unknown target pack")
-        runner = target.Runner(self.round_id, chain.block_hash, self.pack)
+        runners = cache(lambda rule: target.Runner(self.round_id, chain.block_hash, rule))
         ledger = read_ledger(chain)
-        budget, rules, uids = Budget(self.burns(), ledger, chain.floor), covered_by(target, self.pack), chain.uids
+        budget, uids = Budget(self.burns(), ledger, chain.floor), chain.uids
         flaws = Attribution(target, (self.round_id, chain.block_hash), ledger, knowledge(target, pack_sha256))
 
         # Older claims first, so that nobody can be paid now for a flaw that an earlier claim showed.
@@ -273,7 +278,8 @@ class Round:
             return item[1][0], sha256((chain.block_hash + item[0]).encode()).digest()
 
         for key, (block, digest) in sorted(chain.commitments.items(), key=order):
-            row = {"hotkey": key, "uid": uids[key], "block": block, "awards": [],
+            rule = self.rule_of(key)
+            row = {"hotkey": key, "uid": uids[key], "block": block, "rule": rule, "awards": [],
                    "commitment": digest, "decision": "rejected",
                    "per_world_g": [], "median": None, "lower_bound": None}
             findings.append(row)
@@ -283,15 +289,15 @@ class Round:
                 continue
             # Counted at the commit block. Without money nothing is replayed, and nothing is recorded
             # either, so the finding can still be paid once somebody lists the rule.
-            funded = budget.funded(rules, pack_sha256, block)
+            funded = budget.funded(covered_by(target, rule), pack_sha256, block)
             if not funded:
                 row["reason"] = "no funded listing for this rule and pack when it was committed"
                 continue
-            entry = {"round_id": self.round_id, "block_hash": chain.block_hash, "pack": self.pack,
+            entry = {"round_id": self.round_id, "block_hash": chain.block_hash, "pack": rule,
                      "listings": [listing.id for listing in funded], "awards": []}
             try:
                 strategy = target.Strategy.parse(data)
-            except REFUSED:
+            except Exception:  # one bad file, or a pack that stumbles over it, must never stop the round
                 row["reason"] = "invalid strategy"
                 if is_move(data):
                     entry = {**row, **entry}
@@ -302,9 +308,8 @@ class Round:
                         ledger.append(entry)
                 continue
             try:
-                result = runner.evaluate(strategy)
-            except REFUSED:
-                # One bad file must never stop the round for everybody else.
+                result = runners(rule).evaluate(strategy)
+            except Exception:
                 row["reason"] = "invalid strategy"
                 continue
             row.update(strategy=asdict(strategy), per_world_g=result.gains,
@@ -324,6 +329,8 @@ class Round:
         unpaid = owed(chain, ledger)
         # What no debt claims goes to the subnet owner's UID, which Bittensor burns.
         row = {OWNER: 0.0, **{row["hotkey"]: 0.0 for row in findings}, **next_weights(chain, unpaid)}
+        runner = runners(self.pack)
+        rules = covered_by(target, self.pack).union(*(covered_by(target, row["rule"]) for row in findings))
         header = {"round_id": self.round_id, "pack": self.pack, "pack_sha256": pack_sha256,
                   "block": chain.block, "block_hash": chain.block_hash, "seeds": runner.seeds}
         report = {**header, "honest_per_world_g": runner.twin.gains,

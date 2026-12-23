@@ -25,6 +25,8 @@ A cycle is 360 blocks, 72 minutes. Its number is the block number divided by 360
 
 A burn counts from the next cycle on. So a team that sees a commitment cannot change the pack under it.
 
+The newest accepted pack that a listing has named judges the whole cycle.
+
 ## Take part as a miner
 
 Register a hotkey, find a strategy, submit it. The file must fit on chain, so it can have 480 bytes.

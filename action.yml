@@ -1,5 +1,5 @@
 name: Loophole scan
-description: Runs a subnet's reward rule against Loophole's free search. Fails when a strategy beats ordinary work.
+description: Tries every move on your list against your reward rule. Fails when one beats ordinary work.
 branding: {icon: search, color: yellow}
 inputs:
   pack:

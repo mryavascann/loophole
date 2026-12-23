@@ -27,7 +27,6 @@ from .chain import OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
 from .live import CYCLE, Cycle, Validator, audit, changes, naming, story
 from .localnet_demo import dev_wallet
-from .packs import fingerprint
 from .subtensor_chain import COST, PRICE, SubtensorChain
 from .validator import _save
 
@@ -195,7 +194,7 @@ class Setup:
         return Step(f"list the rule with the pack {VERSIONS[0]}", TEAM, self.listing_fee,
                     self.on_subnet(lambda: any(burn.lister == team.coldkeypub.ss58_address and burn.rule == RULE
                                                for burn in self.chain.burns)),
-                    lambda: self.chain.list_rule(team, RULE, self.args.packs[0][1], self.listing_fee()))
+                    lambda: self.chain.list_rule(team, RULE, self.args.versions[VERSIONS[0]].digest, self.listing_fee()))
 
     def listing_fee(self):
         """A tenth above the minimum, because the price may move before the burn lands."""
@@ -305,7 +304,7 @@ def validate(connect, args, since):
     while True:
         try:
             chain = connect()
-            validator = Validator(chain, [pack for pack, _ in args.packs], since)
+            validator = Validator(chain, args.targets, since)
             while True:
                 permitted = chain.permitted
                 show(validator.catch_up(submit=permitted))
@@ -362,7 +361,7 @@ def submit(chain, args, wallet):
 def list_rule(chain, args, wallet):
     """Open a listing, or add to the open one of this wallet and name the pack to use from now on."""
     chain.advance()
-    pack, digest = args.packs[VERSIONS.index(args.pack)]
+    digest = args.versions[args.pack].digest
     budget = Budget(chain.burns, floor=chain.floor)
     budget.at(chain.block + 1)
     is_open = any(listing.lister == wallet.coldkeypub.ss58_address and listing.rule == RULE and listing.open_at(chain.block)
@@ -376,7 +375,7 @@ def list_rule(chain, args, wallet):
 def verify(chain, args, since):
     """Rebuild every finished cycle and compare. Exit code 1 if a validator's last row is not what the ledger says."""
     evidence, verdicts = [], {}
-    for cycle, reports, verdicts in audit(chain, [pack for pack, _ in args.packs], since):
+    for cycle, reports, verdicts in audit(chain, args.targets, since):
         print(f"\ncycle {cycle.number}, blocks {cycle.opens} to {cycle.closes}")
         show(reports)
         for key, verdict in verdicts.items():
@@ -429,7 +428,8 @@ def main(argv=None):
     name = "-".join(args.signer) if "signer" in args else args.command
     # `since` tells apart two subnets that once had the same number.
     root = Path(tempfile.mkdtemp()) if args.command == "verify" else Path("runs") / f"testnet-{netuid}-{since}" / name
-    args.packs = [(pack, fingerprint(Path(pack.__file__).parent)) for pack in story((root / "packs").resolve())]
+    args.targets = story((root / "packs").resolve())
+    args.versions = dict(zip(VERSIONS, args.targets["bitmind"], strict=True))
 
     def connect():
         chain = PublicChain(args.endpoint, netuid, wallet(*args.signer) if args.command == "validate" else None, root)

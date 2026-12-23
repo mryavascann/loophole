@@ -4,7 +4,9 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
-[![Watch the 86-second demo](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
+[![Watch the 86-second video of our Checkpoint 2 version](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
+
+*The video shows our Checkpoint 2 version. The demo below is newer.*
 
 ## See it work
 
@@ -30,7 +32,7 @@ The demo plays it as a new customer would. The team first runs our free search o
 | Self-check | The team tries the three 16:9 sizes its rule names, 27 plans. Sending 480p for everything pays best | **2.0** | nothing to pay, it closes this hole itself |
 | | The same 27 plans on the corrected rule | 1.15 | looks clean |
 | Search | A miner also tries square and tall frames, 729 plans, and picks 640x640 | **2.9** | not yet |
-| Round 1 | The team's pack knows three sizes and cannot read a 640x640 file | | recorded, the claim keeps its place in line |
+| Round 1 | The team's pack, its rule wrapped so that validators can run it, knows three sizes and cannot read a 640x640 file | | recorded, the claim keeps its place in line |
 | Round 2 | The team lets its pack read any frame, and validators replay the miner's claim first | **2.9** | 1,561 alpha to the miner |
 | | A copycat commits a tweaked version | 2.9 | 0, recorded behind the miner |
 | Round 3 | BitMind's own fix arrives, and the miner tries again | **1.15** | 0, and 1,774 alpha stays on offer |

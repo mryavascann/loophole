@@ -24,7 +24,7 @@ A validator can list the 729 delivery plans of the BitMind target. It cannot lis
 
 ## Who gets paid
 
-- **First verified finder.** Commit block order decides, and inside one block a hash that includes the later seed block. Reveal order does not matter.
+- **First verified finder.** Commit block order decides, across all rules of a target, and inside one block a hash that includes the later seed block. Reveal order does not matter.
 - **One root cause, one reward.** A target lists its known flaws. For each one there is a version of the rule in which all other known flaws are fixed and only that one is open. A strategy shows a flaw if it still scores 1.2 there. Each flaw is paid once, to the first strategy that shows it.
 - **Paid per flaw.** Each flaw takes half of what is left in the listing, so 40% of the burn, then 20%. A strategy that is first to show two flaws is paid for two. Splitting it over two hotkeys, or merging two strategies into one, never changes the total.
 - **No fix yet?** Then nobody can tell two flaws apart. The first verified claim is paid and later ones wait, as described next.
@@ -53,9 +53,11 @@ A team writes its first pack from what it can think of. The hole may sit in a mo
 2. The revealed file is public, so the team sees what its pack leaves out. It extends the pack and names the new hash with any burn on its listing.
 3. Before validators judge anything new, they read the recorded files again, in commit order and on their own blocks. A file that the pack now reads is an ordinary claim: it is paid if it shows a flaw nobody before it showed, and a copy committed later gets nothing.
 
-**The work is bounded here too.** A hotkey can hold one unread file per rule, and a file is at most 4,096 bytes. Reading them again happens only when the pack changes.
+**The work is bounded here too.** A hotkey can hold one unread file per target, and a file is at most 4,096 bytes (480 on chain). Reading them again happens only when the pack changes.
 
 **What a team can do with it.** It can leave the pack as it is, or read the move only in a format that differs from the recorded file. Then the finder is not paid. The team gets no alpha back for that, and the file stays public next to the pack that ignores it. A miner lowers this risk by using the field names of the target's own code.
+
+A team can also try to take the reward itself. It sends a file that says nothing, `{"preset": 7}`, before anybody has found the move. Later it writes a pack that reads this file as the move somebody else sent. Its file is older, so it is paid. No rule in the round can tell, because the pack decides what a file means. Validators can: they accept a pack before it counts, and `python -m loophole.check_pack my_pack --ledger ledger.json` shows them what it reads into every waiting file.
 
 ### Why this rule
 
@@ -99,8 +101,8 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Commit first, then open or raise the listing | Only burns in an earlier block than the commitment count | self-audit |
 | List a rule again to be paid for an old flaw | The ledger does not start over with a new listing | self-audit |
 | Copy a move the pack cannot read yet, and commit first once it can | Unread files are settled first, in their old order | self-audit |
-| Reserve a place with vague files before anybody knows the move | A file is judged as it was sent, and one the pack never reads earns nothing | self-audit |
-| Fill the ledger with unread files | One per hotkey and rule, so each costs a registration. Junk that is not a JSON object is not kept | open-move tests |
+| Reserve a place with vague files before anybody knows the move | A file is judged as it was sent, and one the pack never reads earns nothing. Only the team that writes the pack could [give it a meaning](#moves-the-pack-cannot-read-yet) | self-audit |
+| Fill the ledger with unread files | One per hotkey and target, so each costs a registration. Junk that is not a JSON object is not kept | open-move tests |
 | Send a slightly better copy of a waiting claim | The score does not decide, the commit order does | waiting-claim tests |
 | Resubmit a borderline plan until a lucky block shows a second flaw | The paid original is replayed on the same block and must be beaten | root-cause tests |
 | Tune the strategy to the test worlds | Seeds come from a block mined after commitments close | protocol tests |

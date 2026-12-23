@@ -129,8 +129,9 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 | Owner knows a flaw and claims it first | **Works.** It takes the 40%, and the next finder gets 20% instead of 40%. The owner still loses at least a fifth of its burn |
 | Owner plants a hole in a rule that a second lister also funds | **Works.** Every listing pays the finding. With 1,000 alpha of its own and 4,000 of a sponsor, three planted flaws return 3,500 |
 | Owner never ships the fix, or merges two flaws into one | **Works against the second finder**, who is not paid. The owner gets nothing back. If it is also a miner, more of the budget is left for its next claim, still at most 80% in total |
+| Owner sends a vague file early, then writes a pack that reads it as the move a miner found | **Works if validators accept that pack.** It gets back at most what the finding is worth, and [the pack shows it](incentive-design.md#moves-the-pack-cannot-read-yet) |
 | Owner moves its listing to another pack while miners search | **Works** for findings that are not committed yet. A miner sees it before it reveals. The owner has lost its burn |
-| Somebody lists the same rule cheaply to capture or split a finding | Only adds money. Each listing pays its own half, so the first listing pays what it would have paid alone |
+| Somebody lists the same rule cheaply to capture or split a finding | Only adds money. Each listing pays its own half, so the first listing pays what it would have paid alone. The same if the stranger names a newer pack that validators have accepted: one pack judges a cycle, and every listing that names an older one follows it |
 | Somebody opens thousands of tiny listings | Below the minimum fee a burn opens nothing, and a rule without a funded listing is never replayed. 3,000 of them in a round cause no replay |
 | A flaw is claimed again under a new listing, or on the next version of the rule | Earns 0. The ledger belongs to the rule and all its versions, not to a listing |
 | Miner registers 20 hotkeys at once for tweaked copies | Costs 38.7 TAO, because each registration raises the price by 26%. The copies are one finding, so they share one reward |
@@ -151,9 +152,10 @@ A listing is a burn with a message: who burned, for which rule, the hash of the 
 | Several commitments in one block | Ordered by a hash that includes the later seed block, so nobody can prepare a key that goes first |
 | Two listings for one rule | Each pays half of what it has left |
 | The lister burns again while its listing is open | A top-up of any size. It adds to the budget and does not extend the 90 days |
-| The pack changes, for example because a fix was added | Its hash changes too. The lister names the new hash with a top-up. Before that, nobody is paid on the new pack |
+| The pack changes, for example because a fix was added | Its hash changes too. Validators accept it first, for a cycle that is still to come. Then it counts from the cycle after a listing names it |
+| Two listings name different packs | The newest accepted one that anybody named judges the whole cycle. The other listing follows |
 | Below the minimum fee, and no open listing | Ignored |
-| Expired, used up, or naming another pack | Pays nothing. The claim is not replayed and not recorded, so a later listing can still pay for it. A miner can see this before it reveals, and should then keep its file |
+| Expired, used up, or naming a pack that validators have not accepted | Pays nothing. The claim is not replayed and not recorded, so a later listing can still pay for it. A miner can see this before it reveals, and should then keep its file |
 | A claim made in time, settled after the 90 days | Paid, from what that listing has left |
 | Debt larger than one tempo | Carried over, oldest first |
 | The chain paid somebody else | The debt stays open, because only what the chain really paid to that hotkey settles it |

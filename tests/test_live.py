@@ -5,6 +5,7 @@ or replaced, and must still reach the same ledger and the same weights.
 """
 
 from contextlib import redirect_stdout
+from dataclasses import replace
 import io
 import json
 from pathlib import Path
@@ -55,15 +56,15 @@ class Stored(Chain):
         self.uids = {OWNER: 0, **{key: uid for uid, key in enumerate(self.history.stored, 1)}}
 
     def advance(self, to=None):
+        """Like the real one it reads every block once. What it read before has to come from the saved state."""
         self.block = to or self.history.head
         self._hash = f"{self.block:064x}"
-        self.unread = max(self.unread, self.block + 1)
-        self.burns = [burn for burn in self.history.burns if burn.block <= self.block]
-        self.payouts = []
+        self.burns += [burn for burn in self.history.burns if self.unread <= burn.block <= self.block]
         for epoch in range(360, self.block + 1, 360):
             rows = [row for block, row in self.history.rows if block < epoch]
-            if rows:
+            if rows and epoch >= self.unread:
                 self.pay_out(epoch, rows[-1])
+        self.unread = max(self.unread, self.block + 1)
         return self.block
 
     @property
@@ -97,7 +98,8 @@ class Live(unittest.TestCase):
         self.root = Path(f"test-{uuid4().hex}")
         self.addCleanup(shutil.rmtree, self.root)
         self.history = History()
-        self.draft, self.any_frame, self.fixed = self.versions = story(self.root / "packs")
+        self.targets = story(self.root / "packs")
+        self.draft, self.any_frame, self.fixed = [version.pack for version in self.targets["bitmind"]]
         self.enterContext(redirect_stdout(io.StringIO()))
 
     def list(self, block, pack, tao=FEE, rule=RULE, alpha=POOL, lister="team"):
@@ -106,7 +108,7 @@ class Live(unittest.TestCase):
         self.history.burns += chain.burns
 
     def validator(self, name):
-        return Validator(Stored(self.history, self.root / name), self.versions, first=1)
+        return Validator(Stored(self.history, self.root / name), self.targets, first=1)
 
     def run_until(self, validator, cycle):
         self.history.head = cycle.closes + 5
@@ -179,7 +181,7 @@ class Rounds(Live):
         self.list(two.opens - 5, self.any_frame, tao=1, alpha=1)
         self.history.play("copycat", two, COPY)
         reports = self.run_until(validator, two)
-        self.assertEqual([(claim["hotkey"], claim["round_id"]) for claim in reports[0]["settled"]], [("finder", f"{RULE}-1")])
+        self.assertEqual([(claim["hotkey"], claim["round_id"]) for claim in reports[0]["settled"]], [("finder", "bitmind-1")])
         self.assertEqual([row["decision"] for row in reports[0]["findings"]], ["pending"])
         self.assertEqual(self.history.rows[-1][1], {OWNER: 0.0, "finder": 1.0})
         self.list(three.opens - 5, self.fixed, tao=1, alpha=1)
@@ -237,12 +239,138 @@ class Rounds(Live):
         reports = self.run_until(self.validator("v1"), Cycle(1))
         self.assertEqual([[row["hotkey"] for row in report["findings"]] for report in reports], [["finder"]])
 
+    def test_a_stranger_with_a_newer_pack_changes_nothing_for_the_team(self):
+        """One cheap burn that names the next accepted pack once stopped every validator, or kept the finder
+        of a large listing from being paid. Now there is one pack per cycle, and older names follow it."""
+        for name, rule in (("nobody", None), ("same-rule", RULE), ("fixed-rule", "bitmind_after_fix")):
+            for file, pack in (("square", self.any_frame), ("unread", self.draft)):
+                with self.subTest(stranger=name, file=file):
+                    self.history = History()
+                    self.list(100, pack, alpha=100 * POOL)
+                    if rule:
+                        self.list(101, self.fixed, lister="stranger", rule=rule)
+                    self.history.play("finder", Cycle(1), SQUARE)
+                    validator = self.validator(f"{name}-{file}")
+                    self.run_until(validator, Cycle(1))
+                    self.list(Cycle(2).opens - 5, self.fixed, tao=1, alpha=1)
+                    self.run_until(validator, Cycle(2))
+                    paid = [award["rao"] for award in read_ledger(validator.chain)[0]["awards"] if award["listing"] == "100-0"]
+                    self.assertEqual(sum(paid), 40 * POOL)
+                    self.assertEqual(read_ledger(self.finished("late", 2).chain), read_ledger(validator.chain))
+                    shutil.rmtree(self.root / "late")
+
+    def finished(self, name, cycle):
+        validator = self.validator(name)
+        self.run_until(validator, Cycle(cycle))
+        return validator
+
+    def test_a_pack_in_force_stays_when_the_listing_that_named_it_ends(self):
+        with patch("loophole.budget.LIFE", 800):
+            self.list(100, self.fixed, lister="old")
+            self.list(700, self.any_frame)
+            self.history.play("finder", Cycle(1), b'{"x": 1}')
+            self.history.play("second", Cycle(3), SQUARE)
+            validator = self.finished("v1", 3)
+        self.assertEqual({claim["hotkey"]: claim["decision"] for claim in read_ledger(validator.chain)},
+                         {"finder": "unread", "second": "accepted"})
+
+    def test_every_listing_that_was_open_pays_without_a_new_commitment(self):
+        """Two teams list the rule, and one names the next pack a cycle later than the other."""
+        self.list(100, self.draft, lister="a")
+        self.list(101, self.draft, lister="b")
+        self.history.play("finder", Cycle(1), SQUARE)
+        validator = self.finished("v1", 1)
+        self.list(Cycle(2).opens - 5, self.any_frame, tao=1, alpha=1, lister="a")
+        self.run_until(validator, Cycle(2))
+        self.list(Cycle(3).opens - 5, self.any_frame, tao=1, alpha=1, lister="b")
+        self.run_until(validator, Cycle(3))
+        self.assertEqual(self.awards(validator), {"finder": 800_000_000_000})
+
+    def test_the_commit_order_decides_across_the_rules_of_a_pack(self):
+        self.list(100, self.fixed)
+        self.list(101, self.fixed, rule="bitmind_after_fix", lister="other")
+        self.history.play("late", Cycle(1), SQUARE, rule="bitmind_after_fix", commit=200)
+        self.history.play("early", Cycle(1), SQUARE, commit=5)
+        report, = self.run_until(self.validator("v1"), Cycle(1))
+        self.assertEqual([row["hotkey"] for row in report["findings"]], ["early", "late"])
+        self.assertEqual([row["rule"] for row in report["findings"]], [RULE, "bitmind_after_fix"])
+        self.assertEqual(report["findings"][0]["decision"], "accepted")
+
+    def test_a_validator_that_gets_a_new_pack_too_late_starts_over(self):
+        """It skipped a cycle that everybody else judged. The chain has all of it, so it reads it again."""
+        self.list(100, self.any_frame)
+        self.history.play("finder", Cycle(1), SQUARE)
+        self.targets["bitmind"], known = self.targets["bitmind"][:1], self.targets["bitmind"]
+        behind = self.finished("behind", 1)
+        self.assertEqual(read_ledger(behind.chain), [])
+        self.targets["bitmind"] = known
+        self.finished("steady", 1)
+        updated, steady = self.finished("behind", 3), self.finished("steady", 3)
+        self.assertEqual(self.awards(updated), {"finder": 400_000_000_000})
+        self.assertEqual(read_ledger(updated.chain), read_ledger(steady.chain))
+
+    def test_a_rule_belongs_to_one_target(self):
+        self.targets["again"] = self.targets["bitmind"]
+        with self.assertRaisesRegex(ValueError, "two targets"):
+            self.validator("v1")
+
+    def test_a_new_pack_counts_from_the_cycle_it_was_accepted_for(self):
+        """So everybody who updates before that cycle agrees, even if somebody names the pack early."""
+        self.targets["bitmind"][2] = replace(self.targets["bitmind"][2], since=3)
+        self.list(100, self.any_frame)
+        self.list(101, self.fixed, lister="stranger")
+        for number in (1, 2, 3):
+            self.history.play(f"finder-{number}", Cycle(number), SQUARE)
+        validator = self.validator("v1")
+        packs = [self.run_until(validator, Cycle(number))[0]["pack_sha256"] for number in (1, 2, 3)]
+        self.assertEqual(packs, [self.targets["bitmind"][index].digest for index in (1, 1, 2)])
+
+    def test_a_full_disk_or_a_strange_folder_does_not_stop_the_next_start(self):
+        self.list(100, self.any_frame)
+        self.history.play("finder", Cycle(1), SQUARE)
+        validator, save = self.finished("v1", 0), _save
+
+        def full(path, data):
+            if path.name == "findings.json":
+                raise OSError(28, "No space left on device")
+            save(path, data)
+
+        with patch("loophole.validator._save", full), self.assertRaises(OSError):
+            self.run_until(validator, Cycle(1))
+        for name in ("round-one", "bitmind-x", "other-7"):
+            (self.root / "v1" / name).mkdir()
+            (self.root / "v1" / name / "findings.json").write_text("{}")
+        self.assertEqual(self.awards(self.finished("v1", 1)), {"finder": 400_000_000_000})
+
+    def test_a_row_that_could_land_after_the_next_close_waits_for_it(self):
+        """Otherwise it says what the ledger said a cycle ago, and looks like a lie."""
+        self.list(100, self.any_frame)
+        self.history.play("finder", Cycle(1), SQUARE)
+        validator = self.finished("v1", 0)
+        self.history.head = Cycle(1).closes - 3
+
+        def wait(chain, block):
+            self.history.head = max(self.history.head, block)
+            return self.history.head
+
+        with patch.object(Stored, "wait_final", wait):
+            validator.catch_up()
+        self.assertEqual(self.history.rows[-1], (Cycle(1).closes, {OWNER: 0.0, "finder": 1.0}))
+
     def test_a_stranger_cannot_bring_an_older_pack_back(self):
         self.list(100, self.any_frame)
         self.list(101, self.draft, lister="stranger")
         self.history.play("finder", Cycle(1), SQUARE)
         report, = self.run_until(self.validator("v1"), Cycle(1))
         self.assertEqual(report["findings"][0]["decision"], "accepted")
+
+    def test_a_burn_below_the_fee_cannot_change_the_pack(self):
+        with patch.object(Stored, "floor", 2 * FEE):
+            self.list(100, self.draft, tao=2 * FEE)
+            self.list(101, self.fixed, lister="stranger", tao=2 * FEE - 1)
+            self.history.play("finder", Cycle(1), SQUARE)
+            report, = self.run_until(self.validator("v1"), Cycle(1))
+        self.assertEqual(report["pack_sha256"], self.targets["bitmind"][0].digest)
 
     def test_a_burn_counts_from_the_next_cycle_on(self):
         """A team that sees a commitment cannot name another pack for it, or open a listing just in time."""
@@ -277,11 +405,14 @@ class Rounds(Live):
         """40% of 1,000 alpha is 400, and an epoch pays 147.6: three rows, then the owner's slot again."""
         self.list(100, self.any_frame)
         self.history.play("finder", Cycle(1), SQUARE)
-        validator = self.validator("v1")
-        for number in range(1, 7):
-            self.run_until(validator, Cycle(number))
-        rows = [round(row.get("finder", 0), 2) for _, row in self.history.rows]
-        self.assertEqual(rows, [1.0, 1.0, 0.71, 0, 0, 0])
+        for restarted in (False, True):
+            with self.subTest(restarted=restarted):
+                self.history.rows, name = [], f"v{restarted}"
+                validator = self.validator(name)
+                for number in range(1, 7):
+                    self.run_until(self.validator(name) if restarted else validator, Cycle(number))
+                rows = [round(row.get("finder", 0), 2) for _, row in self.history.rows]
+                self.assertEqual(rows, [1.0, 1.0, 0.71, 0, 0, 0])
 
 
 class Checking(Live):
@@ -290,7 +421,7 @@ class Checking(Live):
     def check(self, last):
         self.history.head += 10  # the last rows are in
         chain = Stored(self.history, self.root / uuid4().hex)
-        found = [verdicts for _, _, verdicts in audit(chain, self.versions, 1)]
+        found = [verdicts for _, _, verdicts in audit(chain, self.targets, 1)]
         self.assertEqual(len(found), last + 1)
         return found
 
@@ -307,6 +438,21 @@ class Checking(Live):
         found = self.check(4)
         self.assertEqual([rows.get("honest") for rows in found], [None, "same", "same", "same", "same"])
         self.assertEqual([rows.get("liar") for rows in found], [None, "differs", "differs", "differs", "same"])
+
+    def test_a_lie_that_was_replaced_before_the_next_close_still_shows(self):
+        """An epoch had paid by it. Only the last row of a cycle used to be compared."""
+        self.list(100, self.any_frame)
+        self.history.play("finder", Cycle(1), SQUARE)
+        self.history.play("copycat", Cycle(1), COPY, commit=11)
+        validator = self.validator("v1")
+        for number in (1, 2):
+            self.history.head = Cycle(number).closes + 5
+            with patch.object(validator.chain, "set_weights", lambda netuid, row: Stored.set_weights(
+                    validator.chain, netuid, {OWNER: 0.0, "copycat": 1.0})):
+                validator.catch_up()
+            self.history.head = Cycle(number + 1).opens + 110
+            validator.catch_up()
+        self.assertEqual([rows.get("v1") for rows in self.check(2)], [None, "differs", "differs"])
 
     def test_a_validator_that_stopped_is_reported(self):
         self.list(100, self.any_frame)
