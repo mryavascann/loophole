@@ -12,6 +12,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 try:
+    from nacl.public import Box, PrivateKey, PublicKey
     from loophole.private import Lock, new_key, owner_copy, read_copy
 except ModuleNotFoundError as error:
     if error.name != "nacl":
@@ -19,9 +20,10 @@ except ModuleNotFoundError as error:
     raise unittest.SkipTest("needs PyNaCl") from error
 
 from loophole import testnet
-from loophole.budget import TAO
+from loophole.budget import LIFE, TAO
 from loophole.chain import OWNER, Burn, commitment
-from loophole.live import Cycle, Version, naming, opening, story
+from loophole.live import Cycle, Version, accept, naming, opening, story
+from loophole.packs import variant
 from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup,
                               main, plan, read, refusal, signer, submit, up)
 
@@ -113,17 +115,17 @@ class TestChain(PublicChain):
 
     def __init__(self, node, netuid=None, root=Path("runs"), genesis=TESTNET):
         self.sub, self.netuid, self.root, self.genesis = node, netuid, root, genesis
-        self.bt, self.floor, self.block, self.unread = Intents(), TAO, node.block, None
-        self.miners, self.payouts, self.extrinsics = {}, [], []
+        self.bt, self.floor, self.block, self.unread = Intents(), TAO, 0, None
+        self.miners, self.payouts, self.extrinsics, self.burns = {}, [], [], []
+        self.advance()
+        if netuid is not None:
+            self.unread = 1  # as main() does with the record
 
-    @property
-    def burns(self):
-        return self.sub.burns
+    def eventful(self, first, last):
+        return [burn.block for burn in self.sub.burns if first <= burn.block <= last]
 
-    def advance(self, to=None):
-        self.sub.wait_for_block(to)
-        self.block = self.sub.block if to is None else to
-        return self.sub.block
+    def read_events(self, block):
+        self.burns += [burn for burn in self.sub.burns if burn.block == block]
 
     def query(self, item, *params, block=None):
         if item == "TotalHotkeyAlpha":
@@ -164,8 +166,14 @@ class TestChain(PublicChain):
         return "0x" + "ab" * 32
 
     def wait_final(self, block):
-        self.sub.wait_for_block(block)
+        if self.sub.block < block:
+            self.sub.wait_for_block(block)
         return self.sub.block
+
+
+def stop_after_publish(chain, *args, publish=TestChain.publish):
+    publish(chain, *args)
+    raise KeyboardInterrupt
 
 
 class Base(unittest.TestCase):
@@ -243,13 +251,13 @@ class Refusing(unittest.TestCase):
 class Running(unittest.TestCase):
     """A validator runs for days, and connections do not."""
 
-    def run_validator(self, *results, once=False):
+    def run_validator(self, *results, once=False, sent=False):
         """Each result is what one connection gives: an error, or a number of cycles after which it breaks."""
         waits, left = [], list(results)
 
         class Judge:
             def __init__(self, chain, *_):
-                self.cycles, self.next = chain.cycles, Cycle(3)
+                self.cycles, self.next, self.sent = chain.cycles, Cycle(3), sent
 
             def catch_up(self, submit):
                 if not self.cycles:
@@ -281,6 +289,10 @@ class Running(unittest.TestCase):
         self.assertEqual(waits[:6], [30, 60, 120, 240, 480, 600])
         self.assertEqual(max(waits), 600)
         self.assertEqual(waits[-1], 30)  # it worked again, so the next outage starts from the beginning
+
+    def test_a_restart_during_an_outage_goes_on_trying(self):
+        """Its last row is on chain and pays again at every epoch until this process sends the next one."""
+        self.assertEqual(self.run_validator(0, 0, 1, sent=True)[:2], [30, 60])
 
     def test_a_start_that_never_worked_says_so_at_once(self):
         with self.assertRaises(ValueError):
@@ -320,7 +332,11 @@ class SettingUp(Base):
         up(first.chain, first)
         self.assertEqual(self.node.calls, self.EXPECTED)
         self.assertEqual(json.loads((self.root / "testnet.json").read_text())["netuid"], 6)
+        self.node.money["loophole-team"] = 5 * TAO  # enough to pay for every listing again
         again = self.setup(6)
+        up(again.chain, again)
+        (self.root / "testnet.json").unlink()
+        again = self.setup()
         up(again.chain, again)
         self.assertEqual(self.node.calls, self.EXPECTED)
 
@@ -431,7 +447,7 @@ class SettingUp(Base):
 
     def test_a_burn_that_does_not_show_is_not_repeated(self):
         first = self.setup()
-        with patch.object(TestChain, "burns", []), self.assertRaisesRegex(SystemExit, "does not show"):
+        with patch.object(TestChain, "read_events", lambda *_: None), self.assertRaisesRegex(SystemExit, "does not show"):
             up(first.chain, first)
         self.assertEqual(self.node.calls, self.EXPECTED[:-1])
 
@@ -600,14 +616,14 @@ class Mining(Base):
         self.check(Cycle(4))
 
     def test_a_stop_between_the_halves_loses_nothing(self):
-        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with patch.object(TestChain, "publish", stop_after_publish), self.assertRaises(KeyboardInterrupt):
             self.submit(Cycle(3).opens + 20)
         self.submit(Cycle(3).seed + 7)
         self.check(Cycle(3))
 
     def test_a_second_start_does_not_store_the_same_thing_again(self):
         """The block of the commitment decides who was first, so writing it anew would give the place away."""
-        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with patch.object(TestChain, "publish", stop_after_publish), self.assertRaises(KeyboardInterrupt):
             self.submit(Cycle(3).opens + 20)
         self.submit(Cycle(3).opens + 150)
         self.check(Cycle(3))
@@ -651,6 +667,22 @@ class Mining(Base):
                         self.submit(cycle.opens + 20, file, rule)
                     self.assertEqual(self.node.published, [])
 
+    def test_a_listing_that_ends_within_the_cycle_is_not_enough(self):
+        """What counts is the block of the commitment, and nobody knows it before."""
+        last = Cycle.at(500 + LIFE)
+        with self.assertRaisesRegex(SystemExit, "no listing pays"):
+            self.submit(last.opens + 5)
+        self.assertEqual(self.node.published, [])
+
+    def test_a_pack_that_waits_does_not_hide_the_rules_of_the_one_in_force(self):
+        text = "RULES = {rule + '_v2': fix and fix + '_v2' for rule, fix in RULES.items()}\n"
+        renamed = accept(variant(self.private.pack, self.root / "packs" / "renamed", text))
+        self.targets["taoshi"].append(renamed)
+        self.name(renamed.digest, PRIVATE_RULE, 600)
+        with patch("loophole.testnet.seal", lambda key, salt, data, round: Lock(owner_copy(key, salt, data), b"locked", round)):
+            self.submit(Cycle(3).opens + 5, Path("strategies/fee_trim.json"), PRIVATE_RULE)
+        self.assertEqual(len(self.node.published), 2)
+
     def test_a_wrong_rule_never_shows_a_finding_in_the_open(self):
         trim, start = Path("strategies/fee_trim.json"), Cycle(3).opens + 20
         with self.assertRaisesRegex(SystemExit, "taoshi_before_fix"):  # it says which rules there are
@@ -658,21 +690,22 @@ class Mining(Base):
         with redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
             main(["submit", str(trim), "--as", "finder-1"])
         self.assertIn("--rule", error.getvalue())
-        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with patch.object(TestChain, "publish", stop_after_publish), self.assertRaises(KeyboardInterrupt):
             self.submit(start, trim, PRIVATE_RULE)
         with self.assertRaisesRegex(SystemExit, "taoshi_before_fix"):  # started with this one
             self.submit(Cycle(3).seed + 5, trim, RULE)
         self.assertEqual(len(self.node.published), 1)
 
     def test_after_the_cycle_has_closed_nothing_is_shown(self):
-        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with patch.object(TestChain, "publish", stop_after_publish), self.assertRaises(KeyboardInterrupt):
             self.submit(Cycle(3).opens + 20)
-        with self.assertRaisesRegex(SystemExit, "closed"):
-            self.submit(Cycle(3).closes)
-        self.assertEqual(len(self.node.published), 1)
+        for block in (Cycle(3).closes - 3, Cycle(3).closes):  # a transaction needs a few blocks
+            with self.subTest(block=block), self.assertRaisesRegex(SystemExit, "closes"):
+                self.submit(block)
+            self.assertEqual(len(self.node.published), 1)
 
     def test_a_reveal_that_lands_too_late_is_no_success(self):
-        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with patch.object(TestChain, "publish", stop_after_publish), self.assertRaises(KeyboardInterrupt):
             self.submit(Cycle(3).opens + 20)
         publish = TestChain.publish
 
@@ -697,7 +730,16 @@ class Mining(Base):
         self.assertIn("\\x1b[2Jname", told)
 
     def test_the_team_sees_what_counts_and_nothing_else(self):
-        self.node.keys[6] |= {2: "early", 3: "late", 4: "silent", 5: "another file"}
+        self.node.keys[6] |= {2: "early", 3: "late", 4: "silent", 5: "another file", 6: "own key", 7: "empty", 8: "open rule"}
+        public, salt = new_key(self.secret)[1], b"own key".ljust(32, b".")
+        once = new_key()[0]  # not made from the file, so no validator can make this copy again
+        sealed = new_key(once)[1] + Box(PrivateKey(once), PublicKey(public)).encrypt(salt + TRIM, bytes(24)).ciphertext
+        self.seal(Cycle(3), "own key", copy=sealed)
+        self.assertEqual(read_copy(self.secret, sealed), (salt, TRIM))
+        self.node.published.append(("empty", Cycle(3).opens, naming(commitment("empty", bytes(32), b""), PRIVATE_RULE)))
+        self.seal(Cycle(3), "empty", commit=False, copy=b"x" * 80)
+        self.node.published.append(("open rule", Cycle(3).opens, naming(commitment("open rule", b"open rule".ljust(32, b"."), TRIM), RULE)))
+        self.seal(Cycle(3), "open rule", commit=False)
         self.seal(Cycle(3), "another file", copy=owner_copy(new_key(self.secret)[1], b"another file".ljust(32, b"."), b"{}"))
         self.seal(Cycle(3), "early", store=-1)
         self.seal(Cycle(3), "late", store=61)
@@ -718,10 +760,10 @@ class Mining(Base):
     def test_any_team_reads_its_own_findings_with_its_own_key(self):
         self.seal(Cycle(3))
         others = story(self.root / "others", new_key()[1].hex(), 20)
-        self.name(others["taoshi"][0].digest, PRIVATE_RULE)
-        self.assertNotIn("finder-1", self.told(Cycle(4).opens, others))
         mine = {"bitmind": others["bitmind"], "another name": self.targets["taoshi"]}
         self.assertIn("finder-1", self.told(Cycle(4).opens, mine))
+        self.name(others["taoshi"][0].digest, PRIVATE_RULE)
+        self.assertNotIn("finder-1", self.told(Cycle(4).opens, others))
 
     def test_a_private_file_has_to_leave_room_for_the_lock(self):
         big = self.root / "big.json"

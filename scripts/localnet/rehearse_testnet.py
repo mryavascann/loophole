@@ -124,11 +124,13 @@ def main():
     wait(start + 3)
     run("submit", "strategies/fee_trim.json", "--as", "finder-2", "--rule", PRIVATE_RULE)
     print("\n$ loophole.testnet read", flush=True)
-    told = subprocess.run(command("read"), stdout=subprocess.PIPE, text=True).stdout
+    told = subprocess.run(command("read"), stdout=subprocess.PIPE, text=True, check=True).stdout
     early = bank.time_at(Cycle(start + 3).seed) + CYCLE * bank.block_time - 1000 * time.time()
     print(f"{told}{early / 1000:.0f} seconds before anybody else can", flush=True)
     wait(start + 4)
     strange(netuid, alice)
+    bank.wait_final(Cycle(start + 4).seed + 1)
+    run("read")                                                               # it reads the strange one too
     last = start + 6
     bank.wait_final(Cycle(last).closes + 30)
     for validator in validators:

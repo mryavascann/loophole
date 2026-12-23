@@ -25,7 +25,7 @@ A cycle is 360 blocks, 72 minutes. Its number is the block number divided by 360
 
 A burn counts from the next cycle on. So a team that sees a commitment cannot change the pack under it.
 
-The newest accepted pack that a listing has named judges the whole cycle.
+The newest accepted pack that a listing has named judges the whole cycle. On a private rule a new pack [waits longer](incentive-design.md#live-rules-the-team-reads-first).
 
 ## Take part as a miner
 
@@ -58,7 +58,7 @@ python -m loophole.testnet validate --as YOUR_WALLET/YOUR_HOTKEY
 
 It needs a permit, which the chain gives by stake at the end of an epoch. It also needs an archive node, because it looks back 20 cycles to the findings on the private rule. The public endpoint, which it uses by default, is one. It can be stopped at any time. When it comes back, or when it starts weeks late, it rebuilds the missed cycles from the chain and reaches the same ledger. After an update of this repository it reads all cycles again, because newer code may judge an old claim differently.
 
-While something keeps it from judging, for example a drand beacon that does not answer, it tries again and still sends a row with what it owed after the last finished cycle. Otherwise the chain would pay the old row again at every epoch. `verify` can call such a row `differs`, because it knows the cycles that were judged later.
+While something keeps it from judging, for example a drand beacon that does not answer, it tries again and still sends a row with what it owed after the last finished cycle. Otherwise the chain would pay the old row again at every epoch. `verify` can call such a row `differs`, because it knows the cycles that were judged later. A validator that has to read all cycles again, for example after an update, sends nothing until it has finished.
 
 ## How we run it
 

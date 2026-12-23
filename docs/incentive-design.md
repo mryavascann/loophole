@@ -82,7 +82,7 @@ Nobody has to believe the miner or the team about the first copy. Its one-time k
 | Make a validator crash with a broken lock | It rejects that file only |
 | Wait for the drand beacon to fail | Nothing is judged until it answers. A running validator still sends a row with what it owes, so the chain pays nobody twice |
 
-The commitment names the rule, so everybody sees that somebody claims a finding. What it is stays closed. [`tests/test_private.py`](../tests/test_private.py) plays every row of this table.
+The commitment names the rule, so everybody sees that somebody claims a finding. What it is stays closed. The tests play every row of this table, most of them in [`tests/test_private.py`](../tests/test_private.py).
 
 ### Why this rule
 

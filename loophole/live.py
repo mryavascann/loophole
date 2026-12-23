@@ -123,40 +123,43 @@ def in_force(chain, versions, cycle):
     It is the latest accepted pack that a listing has named. Every listing that names an accepted one follows,
     so nobody can bring an older pack back, and a stranger's listing cannot leave the team's behind.
 
-    The next pack of a private rule waits until all files from before its naming are open, and NOTICE cycles more.
-    Its team may have read them already, and the pack decides what a file means. So everybody gets the time to run
-    `check_pack --ledger` on it before it counts, and to refuse it.
+    The first pack that a listing names counts from the next cycle on. On a private rule every later one waits until
+    all files from before its naming are open, and NOTICE cycles more. Its team may have read them already, and the
+    pack decides what a file means. So everybody gets the time to run `check_pack --ledger` on it and to refuse it.
     """
     burns = [burn for burn in chain.burns if burn.block < cycle.opens]
     versions = [version for version in versions if version.since <= cycle.number]
     budget, found = Budget(burns, floor=chain.floor), None
     budget.at(cycle.opens)
-    for version in versions:
-        if version.refused:
-            continue
+    named_at = {version: first_naming(chain, version, budget.named.get(version.digest, ()))
+                for version in versions if not version.refused}
+    start = min((block for block in named_at.values() if block is not None), default=None)
+    for version, block in named_at.items():
         embargo = privacy(version.pack)[1]
-        before = Cycle(cycle.number - (embargo + NOTICE if found and embargo else 0)).opens
-        if vouched(chain, version, [naming for naming in budget.named.get(version.digest, ()) if naming[1] < before]):
+        wait = embargo + NOTICE if embargo and block != start else 0
+        if block is not None and block < Cycle(cycle.number - wait).opens:
             found = version
     known = {version.digest for version in versions}
     return found, [replace(burn, pack_sha256=found.digest) if found and burn.pack_sha256 in known else burn for burn in burns]
 
 
-def vouched(chain, version, namings):
-    """Has a listing named this pack? One for a live subnet has to be named by the subnet's owner of that moment."""
+def first_naming(chain, version, namings):
+    """The block in which a listing first named this pack, or None. The pack of a live subnet has to be named by
+    whoever owned the subnet at that moment."""
     subnet = live_subnet(version.pack)
-    return bool(namings) if subnet is None else any(
-        chain.subnet_owner(subnet, block) == lister for lister, block in sorted(namings))
+    return next((block for block, lister in sorted((block, lister) for lister, block in namings)
+                 if subnet is None or chain.subnet_owner(subnet, block) == lister), None)
 
 
-def on_offer(version, burns, cycle, floor, ledger=()):
-    """(the listings that name this pack, the rules that a miner can win something for in this cycle)."""
+def on_offer(version, burns, block, floor, ledger=()):
+    """(the listings that name this pack, the rules that a miner can win something for with a commitment at a block).
+    `burns` are those that count in its cycle."""
     budget = Budget(burns, ledger, floor)
-    budget.at(cycle.opens)
+    budget.at(block)
     paying = [listing for listing in budget.listings.values()
               if listing.pack_sha256 == version.digest and listing.rule in version.pack.RULES]
     return paying, {rule for rule in version.pack.RULES for listing in paying
-                    if listing.open_at(cycle.opens) and listing.rule in covered_by(version.pack, rule)}
+                    if listing.open_at(block) and listing.rule in covered_by(version.pack, rule)}
 
 
 def opening(chain, cycle, embargo):
@@ -348,7 +351,7 @@ class Validator:
         ledger = read_ledger(chain)
         budget = Budget(burns, ledger, chain.floor)
         budget.at(cycle.opens)
-        paying, attacked = on_offer(version, burns, cycle, chain.floor, ledger)
+        paying, attacked = on_offer(version, burns, cycle.opens, chain.floor, ledger)
         commitments = {key: entry for key, entry in commitments.items() if entry[2] in attacked}
         old = [claim for claim in ledger if claim["pack"] in version.pack.RULES]
         known = knowledge(version.pack, version.digest)

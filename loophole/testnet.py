@@ -30,7 +30,7 @@ from .demo import CLOSED_480P as RULE
 from .live import CYCLE, Cycle, Validator, audit, changes, in_force, named, naming, on_offer, opening, story
 from .localnet_demo import dev_wallet
 from .packs import privacy
-from .private import key_file, read_copy, seal, time_of
+from .private import key_file, owner_copy, read_copy, seal, time_of
 from .subtensor_chain import COST, PRICE, SubtensorChain
 from .validator import _save
 
@@ -262,6 +262,7 @@ class Setup:
                 and chain.query("SubnetOwner", netuid) == self.owner.coldkeypub.ss58_address]
         if ours:
             self.adopt(max(ours, key=lambda netuid: chain.query("NetworkRegisteredAt", netuid)))
+            chain.advance()  # reads the burns of the earlier run
 
     def adopt(self, netuid):
         chain = self.chain
@@ -333,13 +334,14 @@ def show(reports):
 def validate(connect, args, since):
     """Judge, pay, wait for the next cycle. Lost connections are normal over days; the state is on disk.
 
-    Whatever fails after a first good cycle is tried again until somebody stops the command.
+    Whatever fails after a first row is tried again until somebody stops the command.
     """
     worked, wait = False, 30
     while True:
         try:
             chain = connect()
             validator = Validator(chain, args.targets, since)
+            worked = worked or validator.sent  # in an earlier process. Its row is on chain, so giving up would pay it again
             while True:
                 permitted = chain.permitted
                 show(validator.catch_up(submit=permitted))
@@ -365,10 +367,9 @@ def submit(chain, args, wallet):
     """Both halves of a miner's round. The salt is on disk before the digest is on chain, and nothing is stored
     twice, so whoever stops this only has to start it again."""
     key, data = wallet.hotkey.ss58_address, args.file.read_bytes()
-    versions = next((versions for versions in args.targets.values() if args.rule in versions[-1].pack.RULES), None)
-    if versions is None:
-        raise SystemExit(f"validators accept no rule {args.rule!r}. There are "
-                         + ", ".join(rule for versions in args.targets.values() for rule in versions[-1].pack.RULES))
+    rules = {rule: versions for versions in args.targets.values() for version in versions for rule in version.pack.RULES}
+    if (versions := rules.get(args.rule)) is None:
+        raise SystemExit(f"validators accept no rule {args.rule!r}. There are {', '.join(rules)}")
     embargo = privacy(versions[-1].pack)[1]
     most = MAX_SEALED if embargo else MAX_OPEN
     if len(data) > most:
@@ -384,7 +385,7 @@ def submit(chain, args, wallet):
     chain.advance(cycle.opens)
     # Known from the first block of the cycle on. Without this a team could stop paying and still read what comes in.
     version, burns = in_force(chain, versions, cycle)
-    if version is None or args.rule not in on_offer(version, burns, cycle, chain.floor)[1]:
+    if version is None or args.rule not in on_offer(version, burns, cycle.seed, chain.floor)[1]:
         raise SystemExit(f"no listing pays for {args.rule} in cycle {cycle.number}, so nothing was sent")
     path = chain.root / f"{key}-{cycle.number}.json"
     if path.exists():
@@ -407,8 +408,8 @@ def submit(chain, args, wallet):
         raise SystemExit("the commitment did not land in time. Nothing was revealed, so try the next cycle")
     if chain.read_commitment(key, chain.sub.block)[0] >= cycle.seed:
         return print("it is revealed already")
-    if chain.sub.block >= cycle.closes:
-        raise SystemExit("the cycle has closed. Nothing was revealed, so try the next one")
+    if chain.sub.block > cycle.closes - 5:  # what lands too late is public or read by the team, and not paid
+        raise SystemExit(f"the cycle closes at block {cycle.closes}. Nothing was revealed, so try the next one")
     chain.publish(key, seal(privacy(version.pack)[0], salt, data, opening(chain, cycle, embargo)) if embargo else salt + data)
     if chain.extrinsics[-1]["block"] > cycle.closes:
         raise SystemExit("the reveal landed after the cycle had closed")
@@ -417,7 +418,8 @@ def submit(chain, args, wallet):
 def read(chain, args, since):
     """Every finding that nobody but the owner of this key can read yet, and what it earns. For a team.
 
-    It shows what validators will judge later and nothing else. All of it comes from strangers.
+    It shows what validators will judge later, as far as anybody can tell before the locks for the others open.
+    All of it comes from strangers.
     """
     secret, public = key_file(args.team_key) if args.team_key.exists() else (None, None)
     if secret is None:
@@ -430,26 +432,30 @@ def read(chain, args, since):
                 continue
             chain.advance(cycle.seed)
             chain.refresh()  # who was there at that moment. Some may have left since
-            version = in_force(chain, versions, cycle)[0]
+            version, burns = in_force(chain, versions, cycle)
             if version is None or privacy(version.pack)[0] != public:
                 continue
             due = opening(chain, cycle, embargo)
             for key in chain.miners:
-                if finding := sealed_finding(chain, key, cycle, min(cycle.closes, head), due, secret):
-                    rule, file = finding
+                rule, block, file = sealed_finding(chain, key, cycle, min(cycle.closes, head), due, secret, public)
+                if file is not None and rule in on_offer(version, burns, block, chain.floor)[1]:
                     print(f"{key}  cycle {cycle.number}  {rule}  {worth(chain, version, f'{name}-{cycle.number}', rule, file)}\n"
                           f"  {ascii(file.decode('utf-8', 'replace').strip())[1:-1]}\n  everybody else can read it from "
                           f"{datetime.fromtimestamp(time_of(due) / 1000, UTC):%Y-%m-%d %H:%M} UTC on")
 
 
-def sealed_finding(chain, key, cycle, until, due, secret):
-    """(rule, file) that this miner sent to the owner of the key in a cycle, if it will count, otherwise None."""
+def sealed_finding(chain, key, cycle, until, due, secret, public):
+    """(rule, block of the commitment, file) that this miner sent to the owner of the key in a cycle. Without a file
+    if validators will not count it."""
+    nothing = None, None, None
     stored, promised = chain.read_lock(key, until), chain.read_commitment(key, cycle.seed - 1)
     if not stored or stored[1].round != due or not promised or promised[0] < cycle.opens:
-        return None
-    digest, rule = named(bytes.fromhex(promised[1])) or (None, None)
-    salt, file = read_copy(secret, stored[1].copy) or (bytes(SALT_BYTES), b"")
-    return (rule, file) if digest == commitment(key, salt, file) else None
+        return nothing
+    if not (names := named(bytes.fromhex(promised[1]))) or not (opened := read_copy(secret, stored[1].copy)):
+        return nothing
+    if names[0] != commitment(key, *opened) or owner_copy(public, *opened) != stored[1].copy:
+        return nothing
+    return names[1], promised[0], opened[1]
 
 
 def worth(chain, version, round_id, rule, file):
@@ -580,7 +586,7 @@ def main(argv=None):
         return up(chain, setup)
     if chain.netuid is None:
         setup.find()
-    if chain.netuid is not None:
+    else:
         chain.advance()
     return int(not plan(chain, setup))
 

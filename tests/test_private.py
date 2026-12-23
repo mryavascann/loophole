@@ -268,6 +268,19 @@ class Strategy(Strategy):
         self.run_until(watcher, Cycle(counts + 1 + EMBARGO + NOTICE + EMBARGO))
         self.assertEqual({key for key, rao in self.awards(watcher).items() if rao}, {"ann"})
 
+    def test_a_stranger_cannot_bring_an_older_pack_back(self):
+        """The team listed its second pack from the start. Then somebody pays for a listing that names the first."""
+        versions = self.targets["bitmind"][:2]
+        self.targets = {"bitmind": versions}
+        self.list(100, self.any_frame)
+        self.list(Cycle(2).opens + 5, self.draft, lister="stranger")
+        self.history.play("ann", Cycle(3), SQUARE)
+        watcher = self.validator("watcher")
+        self.run_until(watcher, Cycle(12))
+        self.assertGreater(self.awards(watcher)["ann"], 0)
+        self.assertEqual([in_force(watcher.chain, versions, Cycle(number))[0] for number in range(12)],
+                         [None] + [versions[1]] * 11)
+
     def test_a_refused_pack_costs_no_miner_a_reward(self):
         """While the pack waited, the listing that names it paid for the one before. That must stay so."""
         private = variant(taoshi, self.root / "packs" / "good", f"\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n")
