@@ -30,6 +30,14 @@ def pack_hash(rule):
     return known
 
 
+def is_move(data):
+    """A JSON object may be a move this pack does not know yet. Everything else is junk."""
+    try:
+        return isinstance(move := json.loads(data.decode("utf-8")), dict) and bool(move)
+    except REFUSED:
+        return False
+
+
 class Attribution:
     """Decide which flaws each claim shows, and give every flaw to the first claim that showed it.
 
@@ -41,6 +49,9 @@ class Attribution:
     A claim is judged on the latest version of the rule that it still beats. If that version has
     no fix yet, nobody can tell two flaws apart: the first claim holds it and later ones wait.
     When the pack changes, all recorded claims are judged again, in order, on their own worlds.
+
+    A move the pack cannot read is recorded too, as the text the miner sent. The team learns from it
+    what its pack leaves out. Once a pack reads the move, it is judged like every other claim.
     """
 
     def __init__(self, target, worlds, ledger, knowledge):
@@ -88,14 +99,18 @@ class Attribution:
             return 0.0  # the updated pack no longer reads this file
 
     def _judge_again(self, claim):
-        data, worlds = json.dumps(claim["strategy"]), (claim["round_id"], claim["block_hash"])
+        data, worlds = claim.get("unread") or json.dumps(claim["strategy"]), (claim["round_id"], claim["block_hash"])
         claim["judged_with"] = self.knowledge
         try:
+            if "unread" in claim:
+                claim["strategy"] = asdict(self.target.Strategy.parse(data.encode()))
+                data = json.dumps(claim["strategy"])
             gains = self._gains(data, worlds, claim["pack"])
             claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN]
             claim["holds"] = self._first(data, worlds, gains)
+            claim.pop("unread", None)
         except REFUSED:
-            return  # Not readable any more. It keeps what it had, and stops nobody.
+            return  # Not readable now. It keeps what it had, and stops nobody.
         if claim["awards"] and not claim["shows"]:
             # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw.
             claim["holds"] = [max(gains, key=gains.get)]
@@ -104,6 +119,14 @@ class Attribution:
         self.claims.append(claim)
         for flaw in claim["holds"]:
             self.held.setdefault(tuple(flaw), claim)
+
+    def keep_unread(self, entry, data):
+        """Give a move the pack cannot read its place in the order. One per hotkey, so places cost registrations."""
+        if any("unread" in claim and claim["hotkey"] == entry["hotkey"] for claim in self.claims):
+            return "rejected", "this hotkey already has a file the pack cannot read"
+        entry.update(judged_with=self.knowledge, unread=data.decode("utf-8"), shows=[], holds=[])
+        self._record(entry)
+        return "unread", "the pack cannot read this move yet, kept until the pack changes"
 
     def claim(self, entry):
         """Judge a new claim and record it if it holds a flaw or has to wait. Returns (decision, reason)."""
@@ -248,8 +271,21 @@ class Round:
             if not funded:
                 row["reason"] = "no funded listing for this rule and pack when it was committed"
                 continue
+            entry = {"round_id": self.round_id, "block_hash": chain.block_hash, "pack": self.pack,
+                     "listings": [listing.id for listing in funded], "awards": []}
             try:
                 strategy = target.Strategy.parse(data)
+            except REFUSED:
+                row["reason"] = "invalid strategy"
+                if is_move(data):
+                    entry = {**row, **entry}
+                    row["decision"], row["reason"] = flaws.keep_unread(entry, data)
+                    entry.update(decision=row["decision"], reason=row["reason"])
+                    if row["decision"] == "unread":
+                        row["unread"] = entry["unread"]
+                        ledger.append(entry)
+                continue
+            try:
                 result = runner.evaluate(strategy)
             except REFUSED:
                 # One bad file must never stop the round for everybody else.
@@ -260,8 +296,7 @@ class Round:
             if result.lower_bound < MIN_GAIN:
                 row["reason"] = f"no real gain: lower bound below {MIN_GAIN}"
                 continue
-            entry = {**row, "round_id": self.round_id, "block_hash": chain.block_hash, "pack": self.pack,
-                     "listings": [listing.id for listing in funded], "awards": []}
+            entry = {**row, **entry}
             decision, reason = flaws.claim(entry)
             entry.update(decision=decision, reason=reason)
             if decision in ("accepted", "pending"):

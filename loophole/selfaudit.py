@@ -12,10 +12,13 @@ import json
 from pathlib import Path
 import secrets
 from tempfile import TemporaryDirectory
+from types import ModuleType
 
 from .budget import ALPHA, TAO
 from .chain import SALT_BYTES, Chain, commitment
-from .validator import FINGERPRINTS, PACKS, Round, open_listing
+from .demo import ANY_FRAME, CLOSED_480P, FIRST_DRAFT, holding
+from .packs import variant
+from .validator import FINGERPRINTS, PACKS, Round, open_listing, read_ledger
 from targets.bitmind_sn34 import pack as bitmind
 
 # A real flaw its owners closed long ago, so only our own mechanism is under test.
@@ -79,8 +82,8 @@ AT_CHECKPOINT_2 = 9  # the first nine scenarios were submitted there
 LISTED = "team", 15  # the listing that pays, opened before the first round
 
 
-def scenarios():
-    """(title, rounds, rule). A round is a list of entries, or (rule, versions the pack knows, entries)."""
+def scenarios(draft, any_frame):
+    """(title, rounds, rule). A round is a list of entries, or (rule, a pack or the versions it knows, entries)."""
     finding = FINDING.read_bytes()
     honest = same("finder", finding)
     tweaks = [plan(f"v{h}", *[(w, h)] * 3) for w, h in ((656, 624), (624, 656), (648, 632), (632, 648))]
@@ -119,31 +122,45 @@ def scenarios():
     yield ("List a rule again to be paid for an old flaw",
            [[honest], [("player", 15), same("player-1", tweaks[1])]], RULE)
 
+    # A move that the team's pack cannot read yet. The team names the next pack with a burn of 1 TAO.
+    yield ("Copy a move the pack cannot read, commit first later",
+           [(CLOSED_480P, draft, [honest]),
+            (CLOSED_480P, any_frame, [("team", 1), same("player-1", tweaks[1]), same("finder-2", finding)])], CLOSED_480P)
+    guesses = [json.dumps({"name": "mine", "deliver": guess}).encode() for guess in
+               ({"720p": [640, 640]}, {"any": "square"}, dict.fromkeys(("480p", "720p", "1080p"), "640x640"))]
+    yield ("Reserve a place with vague files, 3 hotkeys",
+           [(CLOSED_480P, draft, [*(same(f"player-{i}", data) for i, data in enumerate(guesses)), honest]),
+            (CLOSED_480P, any_frame, [("team", 1), same("finder-2", finding)])], CLOSED_480P)
+
 
 def run():
-    rows = []
-    for title, rounds, rule in scenarios():
-        with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
-            chain, players = Chain(folder), []
-            for i, entries in enumerate(rounds):
-                target = PACKS[rule]
-                on, known, entries = entries if isinstance(entries, tuple) else (rule, target.RULES, entries)
-                if not i and all(len(entry) == 4 for entry in entries):
-                    entries = [LISTED, *entries]
-                with versions(target, dict(known)):
-                    report = play(chain, f"r{i}", entries, on)
-                players += [f for f in report["findings"] if f["hotkey"].startswith("player")]
-        won = sum(award["rao"] for f in players for award in f["awards"])
-        rows.append({"attempt": title, "share": won / sum(burn.alpha for burn in chain.burns),
-                     "reasons": sorted({f["reason"] for f in players})})
-    return rows
+    with TemporaryDirectory() as folder:
+        packs = [variant(bitmind, Path(folder) / name, text) for name, text in
+                 (("audit_draft", FIRST_DRAFT), ("audit_any_frame", ANY_FRAME))]
+        return [attempt(*scenario) for scenario in scenarios(*packs)]
+
+
+def attempt(title, rounds, rule):
+    with TemporaryDirectory() as folder, redirect_stdout(io.StringIO()):
+        chain, players = Chain(folder), []
+        for i, entries in enumerate(rounds):
+            on, known, entries = entries if isinstance(entries, tuple) else (rule, PACKS[rule].RULES, entries)
+            if not i and all(len(entry) == 4 for entry in entries):
+                entries = [LISTED, *entries]
+            with holding(known) if isinstance(known, ModuleType) else versions(PACKS[rule], dict(known)):
+                report = play(chain, f"r{i}", entries, on)
+            players += [f for f in report["findings"] if f["hotkey"].startswith("player")]
+        ledger = read_ledger(chain)
+    won = sum(award["rao"] for claim in ledger if claim["hotkey"].startswith("player") for award in claim["awards"])
+    return {"attempt": title, "share": won / sum(burn.alpha for burn in chain.burns),
+            "reasons": sorted({f["reason"] for f in players})}
 
 
 def main():
     rows = run()
-    print(f"{'Attempt':<47} {'share':>6}  verdict")
+    print(f"{'Attempt':<52} {'share':>6}  verdict")
     for row in rows:
-        print(f"{row['attempt']:<47} {row['share']:>6.0%}  {'; '.join(row['reasons'])}")
+        print(f"{row['attempt']:<52} {row['share']:>6.0%}  {'; '.join(row['reasons'])}")
     held = sum(row["share"] == 0 for row in rows)
     print(f"{held} of {len(rows)} attempts earned nothing. The first {AT_CHECKPOINT_2} are from Checkpoint 2.")
 

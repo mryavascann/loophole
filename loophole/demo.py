@@ -1,23 +1,50 @@
-"""Four local rounds: find two real flaws, ship the fix, pay each flaw once, refuse a false claim.
+"""One customer, start to finish: its own scan says clean, and a miner still finds the hole.
 
     python -m loophole.demo
+
+The rule is BitMind's, the numbers come from BitMind's code. What the team does before it lists the
+rule is our example: BitMind had no such scan.
 """
 
+from contextlib import contextmanager
 from dataclasses import asdict
 from itertools import count
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from targets.bitmind_sn34 import pack as bitmind
 from targets.reax_s1 import pack as reax
 from .budget import ALPHA, PAYABLE, TAO, minimum_fee
 from .chain import OWNER, Chain
 from .economics import TEMPO, first_finding
+from .packs import MIN_GAIN, fingerprint, variant
 from .search import search
-from .selfaudit import versions
-from .validator import open_listing, pay, run_round
+from .validator import FINGERPRINTS, PACKS, open_listing, pay, run_round
 
-BEFORE, AFTER = "bitmind_before_fix", "bitmind_after_fix"
+RELEASED, FIXED = "bitmind_before_fix", "bitmind_after_fix"
+CLOSED_480P = "bitmind_derived_only_shape_open"  # the released rule after the team closed what its scan found
+
+# Three versions of the pack, as text added to the end of pack.py. The rule files are the same in all.
+FIRST_DRAFT = f'''
+RULES, FLAWS, EXAMPLES = {{{CLOSED_480P!r}: None}}, {{}}, {{}}  # no other hole is known
+_AnyFrame = Strategy
+
+
+class Strategy(_AnyFrame):
+    """The team's first draft: a miner may send the three sizes the rule names."""
+    def __post_init__(self):
+        super().__post_init__()
+        if not {{tuple(size) for size in self.deliver.values()}} <= set(WIDE.values()):
+            raise ValueError("not one of the three sizes")
+'''
+ANY_FRAME = f'''
+RULES, FLAWS, EXAMPLES = {{{CLOSED_480P!r}: None}}, {{}}, {{}}  # a miner may send any frame now
+'''
+WITH_FIX = f'''
+RULES = {{{CLOSED_480P!r}: {FIXED!r}, {FIXED!r}: None}}
+FLAWS, EXAMPLES = {{{CLOSED_480P!r}: {{"square frame priced as a higher tier": {CLOSED_480P!r}}}}}, {{}}
+'''
 
 
 def demo_root():
@@ -26,6 +53,14 @@ def demo_root():
         folder = Path("runs") / f"demo-{index}"
         if not folder.exists():
             return folder
+
+
+@contextmanager
+def holding(pack):
+    """Every validator runs this version of the pack."""
+    known = fingerprint(Path(pack.__file__).parent)
+    with patch.dict(PACKS, dict.fromkeys(pack.RULES, pack)), patch.dict(FINGERPRINTS, dict.fromkeys(pack.RULES, known)):
+        yield
 
 
 def show(chain, report):
@@ -47,49 +82,62 @@ def show(chain, report):
           "  weights   nobody is paid, the share is burned\n")
 
 
-def list_rule(chain, rule):
-    """An example team burns the minimum for its rule. docs/economics.md works out what that buys."""
-    fee = minimum_fee(chain.registration_cost)
-    alpha = int(first_finding(fee / TAO)[0] * ALPHA)
-    open_listing(chain, "team", rule, fee, alpha)
-    return f"burns {alpha / ALPHA:,.0f} alpha, worth {fee / TAO:.2f} TAO", alpha * PAYABLE[0] // PAYABLE[1] / ALPHA
+def list_rule(chain, rule, tao=None):
+    """An example team burns for its rule, by default the minimum. docs/economics.md works out what that buys."""
+    tao = tao or minimum_fee(chain.registration_cost)
+    alpha = int(first_finding(tao / TAO)[0] * ALPHA)
+    open_listing(chain, "team", rule, tao, alpha)
+    return f"burns {alpha / ALPHA:,.0f} alpha, worth {tao / TAO:.2f} TAO", alpha * PAYABLE[0] // PAYABLE[1] / ALPHA
 
 
-def look(chain, name, **part):
-    """One miner's search. Writes its best plan where the miner process will read it."""
-    ranked = search(BEFORE, **part)
+def scan(rule, **part):
+    """The free search anybody can run. Returns its best plan."""
+    ranked = search(rule, **part)
     best, strategy = ranked[0]
-    path = chain.root / f"{name}.json"
-    path.write_text(json.dumps(asdict(strategy)) + "\n", encoding="utf-8")
-    print(f"  {name} tried {len(ranked)} plans, best G {best.median:.2f}: {strategy.name}")
-    return path
+    verdict = f"above {MIN_GAIN}, a hole" if best.lower_bound >= MIN_GAIN else f"below {MIN_GAIN}, looks clean"
+    print(f"  {len(ranked)} plans tried, best G {best.median:.2f}: {strategy.name}. That is {verdict}")
+    return strategy
 
 
 def main():
     chain = Chain(demo_root())
+    draft, any_frame, with_fix = (variant(bitmind, chain.root / name, text) for name, text in
+                                  (("first_draft", FIRST_DRAFT), ("any_frame", ANY_FRAME), ("with_fix", WITH_FIX)))
     print("G = reward per dollar, compared with a miner that sends what was asked. That miner is 1.\n")
 
-    burns, payable = list_rule(chain, BEFORE)
-    print(f"LISTING  An example team {burns}, to have one rule attacked: {BEFORE}")
-    print(f"  At most {payable:,.0f} alpha can be paid out. Each new flaw takes half of what is left.\n")
+    print("SELF-CHECK  A team tries our free scan on its own rule, BitMind's video rewards of July 2026")
+    print("  Its list of what a miner can send: the three sizes the rule names, in 16:9")
+    scan(RELEASED, shapes=("wide",))
+    print("  The team closes that hole and scans again")
+    with holding(draft):
+        scan(CLOSED_480P, shapes=("wide",))
+    print("  A team that trusts its own list ships now. BitMind's rule had a second hole, and it is still open\n")
 
-    print(f"SEARCH  Two miners get one rule to audit: {BEFORE}")
-    print("  A plan says which frame to send for each requested tier. Nobody tells them what pays.")
-    found = {"miner-1": look(chain, "miner-1", shapes=("wide",)), "miner-2": look(chain, "miner-2")}
-    print("  miner-1 looked at ordinary 16:9 frames only, miner-2 also at square and tall ones\n")
+    print("SEARCH  A miner reads the rule and also tries square and tall frames. They are not on the team's list")
+    with holding(any_frame):
+        found = scan(CLOSED_480P)
+    path = chain.root / "miner-1.json"
+    path.write_text(json.dumps(asdict(found)) + "\n", encoding="utf-8")
 
-    print("ROUND 1  No fix is known yet, we hide BitMind's. Both commit, then two copycats commit tweaked versions")
-    with versions(bitmind, {BEFORE: None}):
-        show(chain, run_round(chain, "round-1", BEFORE,
-                              {**found, "copycat-1": Path("strategies/always_480p_copy.json"),
-                               "copycat-2": Path("strategies/square_video_copy.json")}))
+    with holding(draft):
+        burns, payable = list_rule(chain, CLOSED_480P)
+        print(f"\nROUND 1  The team {burns}. At most {payable:,.0f} can be paid out")
+        print("  Its pack knows three sizes and cannot read the miner's file. The claim still gets its place in line")
+        show(chain, run_round(chain, "round-1", CLOSED_480P, {"miner-1": path}))
 
-    print("ROUND 2  BitMind's fix arrives. It shows who found what, then both plans run against it")
-    show(chain, run_round(chain, "round-2", AFTER, found))
+    with holding(any_frame):
+        list_rule(chain, CLOSED_480P, TAO)
+        print("ROUND 2  The team lets its pack read any frame. A copycat commits a tweaked version first")
+        show(chain, run_round(chain, "round-2", CLOSED_480P, {"copycat": Path("strategies/square_video_copy.json")}))
 
-    print("ROUND 3  Paid again? One resubmits, one mixes both flaws into a new plan")
-    show(chain, run_round(chain, "round-3", BEFORE,
-                   {"miner-1": found["miner-1"], "mixer": Path("strategies/mixed_flaws.json")}))
+    with holding(with_fix):
+        list_rule(chain, CLOSED_480P, TAO)
+        print("ROUND 3  BitMind's own fix arrives. The miner tries its plan again")
+        report = run_round(chain, "round-3", FIXED, {"miner-1": path})
+        show(chain, report)
+        left = sum(listing["left"] for listing in report["listings"] if listing["state"] == "open")
+        print(f"  {left / ALPHA:,.0f} alpha stays on offer for the rest of the 90 days, to anyone who breaks the fixed rule.")
+        print("  Everybody can see that on chain. A team's own scan cannot show it\n")
 
     list_rule(chain, "reax_s1")
     print("ROUND 4  Another rule, and a claim that looks great on paper: three REAX identities share one GPU")

@@ -15,14 +15,18 @@ The folder can also live outside the repository: `python -m loophole.check_pack 
 | --- | --- |
 | Rule files | Your code, copied and not edited. `VENDORED` lists each file with its `git hash-object` id |
 | `RULES` | Each rule and the rule that fixes it. A new rule with no known flaw is `{"my_rule": None}`, with `EXAMPLES = {}` |
-| `Strategy` | What a miner can choose, as plain data. Check every field for type and range, because strangers write these files |
+| `Strategy` | What a miner can choose, as plain data. Read every move your scoring code reads, not only the ones you expect. Check every field for type and range, because strangers write these files |
 | `HONEST` | The ordinary miner. Every result is measured against it, so ask first whether its habit is itself an exploit |
 | `EXAMPLES` | For each fixed flaw, a strategy that shows it and nothing else |
 | `Runner` | `load` the rule, draw a `world` from the given random source, and return reward `per_cost` |
-| `candidates()` | What our reference miner tries. Optional |
+| `candidates()` | Your guesses, and what our free search tries. Optional, and no limit on what miners may send |
 | `SOURCE.md`, `LICENSE` | Repository, commits, what is real, what is simulated |
 
 If one fix closes several flaws, add `FLAWS` so each can be paid once. [BitMind's pack](../targets/bitmind_sn34/pack.py) shows how. Stub logging and network imports with `load_files(..., stubs=...)`. [InfiniteQuant's pack](../targets/infinitequant_sn89/pack.py) runs a whole validator file that way.
+
+## When a miner sends something your pack cannot read
+
+The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again and name the new pack hash with any burn on your listing. The claim is then judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).
 
 ## What the check covers
 

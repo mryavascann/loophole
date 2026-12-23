@@ -1,6 +1,6 @@
 """Render the demo video from the saved output of a real run.
 
-    python -m loophole.demo
+    python -m loophole.demo      (as it was at Checkpoint 2, commit d0e3963)
     python scripts/video/render.py runs/demo-1 docs/media/loophole-cp2.mp4
 
 Every number on screen comes from the saved run or a fresh call to the same functions. Captions are burned in and also

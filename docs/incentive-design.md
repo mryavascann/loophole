@@ -1,6 +1,6 @@
 # Incentive design and threat model
 
-Loophole's commodity is a **verified, reproducible counterexample to a reward rule**: a strategy that earns more per unit of cost than ordinary work, demonstrated on the target subnet's own scoring code. Miners search what the target's pack lets a miner do. A behaviour the pack does not describe cannot be submitted.
+Loophole's commodity is a **verified, reproducible counterexample to a reward rule**: a strategy that earns more per unit of cost than ordinary work, demonstrated on the target subnet's own scoring code. Miners search what the target's pack lets a miner do. A move the pack cannot read yet [keeps its place](#moves-the-pack-cannot-read-yet) until a later version reads it.
 
 ## One round
 
@@ -45,6 +45,18 @@ Example on BitMind's released rule, with the fix hidden at first. A square-frame
 
 **What a team can do with it.** A team that never publishes a fix, or registers one fix for two flaws, leaves the second finder unpaid. It gets no alpha back for that. A waiting claim has no deadline. If the listing expired in the meantime, it still pays the claims made in time.
 
+### Moves the pack cannot read yet
+
+A team writes its first pack from what it can think of. The hole may sit in a move that pack has no words for: in the demo, a 640x640 frame when the pack knows three sizes. Refusing that file would reward only what the team already knew.
+
+1. A revealed file that the pack refuses, but that is a JSON object within the size limit, is recorded exactly as the miner sent it. Nothing is replayed and nothing is paid yet.
+2. The revealed file is public, so the team sees what its pack leaves out. It extends the pack and names the new hash with any burn on its listing.
+3. Before validators judge anything new, they read the recorded files again, in commit order and on their own blocks. A file that the pack now reads is an ordinary claim: it is paid if it shows a flaw nobody before it showed, and a copy committed later gets nothing.
+
+**The work is bounded here too.** A hotkey can hold one unread file per rule, and a file is at most 4,096 bytes. Reading them again happens only when the pack changes.
+
+**What a team can do with it.** It can leave the pack as it is, or read the move only in a format that differs from the recorded file. Then the finder is not paid. The team gets no alpha back for that, and the file stays public next to the pack that ignores it. A miner lowers this risk by using the field names of the target's own code.
+
 ### Why this rule
 
 The obvious rule is to call two strategies the same if the same fixes close them. BitMind shows why that fails. Sending 480p for everything is closed by the second fix alone. Square frames for 720p requests are closed by the first alone. Square frames for everything need both, so a mix of two paid flaws would look like a third finding and be paid again.
@@ -68,7 +80,7 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 
 ## Attacks on Loophole itself
 
-`python -m loophole.selfaudit` plays 14 of these against the real round code. It had 9 at Checkpoint 2, the first nine rows. The tests fail if any of them earns anything. Attacks on the money itself, including the ones that work, are in [economics](economics.md#what-we-tried-against-it).
+`python -m loophole.selfaudit` plays 16 of these against the real round code. It had 9 at Checkpoint 2, the first nine rows. The tests fail if any of them earns anything. Attacks on the money itself, including the ones that work, are in [economics](economics.md#what-we-tried-against-it).
 
 | Attempt | Why it earns nothing | Checked by |
 | --- | --- | --- |
@@ -86,6 +98,9 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Open a listing below the minimum fee and claim from it | It opens nothing | self-audit |
 | Commit first, then open or raise the listing | Only burns in an earlier block than the commitment count | self-audit |
 | List a rule again to be paid for an old flaw | The ledger does not start over with a new listing | self-audit |
+| Copy a move the pack cannot read yet, and commit first once it can | Unread files are settled first, in their old order | self-audit |
+| Reserve a place with vague files before anybody knows the move | A file is judged as it was sent, and one the pack never reads earns nothing | self-audit |
+| Fill the ledger with unread files | One per hotkey and rule, so each costs a registration. Junk that is not a JSON object is not kept | open-move tests |
 | Send a slightly better copy of a waiting claim | The score does not decide, the commit order does | waiting-claim tests |
 | Resubmit a borderline plan until a lucky block shows a second flaw | The paid original is replayed on the same block and must be beaten | root-cause tests |
 | Tune the strategy to the test worlds | Seeds come from a block mined after commitments close | protocol tests |

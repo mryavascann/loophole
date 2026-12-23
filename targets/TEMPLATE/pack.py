@@ -30,7 +30,7 @@ SOLVE_COST, SEND_COST = 1.0, 0.02
 
 @dataclass(frozen=True)
 class Strategy(JsonStrategy):
-    """REPLACE THIS with what a miner can choose. It is read from a stranger's file: refuse the rest."""
+    """REPLACE THIS with every move the rule's code reads, not only those you expect. A stranger writes the file."""
     name: str
     solve: int
     copies: int
@@ -51,7 +51,7 @@ EXAMPLES = {"example_before_fix": [Strategy("send everything three times", QUEST
 
 
 def candidates():
-    """What the reference miner tries. Do not mark which one pays."""
+    """Your guesses, for the free search. Miners may send anything Strategy reads. Do not mark which one pays."""
     for solve, copies in product((50, 75, 100), (1, 2, 3)):
         yield Strategy(f"solve {solve}, send {copies}x", solve, copies)
 

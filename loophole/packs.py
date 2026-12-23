@@ -6,6 +6,7 @@ Every folder targets/<name>/ with a pack.py is a target. Nothing else has to be 
 from hashlib import sha256
 from importlib import import_module
 from pathlib import Path
+import shutil
 import sys
 from types import ModuleType
 
@@ -31,12 +32,21 @@ def load(folder):
     if not folder.name.isidentifier():
         raise ValueError(f"folder name {folder.name!r} must be letters, digits and underscores")
     package = f"targets.{folder.name}"
-    if folder.parent != TARGETS and package not in sys.modules:
+    if folder.parent != TARGETS and getattr(sys.modules.get(package), "__path__", None) != [str(folder)]:
         if (TARGETS / folder.name).exists():
             raise ValueError(f"targets/{folder.name} already exists, rename the folder")
+        sys.modules.pop(f"{package}.pack", None)  # another folder of this name was loaded before
         sys.modules[package] = ModuleType(package)
         sys.modules[package].__path__ = [str(folder)]
     return import_module(f"{package}.pack")
+
+
+def variant(pack, folder, text):
+    """Another version of a pack: a copy with `text` added to pack.py. Its files differ, so its hash does too."""
+    shutil.copytree(Path(pack.__file__).parent, folder, ignore=shutil.ignore_patterns("__pycache__"))
+    with (Path(folder) / "pack.py").open("a", encoding="utf-8", newline="\n") as file:
+        file.write("\n" + text)
+    return load(folder)
 
 
 def index(packs):

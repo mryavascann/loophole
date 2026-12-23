@@ -21,20 +21,19 @@ python -m loophole.demo
 - **Square frames.** The rule read the resolution from the frame's shorter side. A 640x640 video has the pixels and the cost of 480p, but it was paid as 720p. The top two miner groups were sending only square video.
 - **The cheapest tier.** Sending 480p to every challenge earned the most per dollar. 99% of the top groups' videos ignored requests for 720p and 1080p.
 
-The demo plays it as a new customer would: one listing, two of our own example miners, and no known fix yet. A miner chooses which frame it sends for each requested resolution, and nobody tells it what pays.
+The demo plays it as a new customer would. The team first runs our free search on its own rule and closes what it finds. Then it lists the rule, and a miner finds what is left. The rule and the numbers are BitMind's, the team's first scan is our example.
 
 **G** is reward per dollar, compared with a miner that sends what each challenge asks for in ordinary 16:9 video. That miner is 1, and a claim is paid only from 1.2 up. Every run uses fresh random blocks, so the numbers move a little.
 
 | Step | What happens | G | Paid |
 | --- | --- | ---: | --- |
-| Search | Miner 1 tries 27 plans with ordinary frames and picks 480p for everything | 2.0 | not yet |
-| | Miner 2 tries 729 plans with more shapes and picks 640x640 | 3.6 | not yet |
-| Round 1 | Validator replays miner 1 on the released BitMind code | **2.0** | 1,455 alpha, first finding |
-| | Validator replays miner 2 | **3.6** | recorded, waits for the fix |
-| | Two copycats commit tweaked versions right after | 2.0 and 3.6 | 0, recorded behind them |
-| Round 2 | BitMind's fix arrives and shows that miner 2 found a different flaw | | 727 alpha to miner 2 |
-| | Both plans on the fixed code | **1.16** | 0, below the line |
-| Round 3 | Miner 1 resubmits, and someone mixes both flaws into a new plan | 2.0 and 2.8 | 0, both flaws are in the ledger |
+| Self-check | The team tries the three 16:9 sizes its rule names, 27 plans. Sending 480p for everything pays best | **2.0** | nothing to pay, it closes this hole itself |
+| | The same 27 plans on the corrected rule | 1.15 | looks clean |
+| Search | A miner also tries square and tall frames, 729 plans, and picks 640x640 | **2.9** | not yet |
+| Round 1 | The team's pack knows three sizes and cannot read a 640x640 file | | recorded, the claim keeps its place in line |
+| Round 2 | The team lets its pack read any frame, and validators replay the miner's claim first | **2.9** | 1,561 alpha to the miner |
+| | A copycat commits a tweaked version | 2.9 | 0, recorded behind the miner |
+| Round 3 | BitMind's own fix arrives, and the miner tries again | **1.15** | 0, and 1,774 alpha stays on offer |
 | Round 4 | A false claim: three REAX (SN92) identities share one GPU. A simplified model says 2.7 | **0.9** | 0, rejected |
 
 Round 4 matters as much as round 1. REAX pays each identity in proportion to its measured speed. Three identities on one GPU each reach about a third of it, so REAX's own pay formula leaves nothing to gain and the claim is not paid.
@@ -43,7 +42,13 @@ Round 4 matters as much as round 1. REAX pays each identity in proportion to its
 
 Subnet teams about to launch or change a reward rule. In July BitMind had to change a new reward rule two days after releasing it, because its top two miner groups were already sending only square video, with real emissions at stake. We opened the scoring code of 15 random subnets, and 10 already carried their own anti-gaming measures.
 
-**Why a subnet and not a tool.** A tool that replays a list of attacks stops at what its author thought of. Loophole pays an open field of miners for the one nobody listed, among everything the target pack lets a miner do, and any validator can check a claim by running it.
+## Why not just run the tool yourself?
+
+Do, it is free and runs on your machine. In the demo it finds a 2.0x hole in seconds. A listing buys what your own scan cannot give you:
+
+- **Moves you did not list.** A search tries what its author wrote down, and the demo's team wrote down three sizes. Miners are paid for the move that is not on your list. If your pack cannot even read it, the claim is recorded in order and paid once the pack can.
+- **A price on every hole that is left.** The rest of the budget stays on offer for 90 days, to anyone.
+- **Proof for other people.** Your burn and its date are on chain, and anyone can recompute how much of it nobody has claimed. For your own scan, miners and stakers only have your word.
 
 | Alternative | How Loophole differs |
 | --- | --- |
@@ -71,6 +76,7 @@ The rounds pay with this rule, and `python -m loophole.economics` simulates it o
 - **Strategies are data, not code.** A validator never executes anything a miner wrote.
 - **The test worlds do not exist until commitments close.** They come from a later block's hash.
 - **One root cause is paid once.** Each known flaw goes to the first strategy that still earns when only that flaw is left open. Tweaking a paid strategy or mixing paid flaws shows nothing new. While no fix exists, the first finding is paid and later ones are recorded. The fix then settles them in the order they were committed, so a copycat who waits for it gets nothing.
+- **A move your pack cannot read is not lost.** It is recorded as the miner sent it, and judged in the same order when a later pack reads it.
 - **An empty round pays nobody.** The weight goes to the subnet owner's slot, and Bittensor burns what lands there.
 
 ## We attack our own rule too
@@ -79,7 +85,7 @@ The rounds pay with this rule, and `python -m loophole.economics` simulates it o
 python -m loophole.selfaudit
 ```
 
-Fourteen ways to earn from Loophole without finding anything new (nine at Checkpoint 2): renamed copies, tweaked copies from four hotkeys, resubmission, a stolen commitment, a late file swap, silent commits, two paid flaws mixed into new plans, ordinary work posing as a finding, claims that hold only in a simplified model, copying a claim that waits for a fix, reselling a flaw on a half-fixed version, and three listing tricks. All fourteen earn 0, and the tests fail if one ever does not. The [threat model](docs/incentive-design.md) covers more, including attacks that still work.
+Sixteen ways to earn from Loophole without finding anything new (nine at Checkpoint 2): renamed copies, tweaked copies from four hotkeys, resubmission, a stolen commitment, a late file swap, silent commits, two paid flaws mixed into new plans, ordinary work posing as a finding, claims that hold only in a simplified model, copying a claim that waits for a fix, reselling a flaw on a half-fixed version, three listing tricks, copying a move the pack cannot read yet, and reserving a place with vague files. All sixteen earn 0, and the tests fail if one ever does not. The [threat model](docs/incentive-design.md) covers more, including attacks that still work.
 
 ## Run your own search
 
@@ -89,7 +95,7 @@ python -m loophole.search bitmind_after_fix
 python -m unittest
 ```
 
-The first command lists what pays, both flaws included, and writes the best plan. The second finds nothing above 1.2. BitMind's target is small on purpose, so you can check every answer by hand.
+The first command lists what pays on the released rule and writes the best plan: square frames for everything earn about 3.6, 480p for everything about 2.0. The second finds nothing above 1.2. BitMind's target is small on purpose, so you can check every answer by hand.
 
 **A rule too large to list.** In April 2024 Taoshi (SN8) [patched a fee loophole](https://github.com/taoshidev/vanta-network/commit/6a88e8ca502eaf6cf6ff59a75d4fa79bd3dbe4dc) in its trading rule: the fee followed the last leverage before the close, so shrinking a position a minute earlier avoided almost all of it. A strategy there is a schedule of up to six orders, so there are 2.5 × 10^29 of them. Checking one takes under 0.2 s.
 
