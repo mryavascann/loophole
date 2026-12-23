@@ -188,8 +188,9 @@ class Attribution:
         claim["holds"] = self._first(data, worlds, gains)[:1 if settled else None] if gains and not claim["waits"] else []
         claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN] or claim["holds"]
         claim.pop("unread", None)
-        if claim["awards"] and not claim["shows"]:
-            # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw.
+        if claim["awards"] and not claim["shows"] and self._earns(data, worlds, claim["pack"]) >= MIN_GAIN:
+            # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw. A file that
+            # does not beat the rule holds none: a pack that was refused since then paid for it by mistake.
             claim["holds"] = [max(gains, key=gains.get)]
 
     def _record(self, claim):
@@ -264,9 +265,10 @@ def _save(path, data):
             time.sleep(wait)
 
 
-def knowledge(target, pack_sha256):
-    """What decides whether old claims need a new look: the pack, and the fixes it names."""
-    return sha256(repr((pack_sha256, target.RULES, getattr(target, "FLAWS", {}))).encode()).hexdigest()
+def knowledge(target, pack_sha256, earlier=()):
+    """What decides whether old claims need a new look: the pack, the fixes it names, and the hashes of the packs that
+    have a say with it. One of those may be refused later."""
+    return sha256(repr((pack_sha256, target.RULES, getattr(target, "FLAWS", {}), *earlier)).encode()).hexdigest()
 
 
 def closed_by(target, older):
@@ -376,6 +378,10 @@ class Round:
         """[(the block in which a listing first named it, pack)] for every pack that counts or has counted."""
         return [(burn.block, target) for burn in self.burns() if burn.pack_sha256 == pack_sha256][:1]
 
+    def knows(self, target, pack_sha256):
+        """What this round judges with. A claim that was judged with something else gets a new look."""
+        return knowledge(target, pack_sha256)
+
     def waits(self, claim):
         """Is this claim behind the naming of a pack that does not count yet?"""
         return False
@@ -399,7 +405,7 @@ class Round:
             raise ValueError("unknown target pack")
         ledger = read_ledger(chain)
         budget, uids = Budget(self.burns(), ledger, chain.floor), chain.uids
-        flaws = Attribution(target, ledger, knowledge(target, pack_sha256), self.named(target, pack_sha256), self.waits)
+        flaws = Attribution(target, ledger, self.knows(target, pack_sha256), self.named(target, pack_sha256), self.waits)
 
         # Older claims first, so that nobody can be paid now for a flaw that an earlier claim showed.
         budget.at(min((block for block, _ in chain.commitments.values()), default=chain.block))
@@ -478,6 +484,7 @@ class Round:
         # What no debt claims goes to the subnet owner's UID, which Bittensor burns.
         row = {OWNER: 0.0, **{row["hotkey"]: 0.0 for row in findings}, **next_weights(chain, unpaid)}
         report |= {"owed": unpaid, "slot": chain.slot, "weights": row}
+        self.version()  # A pack may read its files until now. If they changed on the way, nothing of this is saved.
         self.directory.mkdir()
         _save(self.directory / "findings.json", report)
         _save(chain.root / "ledger.json", ledger)

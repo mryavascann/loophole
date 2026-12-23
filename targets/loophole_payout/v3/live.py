@@ -115,6 +115,11 @@ def accept(pack, since=0, refused=None):
     return Version(pack, fingerprint(Path(pack.__file__).parent), since, refused)
 
 
+def embargo_of(versions):
+    """Cycles that the findings on a target stay with its team. All its packs have the same."""
+    return next((privacy(version.pack)[1] for version in versions if version.runs), 0)
+
+
 def story(folder, team_key=None, embargo=0, run=load):
     """What our own subnet accepts, by target and oldest first: the three versions of the demo and, once the example
     team has a key, a rule whose findings that team reads first. Built anew on every start. `run` is how packs run."""
@@ -144,7 +149,7 @@ class Order:
     decides what a file means. So everybody gets the time to run `check_pack --ledger` on it and to refuse it.
 
     Packs count one after the other, and none before the claims from before its hash are judged. So the first pack
-    that judges a claim was never written after it.
+    that judges a claim was never written after it, unless validators refused all that were there before.
 
     What a cycle knew stays as it was. A burn for a rule that validators do not know yet says nothing. Once they know the
     rule, it counts as if it had been made in the last block before that. And a pack that is refused after it counted keeps
@@ -157,7 +162,7 @@ class Order:
         self.holds = []  # (block of a hash, the first cycle that can judge what was committed after it), both rising
         known = {version.digest: version for version in self.versions}
         packs = [version.pack for version in self.versions if version.runs]  # all with the same subnet and embargo
-        subnet, embargo = (live_subnet(packs[0]), privacy(packs[0])[1]) if packs else (None, 0)
+        subnet, embargo = live_subnet(packs[0]) if packs else None, embargo_of(self.versions)
         since = {rule: version.since for version in reversed(self.versions) if version.runs for rule in version.pack.RULES}
         budget = Budget([burn for burn in chain.burns if burn.block < cycle.seed], floor=chain.floor)
         budget.at(cycle.seed)
@@ -198,6 +203,10 @@ class Order:
         """[(block of its hash, version)] for the pack in force and all before it."""
         past = self.versions[:self.versions.index(found) + 1]
         return [(self.first[version], version) for version in past if version in self.first and not version.is_out(self.cycle)]
+
+    def knowledge(self, found):
+        """What a round under the pack in force judges with."""
+        return knowledge(found.pack, found.digest, [version.digest for _, version in self.earlier(found)])
 
 
 def in_force(chain, versions, cycle):
@@ -267,9 +276,9 @@ def opening(chain, cycle, embargo):
 class LiveRound(Round):
     """One target's part of a cycle, rebuilt from what miners stored on chain. They may attack any of its rules."""
 
-    def __init__(self, chain, cycle, name, version, burns, rule, commitments, earlier, waits):
+    def __init__(self, chain, cycle, name, version, burns, rule, commitments, order, waits):
         super().__init__(chain, f"{name}-{cycle.number}", rule, 1)
-        self.earlier, self.waits = earlier, waits
+        self.order, self.earlier, self.waits = order, order.earlier(version), waits
         self.phase, self.cycle, self.chosen, self.known = "reveal", cycle, version, burns
         self.owner_key, self.embargo = privacy(version.pack)
         self.due = opening(chain, cycle, self.embargo) if self.embargo else None
@@ -325,6 +334,9 @@ class LiveRound(Round):
     def named(self, target, pack_sha256):
         return [(block, version.pack) for block, version in self.earlier]
 
+    def knows(self, target, pack_sha256):
+        return self.order.knowledge(self.chosen)
+
 
 def check_privacy(pack):
     """Refuse a pack whose key, embargo or subnet does not work now, not at the first claim in some later cycle."""
@@ -338,7 +350,7 @@ def check_privacy(pack):
 
 
 def first_change(before, now):
-    """The first cycle that two lists of accepted packs judge differently."""
+    """The first cycle that validators with these two lists of accepted packs finish differently."""
     before, now = ({tuple(entry[:3]): entry[3] for entry in entries} for entries in (before, now))
     changes = [since for name, digest, since in before.keys() ^ now.keys()]
     for entry in before.keys() & now.keys():
@@ -360,10 +372,10 @@ class Validator:
         self.chain, self.targets = chain, targets
         check_targets(targets)
         # By target. All its cycles wait equally long, so an older claim is never judged later.
-        self.embargo = {name: next((privacy(version.pack)[1] for version in versions if version.runs), 0)
-                        for name, versions in targets.items()}
+        self.embargo = {name: embargo_of(versions) for name, versions in targets.items()}
         self.first = Cycle.at(first).number
-        self.accepted = [[name, version.digest, version.since, version.refused] for name in sorted(targets) for version in targets[name]]
+        self.accepted = [[name, version.digest, version.since + embargo, version.refused if version.refused is None else version.refused + embargo]
+                         for name, embargo in sorted(self.embargo.items()) for version in targets[name]]  # when it first judges
         self.path = chain.root / STATE
         self.start = first
         self.load()
@@ -464,7 +476,7 @@ class Validator:
         paying, attacked = on_offer(version, burns, cycle.opens, chain.floor, ledger)
         commitments = {key: entry for key, entry in commitments.items() if entry[2] in attacked}
         old = [claim for claim in ledger if claim["pack"] in version.pack.RULES]
-        known = knowledge(version.pack, version.digest)
+        known = order.knowledge(version)
 
         def waits(claim):
             return cycle.number < order.judged_from(claim["block"])
@@ -474,7 +486,7 @@ class Validator:
             return None
         try:
             return LiveRound(chain, cycle, name, version, burns, paying[0].rule if paying else min(version.pack.RULES),
-                             commitments, order.earlier(version), waits).finish(submit=False)
+                             commitments, order, waits).finish(submit=False)
         finally:
             for known in self.targets[name]:  # a pack that runs apart starts every round anew, whatever it kept in mind
                 getattr(known.pack, "stop", lambda: None)()

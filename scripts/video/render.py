@@ -122,7 +122,8 @@ scene(8, "Why? A square frame costs the same as 480p, but the rule read its shor
 
 show(9, "Before launch, a team scans its own rule for free. It finds a hole, closes it, and the next scan looks clean.",
      "The free scan", demo, demo.when("$ python -m loophole.demo") - 1.5, demo.when("still open"))
-show(8, "But a scan only tries the moves on the team's list. A miner also tries square frames, and the clean rule pays 2.9 times ordinary work.",
+missed = float(re.search(r"SEARCH.*?best G (\d\.\d+)", demo.text, re.S).group(1))
+show(8, f"But a scan only tries the moves on the team's list. A miner also tries square frames, and the clean rule pays {missed:.1f} times ordinary work.",
      "What the list missed", demo, demo.when("SEARCH"), demo.when("1080p: 640x640. That is above"))
 show(10, "So the team burns alpha, and miners race. The first who shows the hole is paid. A copycat with a tweaked file gets nothing.",
      "The race", demo, demo.when("ROUND 1"), demo.when("all to miner-1"))
