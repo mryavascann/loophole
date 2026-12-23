@@ -1,15 +1,25 @@
 # Roadmap to the final submission (19 January 2027)
 
+## Done
+
+| When | What | Check it |
+| --- | --- | --- |
+| Checkpoint 2, 22 December | Working prototype: real target code, commit and reveal, verification, ledger, self-audit, and full rounds on a local subtensor node, including a dishonest validator | `python -m loophole.demo` runs from a clean clone, and [the node run](localnet.md) is recorded |
+| 23 December | A move the team's pack cannot read is recorded and paid later, once a pack reads it | [The rule](incentive-design.md), and the demo plays it |
+| 23 December | A free scan for every change of a rule | [One step in a team's GitHub workflow](add-your-rule.md#scan-every-change-of-your-rule-for-free) |
+| 23 December | The chain is the clock: rounds follow from the block number, and a validator that starts late rebuilds all of them | [`loophole/live.py`](../loophole/live.py) and its tests |
+| 23 December | The node tests on `v602`, the version public networks run, on GitHub's machines | [The run](https://github.com/mryavascann/loophole/actions/runs/51269897352) |
+| 23 December | One command for each job on the public test network | [The guide](testnet.md) |
+
+## Next
+
 | When | What | Done when |
 | --- | --- | --- |
-| Checkpoint 2, 25 December | Working prototype: real target code, commit and reveal, verification, ledger, self-audit, and full rounds on a local subtensor node, including a dishonest validator | `python -m loophole.demo` runs from a clean clone, and [the node run](localnet.md) is recorded |
-| 3 to 7 January | The same rounds on public testnet, two validators on separate machines | NetUID published, both validators set the same weights for the same block |
-| 3 to 10 January | Listing budgets on a real chain. On our [local node](localnet.md#how-a-listing-is-read) a real burn already opens a listing and the finder is paid from it | A listing paid by a real burn on testnet pays its finder and nobody else |
-| 5 to 10 January | One more target pack, beyond the four here | The ordinary miner's reward matches a hand calculation on each |
-| 8 to 12 January | Stronger reference miner that reads a rule and proposes strategies | It finds a documented, already fixed flaw it was not told about |
-| 10 to 14 January | Private disclosure: encrypted reveals, owner notified first | A finding on a live rule is never readable on chain before the owner has it |
-| 12 to 16 January | Outside teams audit their own rule before launch | First pack written by someone outside this team |
-| By 19 January | Final submission: testnet NetUID, live round on video, go-to-market summary | Submitted |
+| By 10 January | Our subnet on the public test network, with two validators and listings paid by real burns | The NetUID is published, a listing pays its finder and nobody else, and `loophole.testnet verify` finds every row right |
+| By 12 January | Private disclosure, so that live rules can be listed too | A finding is readable for the owner first, and for everybody else only after a set time |
+| By 14 January | A stronger reference miner that reads a rule and proposes strategies | It finds a documented, already fixed flaw it was not told about |
+| By 16 January | Outside teams scan their own rule | First pack written by someone outside this team |
+| 19 January | Final submission: testnet NetUID, live round on video, go-to-market summary | Submitted |
 
 ## Who pays for this
 

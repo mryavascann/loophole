@@ -159,7 +159,7 @@ A listing is a burn with a message: who burned, for which rule, the hash of the 
 | The chain paid somebody else | The debt stays open, because only what the chain really paid to that hotkey settles it |
 | The finder lost its UID | Its debt waits, and the next one is paid |
 
-**A validator that joins late** gets the same digits if it replays the rounds in order. It needs all listing burns and emission events, the blocks and rule of every round, the commitments and reveals at those blocks, and each version of the pack that was in use. Without all of them it cannot rebuild the ledger, and today three are hard to get. A normal node drops state and events after 256 blocks, so it needs an archive node. Reveals above 512 bytes are not on chain. The list of rounds is not published on chain yet. It can copy another validator's ledger, but it then trusts that validator.
+**A validator that joins late** gets the same digits if it replays the rounds in order. All of them are public. Burns, payouts, commitments and reveals are on chain, rounds follow from the block number, and the packs are in this repository. It reads them from an archive node, because a normal one drops state after 256 blocks. [`loophole/live.py`](../loophole/live.py) does this, and `python -m loophole.testnet verify` lets anybody do it without a wallet. A strategy file has to fit on chain for this, so it can have at most 480 bytes.
 
 ## What validators compute, and from what
 
@@ -176,9 +176,9 @@ Amounts are whole numbers of rao, a billionth of an alpha, so no validator needs
 
 ## Built and not built
 
-Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, and debts that become weights.
+Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, moves that wait for a pack that reads them, debts that become weights, and a new row of weights every cycle.
 
-**Real on our [local node](localnet.md):** the burn that opens a listing, its message, the registration cost behind the minimum fee, and what each epoch paid a miner. Validators read all four from the chain. **Still simulated:** in `loophole.demo` the chain keeps burns and emission in memory, and one round of weights counts as one tempo. **Missing:** the check that only the owner lists a live rule and its higher minimum fee, a market price for our alpha, and a testnet run. On a real chain a row of weights also stays until it is replaced, so a validator must send a new one every tempo or it overpays. An epoch that covers more blocks than usual also overpays a little. And if the validators that set weights hold less than half of the active stake, no miner is paid at all. With encrypted weights the payment lags behind, and the code does not handle that yet.
+**Real on our [local node](localnet.md):** the burn that opens a listing, its message, the registration cost behind the minimum fee, and what each epoch paid a miner. Validators read all four from the chain. **Still simulated:** in `loophole.demo` the chain keeps burns and emission in memory, and one round of weights counts as one tempo. **Missing:** the check that only the owner lists a live rule and its higher minimum fee, a market price for our alpha, and a testnet run ([ready to start](testnet.md)). Two limits come from the chain. An epoch that covers more blocks than usual overpays a little. And if the validators that set weights hold less than half of the active stake, no miner is paid at all. Our subnet turns encrypted weights off, because they would pay a tempo late and there is nothing to hide: every row follows from public data.
 
 ## Sources and assumptions
 
