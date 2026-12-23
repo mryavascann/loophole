@@ -6,6 +6,16 @@ Teams about to switch on a reward rule: a new subnet, a new reward track, or a c
 
 On 22 December 2026, 27 of the 142 live subnets had been registered in the last 60 days ([chain snapshot](../evidence/chain-snapshot.json)). Live subnets also change their rules, sometimes to close a way to game them ([examples](how-we-got-here.md#why-loophole-stayed)).
 
+## Three steps, each useful on its own
+
+| Step | What the team does | What it gets | Price |
+| --- | --- | --- | --- |
+| 1. Scan | Keeps a test pack in its repository and adds [our GitHub step](add-your-rule.md#scan-every-change-of-your-rule-for-free) | Every change of its rule is tried against the known kinds of move, before it is live | Free, runs on the team's side |
+| 2. Pilot | Gives permission and one commit | We write that pack and search it | Free, private |
+| 3. Listing | Burns alpha for one rule | Other people search for moves that are not on the list yet, for 90 days | From 10 TAO |
+
+The scan is how Loophole stays in use between listings. It runs again on each change without us, and it prints the hash of the pack that a listing needs. So a team that wants more than its own list is one transaction away.
+
 ## The first offer: a free private pilot
 
 | The team gives | The team gets |
@@ -26,7 +36,7 @@ We run our own search on our own machine. Nothing goes on chain.
 
 1. A direct message through a team's published contact route, about one rule change.
 2. Teams building subnets in the same hackathons and launch programs.
-3. The test pack, which stays with the team for later rule changes.
+3. The scan in a team's public repository, where other builders see it run on each pull request.
 
 ## From pilot to paid listing
 
@@ -36,4 +46,4 @@ Launches come first. Rule changes on live subnets come next, because one subnet 
 
 ## What counts as progress
 
-In this order: an outside team supplies its rule, confirms a result, says in writing it would use Loophole again, and pays for a listing.
+In this order: an outside team supplies its rule, confirms a result, keeps the scan in its repository, and pays for a listing.
