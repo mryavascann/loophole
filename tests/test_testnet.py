@@ -650,7 +650,7 @@ class Mining(Base):
         self.node.block = block
         (self.root / "submit").mkdir(exist_ok=True)
         chain = TestChain(self.node, 6, self.root / "submit", since=1)
-        submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets), WALLETS[key])
+        submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets, anyway=False), WALLETS[key])
         return chain
 
     def test_the_rehearsal_on_a_node_sends_what_this_command_lets_through(self):

@@ -370,9 +370,10 @@ def submit(chain, args, wallet):
     """Both halves of a miner's round. The salt is on disk before the digest is on chain, and nothing is stored
     twice, so whoever stops this only has to start it again."""
     key, data = wallet.hotkey.ss58_address, args.file.read_bytes()
-    rules = {rule: versions for versions in args.targets.values() for version in versions if version.runs for rule in version.pack.RULES}
-    if (versions := rules.get(args.rule)) is None:
+    rules = {rule: name for name, versions in args.targets.items() for version in versions if version.runs for rule in version.pack.RULES}
+    if args.rule not in rules:
         raise SystemExit(f"validators accept no rule {args.rule!r}. There are {', '.join(rules)}")
+    versions = args.targets[rules[args.rule]]
     embargo = embargo_of(versions)
     most = MAX_SEALED if embargo else MAX_OPEN
     if len(data) > most:
@@ -400,23 +401,12 @@ def submit(chain, args, wallet):
     else:
         chain.advance()
         order = in_force(chain, versions, cycle)[2]
-        first, judged = {burn.pack_sha256: burn.block for burn in reversed(order.named)}, max(cycle.number, order.judged_from(cycle.seed))
-        for known in versions:  # also one that is accepted for a later cycle, if this claim waits for it
-            # One that will be out can only turn it down at once. A claim that waits gets a new look when that pack is out.
-            stays = known.refused is None or order.counts.get(known, known.refused) <= cycle.number < known.refused
-            if known.digest in first and known.runs and known.since <= judged and stays and closes(known.pack, data, args.rule):
-                raise SystemExit(f"a pack that closes what {args.file} does is on chain since block {first[known.digest]}, so it "
-                                 "would not be paid. Nothing was sent")
-        for number in range(cycle.number):
-            before = chain.root / f"{key}-{number}.json"
-            sent = json.loads(before.read_text(encoding="utf-8")) if before.exists() else {}
-            if "block" in sent and "shown" not in sent:  # still on chain, because this loop comes before what replaces it
-                at, _ = chain.read_commitment(key, chain.sub.block) or (0, None)
-                _save(before, sent := {**sent, "shown": Cycle(number).seed <= at <= Cycle(number).closes})
-            judge = sent.get("shown") and in_force(chain, versions, Cycle(number))[0]
-            if judge and (why := in_the_way(version.pack, judge.pack, order, sent, data, args.rule)):
-                raise SystemExit(f"what this hotkey sent in cycle {number} {why}. So validators would refuse this file, and everybody "
-                                 "could read it. Nothing was sent. Use another hotkey, or come back later")
+        judged = max(cycle.number, order.judged_from(cycle.seed))
+        if why := doubt(chain, rules[args.rule], versions, order, judged, key, data, args):
+            if not args.anyway:
+                raise SystemExit(f"{why}, and everybody could read it. Nothing was sent. This is as much as one can tell before the "
+                                 "worlds are drawn. --anyway sends it all the same")
+            print(f"{why}. Sent all the same")
         if judged > cycle.number:
             print(f"a listing named a pack that does not count yet. This claim waits for it, at most until cycle {judged}")
         salt = secrets.token_bytes(SALT_BYTES)
@@ -477,23 +467,51 @@ def closes(pack, data, rule):
     return Attribution(pack).closes(data.decode("utf-8", "replace"), rule, *CHECK)
 
 
-def in_the_way(pack, judge, order, sent, data, rule):
+def doubt(chain, name, versions, order, judged, key, data, args):
+    """Why validators would probably not pay this file, or None. They decide with the whole ledger. A miner has only its
+    own files, the burns and the packs, so this holds a file back and leaves the last word to the miner."""
+    number, first = order.cycle.number, {burn.pack_sha256: burn.block for burn in reversed(order.named)}
+    pack, reasons = order.in_force().pack, []
+    for before in range(number):
+        path = chain.root / f"{key}-{before}.json"
+        sent = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if "block" in sent and "shown" not in sent:  # still on chain, because this comes before what replaces it
+            at, _ = chain.read_commitment(key, chain.sub.block) or (0, None)
+            _save(path, sent := {**sent, "shown": Cycle(before).seed <= at <= Cycle(before).closes})
+        judge = sent.get("shown") and in_force(chain, versions, Cycle(before))[0]
+        if judge and (why := in_the_way(pack, judge.pack, own_worlds(chain, name, Cycle(before)), order, sent, data, args.rule)):
+            reasons.append(f"what this hotkey sent in cycle {before} {why}. So validators would refuse this file, except from another hotkey")
+    for known in versions:  # also one that is accepted for a later cycle, if this claim waits for it
+        # One that will be out can only turn it down at once. A claim that waits gets a new look when that pack is out.
+        stays = known.refused is None or order.counts.get(known, known.refused) <= number < known.refused
+        if known.digest in first and known.runs and known.since <= judged and stays and closes(known.pack, data, args.rule):
+            reasons.append(f"a pack that closes what {args.file} does is on chain since block {first[known.digest]}, so it would not be paid")
+    return reasons[-1] if reasons else None
+
+
+def own_worlds(chain, name, cycle):
+    """What the worlds of a past cycle were drawn from."""
+    return f"{name}-{cycle.number}", chain.rpc("chain_getBlockHash", cycle.seed).removeprefix("0x")
+
+
+def in_the_way(pack, judge, worlds, order, sent, data, rule):
     """Why validators would refuse a file because of one that the same hotkey has shown, or None. `judge` is the pack
-    that was in force when it was shown."""
+    that was in force when it was shown, and `worlds` are those in which it was judged."""
     if sent["rule"] not in pack.RULES or sent["rule"] not in judge.RULES:
         return None
 
-    def beats(pack, data, rule):
+    def beats(pack, data, rule, worlds=CHECK):
         """The latest version of the rule that a file beats, None if it earns nothing, or False if the pack cannot read it."""
         try:
             pack.Strategy.parse(data)
         except Exception:
             return False if is_move(data) else None
         flaws = Attribution(pack)
-        return flaws.latest(data.decode("utf-8"), flaws.find_worlds(rule, *CHECK) or CHECK, rule)
+        return flaws.latest(data.decode("utf-8"), flaws.find_worlds(rule, *worlds) or worlds, rule)
 
     shown, waits = bytes.fromhex(sent["data"]), order.judged_from(sent["block"]) > order.cycle.number
-    then, today, new = beats(judge, shown, sent["rule"]), beats(pack, shown, sent["rule"]), beats(pack, data, rule)
+    then, today = (beats(which, shown, sent["rule"], worlds) for which in (judge, pack))
+    new = beats(pack, data, rule)
     if then is None:  # turned down, so it is no claim. A new pack may see it differently
         return None
     if then is False and today is False:
@@ -609,6 +627,7 @@ def main(argv=None):
     command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
     # Nothing is assumed here: a finding on a private rule that goes to an open one is public for good.
     command.add_argument("--rule", required=True, help="the rule that the file is for")
+    command.add_argument("--anyway", action="store_true", help="send a file that this command would hold back")
     command = commands.add_parser("list")
     command.add_argument("pack", help=f"a folder with your own pack, or one of our example team: {', '.join(VERSIONS)}")
     command.add_argument("--rule", help="for your own pack: the rule that the listing is for")

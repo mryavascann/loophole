@@ -1,4 +1,4 @@
-"""`submit` stops a file that validators would not pay, because everybody could read it. Here it and a real validator
+"""`submit` holds back a file that validators would not pay, because everybody could read it. Here it and a real validator
 decide about the same file on the same record, so neither can change alone."""
 
 from contextlib import redirect_stdout
@@ -65,14 +65,15 @@ class Agreeing(unittest.TestCase):
         lock = lambda key, salt, data, due: Lock(owner_copy(key, salt, data), salt + data, due)
         said = None
         with (patch("loophole.live.NOTICE", NOTICE), patch.object(TestChain, "time_at", lambda _, block: 12_000 * block),
+              patch.object(TestChain, "rpc", lambda _, method, block: f"0x{block:064x}"),  # the hashes that validators see
               patch("loophole.testnet.seal", lock), redirect_stdout(io.StringIO())):
-            def submit(cycle, data, name, publish):
+            def submit(cycle, data, name, publish, anyway=False):
                 node.block = Cycle(cycle).opens + 19
                 path = folder / "file.json"
                 path.write_bytes(data)
                 with patch.object(TestChain, "publish", publish):
                     testnet.submit(TestChain(node, 6, folder, since=1),
-                                   SimpleNamespace(file=path, rule=name, targets={"letters": versions}), miner)
+                                   SimpleNamespace(file=path, rule=name, targets={"letters": versions}, anyway=anyway), miner)
 
             for file in files[:-1]:
                 try:
@@ -85,8 +86,8 @@ class Agreeing(unittest.TestCase):
             except SystemExit as stop:
                 said = str(stop)
                 self.assertEqual(len(node.published), before)
-                with patch("loophole.testnet.in_the_way", lambda *_: None), patch("loophole.testnet.closes", lambda *_: False):
-                    submit(*files[-1])
+                self.assertIn("--anyway", said)
+                submit(*files[-1], anyway=True)
             history = (PrivateHistory if self.tail else History)()
             history.burns, history.head = node.burns, Cycle(45).closes + 5
             history.stored = {"miner": [(block, data) for _, block, data in node.published]}
@@ -105,6 +106,9 @@ class Agreeing(unittest.TestCase):
             drops = "Strategy.moves = property(lambda self: {%s}, lambda self, moves: self.__dict__.update(moves=moves))\n"
             wrong, narrow = self.pack("abcd", tail=drops % ""), self.pack(
                 "abcd", tail=drops % "letter: gain for letter, gain in self.__dict__['moves'].items() if letter != 'b'")
+            # Gains move with the worlds. What a file earned in those of its own cycle decides, not what it earns in others.
+            luck = "class Runner(Runner):\n    def __init__(self, name, *args):\n        super().__init__(name, *args)\n        self.open -= {'a'} if %s else set()\n"
+            unlucky, lucky = (self.pack("abcd", tail=luck % when) for when in ("name == 'letters-3'", "name != 'letters-3'"))
             one, late = [accept(plain), accept(fixed, since=30)], (29, fixed)
             for name, versions, named, files, stops in (
                     ("both for a flaw without a fix", one, [late], [(3, b, RULE, SHOWN), (4, c, RULE, SHOWN)], True),
@@ -119,6 +123,10 @@ class Agreeing(unittest.TestCase):
                      [(4, blind), late], [(3, a, RULE, SHOWN), (14, b, RULE, SHOWN)], True),
                     ("a later pack cannot read the first, which waited for it", [accept(plain), accept(blind), accept(fixed, since=30)],
                      [(3, blind), late], [(3, a, RULE, SHOWN), (13, b, RULE, SHOWN)], False),
+                    ("the first won in its own worlds only", [accept(lucky), accept(fixed, since=30)], [late],
+                     [(3, a, RULE, SHOWN), (4, b, RULE, SHOWN)], True),
+                    ("the first won everywhere but in its own worlds", [accept(unlucky), accept(fixed, since=30)], [late],
+                     [(3, a, RULE, SHOWN), (4, b, RULE, SHOWN)], False),
                     ("the first was shown too late", one, [late], [(3, b, RULE, too_late), (4, b, RULE, SHOWN)], False),
                     ("the first was never shown", one, [late], [(3, b, RULE, cut_off), (4, b, RULE, SHOWN)], False),
                     ("the first waits, the second cannot be read", [accept(blind), accept(fixed, since=30)], [(2, nothing), late],
