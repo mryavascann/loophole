@@ -72,6 +72,7 @@ A team burns Loophole alpha to list its rule. At most 80% of that burn can ever 
 - **The test worlds do not exist until commitments close.** They come from a later block's hash.
 - **One flaw is paid once.** It goes to the first strategy that still earns when only that flaw is left open. Copies, tweaks and mixes of paid flaws show nothing new.
 - **Whoever was on chain first is paid.** A flaw is paid only to a miner who committed before the hash of its fix. So a team can publish its fix without paying for it.
+- **Validators vote a new rule in.** A team's pack counts once validators with more than half of the stake have [approved it on chain](docs/add-your-rule.md#how-validators-accept-it). No code changes for a new customer.
 - **On a live rule, your team reads a finding first.** Everybody else sees it after a time you set. Then it is paid, whether you have fixed it or not.
 
 [Incentive design and threat model](docs/incentive-design.md) has the reasons and the attacks, including those that still work.
