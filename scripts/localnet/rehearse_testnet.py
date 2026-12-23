@@ -18,6 +18,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from loophole.demo import FIXED  # noqa: E402
 from loophole.live import CYCLE, Cycle  # noqa: E402
 from loophole.localnet_demo import dev_wallet, fund  # noqa: E402
 from loophole.subtensor_chain import SubtensorChain  # noqa: E402
@@ -30,7 +31,7 @@ PRICE = ("--max-cost", "1050", "--max-burn", "1", "--embargo", "1")
 # One file for each of the first four cycles, and what the validators have to say about it in that cycle.
 SENT = [("finder-1", RULE, "square_video", "unread"),          # the first pack cannot read it
         ("copycat", RULE, "square_video_copy", "pending"),     # the second one can, and knows no fix
-        ("finder-2", RULE, "as_asked", "rejected"),            # nothing gained, nothing paid
+        ("finder-2", FIXED, "as_asked", "rejected"),           # nothing gained, nothing paid
         ("finder-2", PRIVATE_RULE, "fee_trim", "accepted")]
 NAMED = ["any_frame", "with_fix"]  # the pack that the team names right after the first file, and after the second
 
@@ -121,6 +122,8 @@ def main():
         wait(start + number)                                                  # the listings count from the first one on
         if number == 2:
             validators[1].start()
+            # The fix is on chain by now, so `submit` says no before a miner pays for a claim that comes too late.
+            run("submit", "strategies/square_video_copy.json", "--as", key, "--rule", RULE, code=1)
         run("submit", f"strategies/{file}.json", "--as", key, "--rule", rule)
         if number < len(NAMED):
             run("list", NAMED[number])                                        # counts from the next cycle on

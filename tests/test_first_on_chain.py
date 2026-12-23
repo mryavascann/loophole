@@ -15,7 +15,7 @@ from loophole.budget import ALPHA
 from loophole.chain import Chain
 from loophole.check_pack import readings
 from loophole.live import Cycle, Version, accept
-from loophole.demo import FIRST_DRAFT
+from loophole.demo import CLOSED_480P, FIRST_DRAFT
 from loophole.packs import fingerprint, no_fix, variant
 from loophole.selfaudit import HALF, HALF_FIXED, play, same
 from loophole.validator import closed_by, open_listing, read_ledger
@@ -171,6 +171,20 @@ class Reader(Base):
                 self.assertEqual(self.shares(validator), {"finder": .4 if back else 0})
                 self.run_until(validator, Cycle(5))
                 self.assertEqual(self.shares(validator), {"finder": .4, "later": 0})
+
+    def test_a_refused_pack_closes_nothing(self):
+        """The first pack cannot read the file, so the claim is judged when a later one can. A refused one came between."""
+        sizes = variant(bitmind, self.root / "packs" / "sizes", FIRST_DRAFT.replace(CLOSED_480P, RULE))
+        refused = variant(bitmind, self.root / "packs" / "refused", "# closes both flaws, and something else is wrong with it\n")
+        self.targets["bitmind"] = [accept(sizes), Version(refused, digest(refused), 1, True), accept(self.closed)]
+        self.history = History()
+        self.list(100, sizes, rule=RULE)
+        self.name(Cycle(3).opens + 5, refused)
+        self.play("finder", Cycle(3), SQUARE)
+        self.name(Cycle(4).opens + 5, self.closed)
+        validator = self.validator("v1")
+        self.run_until(validator, Cycle(5))
+        self.assertEqual(self.shares(validator), {"finder": .6})
 
     def test_who_checks_the_next_pack_sees_what_it_makes_of_every_claim_that_waits(self):
         """A pack that calls a flaw fixed which it is not would take the reward from whoever found it."""

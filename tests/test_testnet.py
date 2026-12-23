@@ -2,6 +2,7 @@
 
 from argparse import ArgumentTypeError
 from contextlib import redirect_stderr, redirect_stdout
+from importlib.util import module_from_spec, spec_from_file_location
 import io
 import json
 from pathlib import Path
@@ -613,11 +614,28 @@ class Mining(Base):
     def name(self, digest, rule=RULE, block=500, tao=TAO):
         self.node.burns.append(Burn(block, len(self.node.burns), "team", rule, digest, tao, 10**12, TAO))
 
-    def submit(self, block, file=FILE, rule=RULE):
+    def submit(self, block, file=FILE, rule=RULE, key="finder-1"):
         self.node.block = block
         chain = TestChain(self.node, 6, self.root, since=1)
-        submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets), WALLETS["finder-1"])
+        submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets), WALLETS[key])
         return chain
+
+    def test_the_rehearsal_on_a_node_sends_what_this_command_lets_through(self):
+        spec = spec_from_file_location("rehearse_testnet", "scripts/localnet/rehearse_testnet.py")
+        script = module_from_spec(spec)
+        spec.loader.exec_module(script)
+        self.node.keys[6] |= {2: "finder-2", 3: "copycat"}
+        packs = dict(zip(VERSIONS, self.targets["bitmind"]))
+        for number, (key, rule, file, _) in enumerate(script.SENT):
+            opens = Cycle(3 + number).opens
+            if number == len(script.NAMED):
+                with self.assertRaisesRegex(SystemExit, "a fix for .* is on chain since"):
+                    self.submit(opens, Path("strategies/square_video_copy.json"), RULE, key)
+            with patch("loophole.testnet.seal", lambda *_: b"locked"):
+                self.submit(opens, Path(f"strategies/{file}.json"), rule, key)
+            if number < len(script.NAMED):
+                self.name(packs[script.NAMED[number]].digest, block=self.node.block)
+        self.assertEqual([key for key, *_ in self.node.published if key != "validator-1"][::2], [key for key, *_ in script.SENT])
 
     def seal(self, cycle, key="finder-1", data=TRIM, late=0, store=5, commit=True, copy=None):
         """What a miner stores for one finding on the private rule."""
