@@ -35,9 +35,9 @@ def climb(pack, runner, rng, tries=TRIES, random_share=0.25):
             yield strategy
 
 
-def search(rule, seed="miner-local", **part):
+def search(rule, seed="miner-local", pack=None, **part):
     """Rank strategies by the validator's own measure. `part` narrows a listed space, such as shapes=("wide",)."""
-    pack = PACKS[rule]
+    pack = pack or PACKS[rule]
     runner = pack.Runner("search", seed, rule)
     if hasattr(pack, "candidates"):
         strategies = pack.candidates(**part)

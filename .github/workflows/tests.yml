@@ -16,6 +16,10 @@ jobs:
       - run: python -m unittest
       - run: python -m loophole.demo
       - run: python -m loophole.selfaudit
+      - name: The scan that other repositories use
+        uses: ./
+        with:
+          pack: targets/bitmind_sn34
       - name: Every pack gives the same digits on this machine
         shell: bash
         run: python scripts/digits.py | diff --strip-trailing-cr evidence/digits.txt -

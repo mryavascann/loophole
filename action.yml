@@ -1,0 +1,26 @@
+name: Loophole scan
+description: Runs a subnet's reward rule against Loophole's free search. Fails when a strategy beats ordinary work.
+branding: {icon: search, color: yellow}
+inputs:
+  pack:
+    description: Folder of your target pack
+    required: true
+  files:
+    description: Your present rule files and their names in the pack, one FILE=NAME per line
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.13"
+    - shell: bash
+      env:
+        PACK: ${{ inputs.pack }}
+        FILES: ${{ inputs.files }}
+        PYTHONPATH: ${{ github.action_path }}
+        PYTHONSAFEPATH: "1" # a folder named loophole or targets in your repository is not taken for ours
+      run: |
+        with=()
+        while IFS= read -r line; do [ -z "$line" ] || with+=(--with "$line"); done <<< "$FILES"
+        python -m loophole.scan "$PACK" "${with[@]}"

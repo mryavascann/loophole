@@ -24,6 +24,30 @@ The folder can also live outside the repository: `python -m loophole.check_pack 
 
 If one fix closes several flaws, add `FLAWS` so each can be paid once. [BitMind's pack](../targets/bitmind_sn34/pack.py) shows how. Stub logging and network imports with `load_files(..., stubs=...)`. [InfiniteQuant's pack](../targets/infinitequant_sn89/pack.py) runs a whole validator file that way.
 
+## Scan every change of your rule, for free
+
+Keep the pack in your own repository and let GitHub run it on each pull request. The scan puts your present file in place of the copy in the pack, tries every strategy that `candidates()` lists, and fails if one beats ordinary work.
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  loophole:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mryavascann/loophole@main # better: pin a commit
+        with:
+          pack: loophole_pack
+          files: |
+            src/reward.py=after/rule.py
+```
+
+The result appears on the page of the run, with the strategy if there is one. The same on your machine: `python -m loophole.scan path/to/loophole_pack --with src/reward.py=after/rule.py`. Nothing is sent to us.
+
+A scan that finds nothing has tried your own list. To pay miners for a move that is not on it, [list the rule](economics.md) with the pack hash the scan prints.
+
 ## When a miner sends something your pack cannot read
 
 The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again and name the new pack hash with any burn on your listing. The claim is then judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).
