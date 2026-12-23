@@ -141,10 +141,10 @@ def main():
             run("list", NAMED[number])                                        # counts from the next cycle on
         if number == 0:
             validators[1].stop()                                              # and misses the payout
-            run("vote", "--as", "validator-1")                                # half of the stake, which is not enough
+            run("vote", "--as", "validator-2")                                # the smaller one: the owner's cut goes to the other
         if number == 1:
             run("list", CUSTOMER, "--rule", CUSTOMER_RULE, code=1)            # so a listing would pay for nothing
-            run("vote", "--as", "validator-2")
+            run("vote", "--as", "validator-1")
     print("\n$ loophole.testnet read", flush=True)
     told = subprocess.run(command("read"), stdout=subprocess.PIPE, text=True, check=True).stdout
     early = bank.time_at(Cycle(start + 3).seed) + CYCLE * bank.block_time - 1000 * time.time()
