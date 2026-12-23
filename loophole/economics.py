@@ -48,10 +48,9 @@ class Pool:
         return self.tao * alpha / (self.alpha + alpha)
 
 
-def minimum_fee(registration_cost, target_miner_pay_per_day=None):
+def minimum_fee(registration_cost):
     """The rule in budget.py, in TAO."""
-    amounts = (None if tao is None else round(tao * TAO) for tao in (registration_cost, target_miner_pay_per_day))
-    return budget.minimum_fee(*amounts) / TAO
+    return budget.minimum_fee(round(registration_cost * TAO)) / TAO
 
 
 def first_finding(fee, **pool):
@@ -171,7 +170,7 @@ def main():
           [[f"{f:.1f}", *(f"{planter_profit(f, own_share=o):+.1f}" for o in (1, 0.8, 0.5, 0))] for f in fees])
 
     pay = MINER_DAY["median"]
-    live = first_finding(minimum_fee(REGISTRATION, pay))[2]
+    live = first_finding(minimum_fee(REGISTRATION))[2]
     print(f"TELL OR USE: a live rule on a median subnet pays miners {pay:.2f} TAO a day, "
           f"first finding {live:.2f} TAO")
     waits = (0, 1, 2, 4, 8, 16)

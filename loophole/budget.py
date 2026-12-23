@@ -16,14 +16,12 @@ PAYABLE = (4, 5)          # at most 80% of the burned alpha can ever be paid out
 FINDING = (1, 2)          # each finding is worth half of what is left
 LIFE = 90 * 7200          # blocks; what nobody won by then is never paid
 MIN_FEE = 10 * TAO
-LAUNCH_SHARE = (5, 100)   # of the current subnet registration cost, for a rule not live yet
+FEE_SHARE = (5, 100)      # of the current subnet registration cost
 
 
-def minimum_fee(registration_cost, target_miner_pay_per_day=None, floor=MIN_FEE):
-    """Smallest burn that opens a listing, from chain values. A live rule also gives its daily miner pay."""
-    if target_miner_pay_per_day is None:
-        return max(floor, registration_cost * LAUNCH_SHARE[0] // LAUNCH_SHARE[1])
-    return max(floor, target_miner_pay_per_day)
+def minimum_fee(registration_cost, floor=MIN_FEE):
+    """Smallest burn that opens a listing, from chain values."""
+    return max(floor, registration_cost * FEE_SHARE[0] // FEE_SHARE[1])
 
 
 @dataclass

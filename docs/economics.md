@@ -23,7 +23,7 @@ A new subnet's pool starts with its whole registration cost at the median alpha 
 
 | Step | Amount |
 | --- | ---: |
-| A team that has not launched pays the minimum fee, 5% of the registration cost | 14.30 TAO ($2,368) |
+| A team pays the minimum fee, 5% of the registration cost | 14.30 TAO ($2,368) |
 | The fee buys and burns | 3,637 alpha |
 | Budget, 80% of that | 2,909 alpha |
 | First finder receives half of the budget, over 10 tempos (12 hours) | 1,455 alpha |
@@ -36,12 +36,7 @@ If nobody finds anything in 90 days, the team knows that a paid race did not bre
 
 **First customers: teams that are about to launch.** 15 of the 142 subnets alive at that block had registered in the last 30 days, and 27 in the last 60. Each of them paid a registration cost and committed to a reward rule at the same time.
 
-**Price.** The minimum is the larger of 10 TAO and:
-
-- 5% of the current subnet registration cost, for a rule that is not live yet;
-- one day of that subnet's own miner emission, for a live rule. On the median subnet that is worth 9.59 TAO, so there the 10 TAO floor applies.
-
-A team can always burn more. The reward grows with it. For comparison, one audit firm puts a simple token contract at [$5,000 to $20,000](https://www.sherlock.xyz/post/smart-contract-audit-pricing-a-market-reference-for-2026).
+**Price.** The minimum is 5% of the current subnet registration cost, and never less than 10 TAO. A team can always burn more, and the reward grows with it. For a live rule we advise at least one day of the subnet's own miner pay, worth 9.59 TAO on the median subnet, because the reward competes with [using the flaw](#why-report-a-flaw-instead-of-using-it). For comparison, one audit firm puts a simple token contract at [$5,000 to $20,000](https://www.sherlock.xyz/post/smart-contract-audit-pricing-a-market-reference-for-2026).
 
 A live rule can only be listed by the coldkey that owns that subnet on chain. Its pack says `SUBNET = 34`, for example, and counts for nothing until a listing by the owner has named it. After that, anybody can add to the reward.
 
@@ -107,17 +102,17 @@ which is negative for every fee, every pool and every H **as long as c is below 
 
 A miner on a live subnet can use the flaw quietly. Miner pay is a fixed pot, so the edge fades as others copy it, and it ends when the owner patches or somebody else reports it. Whoever reports second gets nothing.
 
-Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's cheapest-tier flaw, as we measured it), and a miner with 10% of the pay. Reporting first is worth 4.08 TAO. Using the flaw earns about 0.78 TAO a day.
+Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's cheapest-tier flaw, as we measured it), and a miner with 10% of the pay. Reporting first is worth 5.89 TAO at the minimum fee. Using the flaw earns about 0.78 TAO a day.
 
-**Reporting at once wins if the flaw is expected to last less than 5.2 days.** BitMind's lasted two days from release to fix, which is one case, not an average.
+**Reporting at once wins if the flaw is expected to last less than 7.5 days.** BitMind's lasted two days from release to fix, which is one case, not an average.
 
 | Report at once if the flaw would last fewer days than | 5% of the pay | 10% | 25% | 50% |
 | --- | ---: | ---: | ---: | ---: |
-| Flaw earns 1.2x | 45.3 | 24.1 | 11.9 | 9.4 |
-| 2.0x | 9.4 | 5.2 | 2.8 | 2.6 |
-| 3.5x | 4.0 | 2.4 | 1.5 | 1.5 |
+| Flaw earns 1.2x | 65.3 | 34.8 | 17.2 | 13.5 |
+| 2.0x | 13.6 | 7.5 | 4.1 | 3.7 |
+| 3.5x | 5.8 | 3.4 | 2.1 | 2.2 |
 
-**Where reporting loses.** A large miner with a strong flaw that nobody else is close to finding earns more by staying quiet. If the flaw lasts 30 days on average, the miner above makes more by waiting. The owner can move the line: a burn of 30 TAO instead of 10 stretches 5.2 days to 16.2. And if the rule is not listed, reporting pays nothing at all. This is why the first customers are teams that have not launched, where there is nothing to exploit yet.
+**Where reporting loses.** A large miner with a strong flaw that nobody else is close to finding earns more by staying quiet. If the flaw lasts 30 days on average, the miner above makes more by waiting. The owner can move the line: a burn of 30 TAO instead of 14.3 stretches 7.5 days to 16.2. And if the rule is not listed, reporting pays nothing at all. This is why the first customers are teams that have not launched, where there is nothing to exploit yet.
 
 ## What we tried against it
 
@@ -169,7 +164,7 @@ A listing is a burn with a message: who burned, for which rule, the hash of the 
 | --- | --- |
 | Alpha burned by a listing | [`AddStakeBurn` event](https://www.bittensor.com/docs/tx/stake-burn): TAO in. `AlphaBurned` event of the same call: the lister's coldkey and the alpha burned. The hotkey in `AddStakeBurn` is no proof of who paid, because the caller may name any |
 | Which rule it pays for | Name of the rule and hash of the target pack (`pack_sha256` in every round report), in a `System.remark_with_event` signed by the same coldkey in the same transaction batch. A new hash from the same key moves its listings of that rule. [The exact rule](localnet.md#how-a-listing-is-read) |
-| Minimum fee | Subnet registration cost, the target's emission split and moving price, all in chain storage |
+| Minimum fee | Subnet registration cost, in chain storage |
 | Owner of a live rule | Subnet owner coldkey in chain storage |
 | Finding, order, seeds | Commit block, reveal, and a later block hash, as [today](incentive-design.md) |
 | Debt already paid | `IncentiveAlphaEmittedToMiners` event at the end of each epoch, without the owner's hotkeys |
@@ -178,9 +173,9 @@ Amounts are whole numbers of rao, a billionth of an alpha, so no validator needs
 
 ## Built and not built
 
-Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, moves that wait for a pack that reads them, debts that become weights, findings on a live rule that its team reads first and that only the subnet's owner can put up, and a new row of weights every cycle.
+Built and tested, in the round code: listings, top-ups, the minimum fee, the halving rule, the expiry, claims that wait for a fix, moves that wait for a pack that reads them, debts that become weights, findings on a live rule that its team reads first and that only the subnet's owner can put up, and a new row of weights every cycle.
 
-**Real on our [local node](localnet.md):** the burn that opens a listing, its message, the registration cost behind the minimum fee, and what each epoch paid a miner. Validators read all four from the chain. **Still simulated:** in `loophole.demo` the chain keeps burns and emission in memory, and one round of weights counts as one tempo. **Missing:** the higher minimum fee of a live rule, a market price for our alpha, and a testnet run ([ready to start](testnet.md)). Two limits come from the chain. An epoch that covers more blocks than usual overpays a little. And if the validators that set weights hold less than half of the active stake, no miner is paid at all. Our subnet turns encrypted weights off, because they would pay a tempo late and there is nothing to hide: every row follows from public data.
+**Real on our [local node](localnet.md):** the burn that opens a listing, its message, the registration cost behind the minimum fee, and what each epoch paid a miner. Validators read all four from the chain. **Still simulated:** in `loophole.demo` the chain keeps burns and emission in memory, and one round of weights counts as one tempo. **Missing:** a market price for our alpha, and a testnet run ([ready to start](testnet.md)). Two limits come from the chain. An epoch that covers more blocks than usual overpays a little. And if the validators that set weights hold less than half of the active stake, no miner is paid at all. Our subnet turns encrypted weights off, because they would pay a tempo late and there is nothing to hide: every row follows from public data.
 
 ## Sources and assumptions
 

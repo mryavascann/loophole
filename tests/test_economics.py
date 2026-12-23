@@ -130,8 +130,6 @@ class Payouts(unittest.TestCase):
     def test_minimum_fee(self):
         self.assertEqual(minimum_fee(286), 14.3)
         self.assertEqual(minimum_fee(1), 10)
-        self.assertEqual(minimum_fee(286, 3), 10)
-        self.assertEqual(minimum_fee(286, 40), 40)
 
 
 class MinersAndDisclosure(unittest.TestCase):
@@ -143,7 +141,7 @@ class MinersAndDisclosure(unittest.TestCase):
 
     def test_patience_is_where_waiting_starts_to_pay(self):
         pay = e.MINER_DAY["median"]
-        reward = e.first_finding(minimum_fee(e.REGISTRATION, pay))[2]
+        reward = e.first_finding(minimum_fee(e.REGISTRATION))[2]
         for share in (0.05, 0.1, 0.25, 0.5):
             for gain in (1.2, 2.0, 3):
                 days = e.patience(pay, reward, share, gain)
@@ -161,12 +159,13 @@ class Document(unittest.TestCase):
         fee = minimum_fee(e.REGISTRATION)
         burned, reward, tao = e.first_finding(fee)
         pay = e.MINER_DAY["median"]
-        live = e.first_finding(minimum_fee(e.REGISTRATION, pay))[2]
         for text in (f"block {e.NETWORK['block']:,}", f"{e.REGISTRATION:.1f} TAO", f"{e.PRICE:.6f}",
                      f"{fee:.2f} TAO", f"${fee * e.USD:,.0f}", f"{burned:,.0f} alpha", f"{reward:,.0f} alpha",
                      f"{tao:.2f} TAO", f"${tao * e.USD:,.0f}", f"{-e.planter_profit(fee):.2f} TAO",
                      f"{-e.planter_profit(fee, 0.5):.2f} TAO", f"{e.break_even_rivals():.0f} equal miners",
-                     f"{live:.2f} TAO", f"{e.patience(pay, live, .1, 2.0):.1f} days",
+                     f"{e.patience(pay, tao, .1, 2.0):.1f} days", f"to {e.patience(pay, e.first_finding(30)[2], .1, 2.0):.1f}",
+                     *("| " + " | ".join(f"{e.patience(pay, tao, share, gain):.1f}" for share in (.05, .1, .25, .5)) + " |"
+                       for gain in (1.2, 2, 3.5)), f"worth {pay:.2f} TAO",
                      f"{e.registrations(20):.1f} TAO"):
             self.assertIn(text, DOC)
 

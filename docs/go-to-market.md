@@ -40,7 +40,7 @@ We run our own search on our own machine. Nothing goes on chain.
 
 ## From pilot to paid listing
 
-A pilot uses one searcher. A listing opens the same pack to competing miners and funds their reward. For a rule that is not live, the minimum was 14.30 TAO at 22 December prices ([economics](economics.md)).
+A pilot uses one searcher. A listing opens the same pack to competing miners and funds their reward. The minimum was 14.30 TAO at 22 December prices ([economics](economics.md)).
 
 Launches come first. Rule changes on live subnets come next, because one subnet can return. For those [the team reads a finding first](incentive-design.md#live-rules-the-team-reads-first), so a listing does not hand its users a manual.
 
