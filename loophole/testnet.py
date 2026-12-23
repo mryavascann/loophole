@@ -402,14 +402,19 @@ def submit(chain, args, wallet):
         order = in_force(chain, versions, cycle)[2]
         first, judged = {burn.pack_sha256: burn.block for burn in reversed(order.named)}, max(cycle.number, order.judged_from(cycle.seed))
         for known in versions:  # also one that is accepted for a later cycle, if this claim waits for it
-            if (known.digest in first and known.runs and known.since <= judged and not known.is_out(cycle)
-                    and closes(known.pack, data, args.rule)):
+            # One that will be out can only turn it down at once. A claim that waits gets a new look when that pack is out.
+            stays = known.refused is None or order.counts.get(known, known.refused) <= cycle.number < known.refused
+            if known.digest in first and known.runs and known.since <= judged and stays and closes(known.pack, data, args.rule):
                 raise SystemExit(f"a pack that closes what {args.file} does is on chain since block {first[known.digest]}, so it "
                                  "would not be paid. Nothing was sent")
         for number in range(cycle.number):
             before = chain.root / f"{key}-{number}.json"
             sent = json.loads(before.read_text(encoding="utf-8")) if before.exists() else {}
-            if "block" in sent and (why := in_the_way(version.pack, order, sent, data, args.rule)):
+            if "block" in sent and "shown" not in sent:  # still on chain, because this loop comes before what replaces it
+                at, _ = chain.read_commitment(key, chain.sub.block) or (0, None)
+                _save(before, sent := {**sent, "shown": Cycle(number).seed <= at <= Cycle(number).closes})
+            judge = sent.get("shown") and in_force(chain, versions, Cycle(number))[0]
+            if judge and (why := in_the_way(version.pack, judge.pack, order, sent, data, args.rule)):
                 raise SystemExit(f"what this hotkey sent in cycle {number} {why}. So validators would refuse this file, and everybody "
                                  "could read it. Nothing was sent. Use another hotkey, or come back later")
         if judged > cycle.number:
@@ -472,26 +477,32 @@ def closes(pack, data, rule):
     return Attribution(pack).closes(data.decode("utf-8", "replace"), rule, *CHECK)
 
 
-def in_the_way(pack, order, sent, data, rule):
-    """Why validators would refuse a file because of one that the same hotkey has shown, or None."""
-    if sent["rule"] not in pack.RULES:
+def in_the_way(pack, judge, order, sent, data, rule):
+    """Why validators would refuse a file because of one that the same hotkey has shown, or None. `judge` is the pack
+    that was in force when it was shown."""
+    if sent["rule"] not in pack.RULES or sent["rule"] not in judge.RULES:
         return None
-    flaws = Attribution(pack)
 
-    def beats(data, rule):
+    def beats(pack, data, rule):
         """The latest version of the rule that a file beats, None if it earns nothing, or False if the pack cannot read it."""
         try:
             pack.Strategy.parse(data)
         except Exception:
             return False if is_move(data) else None
+        flaws = Attribution(pack)
         return flaws.latest(data.decode("utf-8"), flaws.find_worlds(rule, *CHECK) or CHECK, rule)
 
-    before, now = beats(bytes.fromhex(sent["data"]), sent["rule"]), beats(data, rule)
-    if before is False and now is False:
-        return "cannot be read yet"
-    if before and sent["rule"] == rule and order.judged_from(sent["block"]) > order.cycle.number:
-        return "still waits"
-    return "waits for a fix" if before and before == now and pack.RULES[before] is None else None
+    shown, waits = bytes.fromhex(sent["data"]), order.judged_from(sent["block"]) > order.cycle.number
+    then, today, new = beats(judge, shown, sent["rule"]), beats(pack, shown, sent["rule"]), beats(pack, data, rule)
+    if then is None:  # turned down, so it is no claim. A new pack may see it differently
+        return None
+    if then is False and today is False:
+        return "cannot be read yet" if new is False else None
+    if waits:
+        return "still waits" if sent["rule"] == rule and new is not False and (then or today) else None
+    if today is False and order.judged_from(sent["block"]) <= Cycle.at(sent["block"]).number:
+        today = then  # it was judged at once, and keeps what it had while no pack can read it
+    return "waits for a fix" if today and today == new and pack.RULES[today] is None else None
 
 
 def sealed_finding(chain, key, cycle, until, due, secret, public):

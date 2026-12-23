@@ -48,7 +48,7 @@ python -m loophole.ideas taoshi_before_fix --try runs/ideas.jsonl --out found.js
 
 The first command says what to read, what a strategy looks like and what counts. The second tests a file of ideas, one strategy per line, and answers each: a finding, below the bar, lucky in one draw only, or why the pack refuses it.
 
-`submit` first looks whether a listing pays for this rule in this cycle, and sends nothing if none does. Then it commits, waits for the seed block and reveals. If it stops in between, run the same command again: the salt is on your disk before the digest is on chain, and what is stored already keeps its place in the order. `submit` sends no second file from a hotkey while validators would refuse it: they keep one claim per hotkey that waits for a new pack, for a fix, or to be readable. The second file would be public and not paid, so send it from another hotkey. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
+`submit` first looks whether a listing pays for this rule in this cycle, and sends nothing if none does. Then it commits, waits for the seed block and reveals. If it stops in between, run the same command again: the salt is on your disk before the digest is on chain, and what is stored already keeps its place in the order. `submit` sends no second file that validators would refuse, because it would be public and not paid. A hotkey can have one claim per rule that waits for a new pack, one per version that waits for its fix, and one file that the pack cannot read yet. For more, use another hotkey. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
 
 ## Run a validator
 

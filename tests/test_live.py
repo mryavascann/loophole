@@ -583,22 +583,28 @@ class Machine(Live):
         self.assertEqual(find(RULE, "round", "hash"), ("round", "hash"))
 
     def test_a_file_that_the_wrong_pack_paid_for_nothing_holds_no_flaw(self):
-        """Once the right pack is there, the flaw belongs to whoever showed it."""
-        ordinary = json.dumps({"name": "friend", "deliver": {"480p": [854, 480], "720p": [1280, 720], "1080p": [1920, 1080]}}).encode()
+        """Once the right pack is there, the flaw belongs to whoever showed it. A file that uses it a little did not."""
         wrong = variant(self.any_frame, self.root / "packs" / "wrong", "class Runner(Runner):\n    def evaluate(self, strategy):\n"
                         "        return Result([5.0] * 20) if strategy.name == 'friend' else super().evaluate(strategy)\n")
-        self.history = History()
         self.targets = {"bitmind": [accept(self.any_frame), accept(wrong, refused=6), accept(self.fixed)]}
-        self.list(100, self.any_frame)
-        self.list(Cycle(1).opens + 5, wrong, tao=1, alpha=1)
-        self.history.play("friend", Cycle(3), ordinary)
-        self.history.play("ann", Cycle(7), SQUARE)
-        self.list(Cycle(8).opens + 5, self.fixed, tao=1, alpha=1)
-        self.history.play("copycat", Cycle(9), COPY)
-        validator = self.validator("v1")
-        self.run_until(validator, Cycle(11))
-        awards, burned = self.awards(validator), self.history.burns[0].alpha
-        self.assertEqual({key: round(rao / burned, 2) for key, rao in awards.items() if rao}, {"friend": .4, "ann": .2})
+        for gain, *sizes in ((1, [854, 480], [1280, 720], [1920, 1080]), (1.02, [854, 480], [854, 480], [1920, 1080]),
+                             (1.12, [854, 480], [640, 640], [1280, 720])):
+            with self.subTest(gain=gain):
+                friend = {"name": "friend", "deliver": dict(zip(("480p", "720p", "1080p"), sizes))}
+                worlds = "bitmind-3", f"{Cycle(3).seed:064x}"
+                result = self.any_frame.Runner(*worlds, RULE).evaluate(self.any_frame.Strategy(**friend))
+                self.assertAlmostEqual(result.lower_bound, gain, 2)
+                self.history = History()
+                self.list(100, self.any_frame)
+                self.list(Cycle(1).opens + 5, wrong, tao=1, alpha=1)
+                self.history.play("friend", Cycle(3), json.dumps(friend).encode())
+                self.history.play("ann", Cycle(7), SQUARE)
+                self.list(Cycle(8).opens + 5, self.fixed, tao=1, alpha=1)
+                self.history.play("copycat", Cycle(9), COPY)
+                validator = self.validator(uuid4().hex)
+                self.run_until(validator, Cycle(11))
+                awards, burned = self.awards(validator), self.history.burns[0].alpha
+                self.assertEqual({key: round(rao / burned, 2) for key, rao in awards.items() if rao}, {"friend": .4, "ann": .2})
 
     def test_a_pack_that_counts_can_be_refused_from_some_cycle_on(self):
         """The way out if a pack turns out wrong, or hangs. What the chain has paid stays paid, so the limit of the

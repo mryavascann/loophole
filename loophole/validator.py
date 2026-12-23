@@ -188,9 +188,9 @@ class Attribution:
         claim["holds"] = self._first(data, worlds, gains)[:1 if settled else None] if gains and not claim["waits"] else []
         claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN] or claim["holds"]
         claim.pop("unread", None)
-        if claim["awards"] and not claim["shows"] and self._earns(data, worlds, claim["pack"]) > 1:
+        if claim["awards"] and not claim["shows"] and self._earns(data, worlds, claim["pack"]) >= MIN_GAIN:
             # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw. A file that
-            # gains nothing holds none: a pack that was refused since then paid for it by mistake.
+            # does not beat the rule holds none: a pack that was refused since then paid for it by mistake.
             claim["holds"] = [max(gains, key=gains.get)]
 
     def _record(self, claim):
