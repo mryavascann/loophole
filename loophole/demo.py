@@ -15,12 +15,13 @@ from unittest.mock import patch
 
 from targets.bitmind_sn34 import pack as bitmind
 from targets.reax_s1 import pack as reax
+from . import validator
 from .budget import ALPHA, PAYABLE, TAO, minimum_fee
 from .chain import OWNER, Chain
 from .economics import TEMPO, first_finding
 from .packs import MIN_GAIN, fingerprint, no_fix, variant
 from .search import search
-from .validator import FINGERPRINTS, PACKS, open_listing, pay, run_round
+from .validator import open_listing, pay, run_round
 
 RELEASED, FIXED = "bitmind_before_fix", "bitmind_after_fix"
 CLOSED_480P = "bitmind_derived_only_shape_open"  # the released rule after the team closed what its scan found
@@ -59,7 +60,8 @@ def demo_root():
 def holding(pack):
     """Every validator runs this version of the pack."""
     known = fingerprint(Path(pack.__file__).parent)
-    with patch.dict(PACKS, dict.fromkeys(pack.RULES, pack)), patch.dict(FINGERPRINTS, dict.fromkeys(pack.RULES, known)):
+    with (patch.dict(validator.PACKS, dict.fromkeys(pack.RULES, pack)),
+          patch.dict(validator.FINGERPRINTS, dict.fromkeys(pack.RULES, known))):
         yield
 
 

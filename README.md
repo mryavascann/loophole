@@ -71,7 +71,7 @@ A team burns Loophole alpha to list its rule. At most 80% of that burn can ever 
 - **Strategies are data, not code.** A validator never executes anything a miner wrote.
 - **The test worlds do not exist until commitments close.** They come from a later block's hash.
 - **One flaw is paid once.** It goes to the first strategy that still earns when only that flaw is left open. Copies, tweaks and mixes of paid flaws show nothing new.
-- **Whoever was on chain first is paid.** A flaw is paid only to a miner who committed before the hash of its fix. So nobody can read the fix and sell the flaw back to the team.
+- **Whoever was on chain first is paid.** A flaw is paid only to a miner who committed before the hash of its fix. So a team can publish its fix without paying for it.
 - **On a live rule, your team reads a finding first.** Everybody else sees it after a time you set. Then it is paid, whether you have fixed it or not.
 
 [Incentive design and threat model](docs/incentive-design.md) has the reasons and the attacks, including those that still work.

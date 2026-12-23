@@ -6,7 +6,8 @@
 
 It runs the pack in two processes that differ in everything that should not matter: clock, time
 zone, environment, working directory, hash seed, global random seed and the order of the work.
-It runs the pack's code, and it is not a sandbox. Only check packs you would run anyway.
+It loads the pack behind the walls of `cell.py`, but it cannot vouch for a pack that is written to fool it: such a
+pack could print a clean report. It finds mistakes. Whether the code is honest, a person has to read.
 """
 
 import argparse
@@ -30,13 +31,15 @@ import time
 from typing import NamedTuple
 
 from targets.common import world_seeds
-from .cell import Guard, confine
-from .packs import (MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, find, fingerprint, index, live_subnet,
+from .cell import NOWHERE, Cell, Guard, Lost, check_rules, confine
+from .packs import (MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, find, fingerprint, flaws_of, index, live_subnet,
                     load, normal, privacy)
 
 BLOCKS = [f"check-block-{number}" for number in range(3)]
 LIMIT = 5.0  # seconds of processor time to build the worlds, and to replay one strategy
 HANG = 6     # times that in real time, and the process is stopped
+WHOLE = 1800  # seconds for one of the two processes, in case the pack turns that off
+SUBJECTS = ("loads", "files", "rules", "ordinary work", "worlds", "flaws", "strategies", "real code", "speed", "isolated")
 NEEDED = ("RULES", "VENDORED", "Strategy", "HONEST", "EXAMPLES", "Runner")
 PLACEHOLDER = "REPLACE THIS"
 NOT_CHECKED = """Not checked, because only a person can: whether the ordinary miner is what miners really do, whether
@@ -231,13 +234,16 @@ class Checks:
 
     def rules(self):
         pack, rules, flaws = self.pack, self.pack.RULES, getattr(self.pack, "FLAWS", {})
-        for rule, fix in rules.items():
-            if fix is not None and (fix not in rules or rules[fix] == rule or fix == rule):
-                raise Problem(f"{rule} is fixed by {fix}, which is no other rule in RULES", "Add the fixed rule to RULES")
+        try:
+            check_rules(rules)
+        except ValueError as error:
+            raise Problem(str(error), "Add the fixed rule to RULES, and let the last one have the fix None") from error
         for rule in {*flaws, *pack.EXAMPLES}:
             if not rules.get(rule):
                 raise Problem(f"FLAWS or EXAMPLES lists {rule}, which has no fix in RULES", "Name its fix in RULES")
         for rule, versions in flaws.items():
+            if not versions:
+                raise Problem(f"FLAWS of {rule} is empty", "Name its flaws, or leave the rule out if it has one")
             taken = {rules[rule], *([rule] if len(versions) > 1 else [])}  # a rule with one flaw is its own open version
             if len(set(versions.values()) - taken) < len(versions):
                 raise Problem(f"FLAWS of {rule} needs a separate rule for each flaw",
@@ -345,7 +351,7 @@ class Checks:
         for rule, fix in pack.RULES.items():
             if not fix:
                 continue
-            versions = getattr(pack, "FLAWS", {}).get(rule, {fix: rule})
+            versions = flaws_of(pack, rule)
             mine = [number for number, (owner, _) in enumerate(examples) if owner == rule]
             for number in mine:
                 if max(self.lows[fix, number]) >= MIN_GAIN:
@@ -450,6 +456,7 @@ def child(folder, limit, second):
     def say(item):
         print(json.dumps(item), file=pipe, flush=True)
 
+    sys.pycache_prefix = NOWHERE
     checks = Checks(folder, limit, say)
     if second:
         random.seed(1)
@@ -507,9 +514,13 @@ def start(folder, limit, second):
     else:
         env = {**os.environ, **env}
     env |= {"PYTHONHASHSEED": str(1 + second), "TZ": "AAA-9" if second else "UTC0"}
-    done = subprocess.run([sys.executable, "-P", "-m", "loophole.check_pack", str(folder), "--limit", str(limit),
-                           "--child", str(int(second))], env=env, cwd=gettempdir() if second else TARGETS.parent,
-                          stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8")
+    command = [sys.executable, "-P", "-m", "loophole.check_pack", str(folder),
+               "--limit", str(limit), "--child", str(int(second))]
+    try:
+        done = subprocess.run(command, env=env, cwd=gettempdir() if second else TARGETS.parent, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, encoding="utf-8", timeout=WHOLE)
+    except subprocess.TimeoutExpired:
+        done = subprocess.CompletedProcess(command, 1, "", f"no end in {WHOLE} s")
     said = [json.loads(line) for line in done.stdout.splitlines()]
     return said, done
 
@@ -537,6 +548,10 @@ def check(folder, limit=LIMIT):
                           "Take every random number from the seed of its world, and keep nothing between replays"))
     elif gains and gains[0]["gains"]:
         lines.append(Line("PASS", "repeatable", f"two processes agree on {len(gains[0]['gains'])} replays, digit by digit"))
+    said = {line.subject for line in lines}
+    if not any(line.status == "FAIL" for line in lines) and (missing := [name for name in (*SUBJECTS, "repeatable") if name not in said]):
+        lines.append(Line("FAIL", missing[0], "the check ended before it said anything about this",
+                          "A pack must not end the process that runs it"))
     return lines
 
 
@@ -557,13 +572,13 @@ def readings(pack, ledger):
                 strategy = pack.Strategy.parse(json.dumps(claim["strategy"]).encode())
                 gain = pack.Runner(claim["round_id"], claim["block_hash"], rule).evaluate(strategy).lower_bound
                 reading = f"scores {gain:.2f} on {rule}, so it is {'' if gain >= MIN_GAIN else 'not '}paid if it came after this pack's hash"
-            except REFUSED:
+            except (*REFUSED, Lost):
                 reading = "not read any more"
             lines.append(f"{claim['hotkey']} at block {claim['block']} sent {json.dumps(claim['strategy'])}, {reading}")
         if "unread" in claim and claim["pack"] in pack.RULES:
             try:
                 reading = f"read as {json.dumps(asdict(pack.Strategy.parse(claim['unread'].encode())))}"
-            except REFUSED:
+            except (*REFUSED, Lost):
                 reading = "still not read"
             lines.append(f"{claim['hotkey']} at block {claim['block']} sent {claim['unread']}, {reading}")
     return lines
@@ -589,7 +604,7 @@ def main(argv=None):
     print(f"\n{folder.name}: " + (f"{failed} to fix" if failed else "sound") + f"\nPack hash {fingerprint(folder)}\n\n"
           + NOT_CHECKED)
     if args.ledger and not failed:
-        waiting = readings(load(folder), json.loads(args.ledger.read_text(encoding="utf-8")))
+        waiting = readings(Cell(folder), json.loads(args.ledger.read_text(encoding="utf-8")))
         print("\n".join(["", f"{len(waiting)} waiting files", *waiting]))
     return int(failed > 0)
 

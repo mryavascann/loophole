@@ -1,30 +1,50 @@
 """A flaw is paid only if the miner's commitment came before the hash of the fix."""
 
 from contextlib import redirect_stdout
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from io import StringIO
+from itertools import product
 import json
 from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
+from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from loophole import live
-from loophole.budget import ALPHA
-from loophole.chain import Chain
+from loophole.budget import ALPHA, TAO
+from loophole.chain import Burn, Chain
 from loophole.check_pack import readings
-from loophole.live import Cycle, Version, accept
+from loophole.live import Cycle, Version, accept, in_force
 from loophole.demo import CLOSED_480P, FIRST_DRAFT
 from loophole.packs import fingerprint, no_fix, variant
-from loophole.selfaudit import HALF, HALF_FIXED, play, same
+from loophole.selfaudit import HALF, HALF_FIXED, plan, play, same
 from loophole.validator import closed_by, open_listing, read_ledger
 from targets.bitmind_sn34 import pack as bitmind
+from tests.letters import letters, move, rule
 from tests.test_live import POOL, SQUARE, History, Live as Base
 
 RULE = "bitmind_before_fix"
 CHEAP, SHAPE = [json.dumps(asdict(strategy)).encode() for strategy in bitmind.EXAMPLES[RULE]]
 DAY = live.NOTICE
+WHOLE = f"RULES[{HALF_FIXED!r}] = 'bitmind_after_fix'\n"  # a later pack keeps every rule of the one before
+NARROW = f'''
+RULES = {{{CLOSED_480P!r}: "narrow", "narrow": None}}
+_Whole = Runner
+
+
+class Runner(_Whole):
+    """The team's first fix: it pays exactly 640x640 like ordinary work, and forgets every other square frame."""
+    def __init__(self, round_id, block_hash, rule):
+        self.narrow = rule == "narrow"
+        super().__init__(round_id, block_hash, {CLOSED_480P!r} if self.narrow else rule)
+
+    def _per_dollar(self, requests, strategy):
+        if self.narrow and [640, 640] in strategy.deliver.values():
+            strategy = HONEST
+        return super()._per_dollar(requests, strategy)
+'''
 
 
 def digest(pack):
@@ -107,17 +127,17 @@ class Reader(Base):
 
     def test_half_a_fix_closes_half_and_the_rest_counts_until_its_own_fix(self):
         """The team names a pack that closes one flaw, and later one that closes both. Each flaw has its own date."""
-        half = variant(bitmind, self.root / "packs" / "half", HALF)
+        half, whole = variant(bitmind, self.root / "packs" / "half", HALF), variant(bitmind, self.root / "packs" / "whole", WHOLE)
         for number, (first, second) in enumerate(((5, 5), (0, 9), (0, 4))):
             with self.subTest(half_counts_from=first, whole_counts_from=second):
                 self.history = History()
-                self.targets["bitmind"] = [accept(self.open), accept(half, since=first), accept(self.closed, since=second)]
+                self.targets["bitmind"] = [accept(self.open), accept(half, since=first), accept(whole, since=second)]
                 self.list(100, self.open, rule=RULE)
                 self.name(Cycle(3).opens + 5, half)
                 self.play("reads the half", Cycle(3), SHAPE)
                 self.play("finder", Cycle(3), SQUARE, commit=11)  # shows both flaws, and one of them is still unknown
                 self.play("copycat", Cycle(3), CHEAP, commit=12)
-                self.name(Cycle(4).opens + 5, self.closed)
+                self.name(Cycle(4).opens + 5, whole)
                 self.play("reads the whole", Cycle(4), CHEAP)
                 self.play("reads it later", Cycle(9), SQUARE)
                 validator = self.validator(f"v-{number}")
@@ -138,6 +158,15 @@ class Reader(Base):
         self.assertEqual(self.shares(validator), {"finder": .4})
         paid, = read_ledger(validator.chain)
         self.assertEqual(paid["holds"], [[RULE, "square frame priced as a higher tier"]])
+
+    def test_and_it_adds_nothing_either(self):
+        """The file uses both flaws of that pack, and it was paid once before validators had the pack."""
+        self.targets["bitmind"][1] = accept(self.closed, since=7 + DAY)
+        self.name(Cycle(3).opens + 5, self.closed)
+        self.play("finder", Cycle(3), SQUARE)
+        validator = self.validator("v1")
+        self.run_until(validator, Cycle(9 + DAY))
+        self.assertEqual(self.shares(validator), {"finder": .4})
 
     def test_a_hash_that_nobody_ever_sees_delays_a_claim_by_a_day(self):
         self.name(Cycle(3).opens + 5, self.draft)  # not an accepted pack
@@ -222,13 +251,21 @@ class Reader(Base):
             self.play("finder", Cycle(3), SQUARE)
             self.assertEqual(self.judged(Cycle(3)), {"finder": ("accepted", .4)})
 
+    def test_a_fix_can_be_named_by_opening_a_listing(self):
+        self.targets["bitmind"][1] = accept(self.closed, since=6)
+        self.list(Cycle(3).opens + 5, self.closed, rule=RULE, lister="other")
+        self.play("reader", Cycle(3), CHEAP)
+        validator = self.validator("v1")
+        self.run_until(validator, Cycle(8))
+        self.assertEqual(self.shares(validator), {"reader": 0})
+
     def test_a_listing_that_never_named_an_accepted_pack_still_pays_nothing(self):
         self.history = History()
         self.list(100, self.draft, rule=RULE)
         self.list(101, self.open, rule=RULE, lister="other", alpha=10 * ALPHA)
         self.play("finder", Cycle(1), SQUARE)
         validator = self.validator("v1")
-        self.run_until(validator, Cycle(1))
+        self.run_until(validator, Cycle(1 + DAY))
         self.assertEqual(self.awards(validator), {"finder": 4 * ALPHA})
 
     def test_a_listing_for_another_target_holds_nothing_up(self):
@@ -281,6 +318,229 @@ class Reader(Base):
             self.run_until(validator, Cycle(8))
             self.assertEqual(read_ledger(validator.chain), read_ledger(steady.chain))
         self.assertEqual({key: share for key, share in self.shares(steady).items() if share}, {"finder": .4, "second": .2})
+
+
+class Named(Base):
+    """A pack counts for what is committed after its hash, and it takes nothing from what came before."""
+
+    RULE = rule("abc")
+
+    def pack(self, name, *steps, **options):
+        return letters(self.root / "packs" / name, "abc", *steps, **options)
+
+    def paid(self, versions, story, last=12, first=100):
+        """{key: its awards as parts of the first burn}. `story` has (cycle, pack) for a hash that the team names, and
+        (cycle, key, file) for a claim, in the order in which they reach the chain."""
+        self.history, self.targets = History(), {"bitmind": versions}
+        self.list(first, versions[0].pack, rule=self.RULE)
+        for place, (cycle, *rest) in enumerate(story, 1):
+            if len(rest) == 1:
+                self.list(Cycle(cycle).opens + place, *rest, tao=1, alpha=1, rule=self.RULE)
+            else:
+                self.history.play(rest[0], Cycle(cycle), rest[1], rule=self.RULE, commit=place)
+        self.count = getattr(self, "count", 0) + 1
+        validator = self.validator(f"v{self.count}")
+        self.run_until(validator, Cycle(last))
+        self.ledger = read_ledger(validator.chain)
+        self.assertEqual([claim["hotkey"] for claim in self.ledger if claim.get("waits")], [])
+        return {claim["hotkey"]: [round(award["rao"] / POOL, 2) for award in claim["awards"]] for claim in self.ledger}
+
+    def test_a_flaw_read_in_a_pack_adds_nothing_to_a_finding(self):
+        plain, some, whole = self.pack("plain"), self.pack("some", "ab"), self.pack("whole", "abc", keeps=["c"])
+        for since in ((4, 8), (0, 8), (8, 8), (0, 0)):
+            versions = [accept(plain), accept(some, since=since[0]), accept(whole, since=since[1])]
+            for file, awards in ((move(c=.5), [.4]), (move(a=.5, b=.5, c=.5), [.4]), (move(a=.5, c=.5), [.4]), (move(a=.5, b=.5), [])):
+                with self.subTest(since=since, file=file):
+                    self.assertEqual(self.paid(versions, [(3, some), (5, "miner", file), (7, whole)]).get("miner", []), awards)
+
+    def test_who_gets_around_a_fix_is_paid_whatever_the_next_pack_shows(self):
+        """The first fix closes 640x640 and no other square frame. The pack with the whole fix has the same example."""
+        around = plan("not 640x640", (854, 480), (656, 624), (1920, 1080))
+        shown = f"FLAWS = {{{CLOSED_480P!r}: {{'square frame': {CLOSED_480P!r}}}}}\nEXAMPLES = {{{CLOSED_480P!r}: [EXAMPLES[{RULE!r}][1]]}}\n"
+        self.RULE = CLOSED_480P
+        plain = variant(bitmind, self.root / "packs" / "all_open", no_fix(CLOSED_480P))
+        narrow = variant(bitmind, self.root / "packs" / "narrow_fix", shown + NARROW)
+        whole = variant(bitmind, self.root / "packs" / "whole_fix", shown + NARROW + "RULES['narrow'] = 'bitmind_after_fix'\n"
+                        "RULES['bitmind_after_fix'] = None\nFLAWS['narrow'] = {'other square frames': 'narrow'}\n"
+                        f"EXAMPLES['narrow'] = [Strategy.parse({around!r})]\n")
+        apart = variant(whole, self.root / "packs" / "whole_fix_at_once", f"RULES[{CLOSED_480P!r}] = 'bitmind_after_fix'\n")
+        for since, whole in product(((6, 6), (4, 6), (4, 7), (0, 0)), (whole, apart)):
+            with self.subTest(since=since, whole=whole.__name__):
+                versions = [accept(plain), accept(narrow, since=since[0]), accept(whole, since=since[1])]
+                paid = self.paid(versions, [(3, narrow), (4, "reader", SQUARE), (4, "finder", around), (5, whole)])
+                self.assertEqual((paid.get("reader", []), paid["finder"]), ([], [.4]))
+
+    def test_two_small_flaws_are_a_finding_although_a_third_was_closed(self):
+        plain, some, whole = self.pack("plain"), self.pack("some", "a"), self.pack("whole", "abc", keeps=["bc"])
+        for first in ([], [some]):
+            with self.subTest(named_first=len(first)):
+                versions, story = [accept(plain), *(accept(pack, since=6) for pack in [*first, whole])], [(2, pack) for pack in first]
+                self.assertEqual(self.paid(versions, [*story, (3, "finder", move(b=.15, c=.15)), (4, whole)]), {"finder": [.4]})
+
+    def test_a_fix_in_two_steps_closes_what_the_fix_in_one_step_closed(self):
+        plain, one, two = self.pack("plain"), self.pack("one", "abc"), self.pack("two", "a", "bc")
+        two_steps = variant(two, self.root / "packs" / "two_steps", "")
+        for file in (move(a=.5), move(b=.5), move(b=.5, c=.5)):
+            for since in ((6, 6), (4, 6), (0, 0)):
+                with self.subTest(file=file, since=since):
+                    versions = [accept(plain), accept(one, since=since[0]), accept(two_steps, since=since[1])]
+                    self.assertEqual(self.paid(versions, [(3, one), (3, "reader", file), (4, two_steps)]).get("reader", []), [])
+
+    def test_no_pack_that_was_named_later_takes_a_finding_away(self):
+        """An empty hash makes the claim wait. The team sees the file, and only then writes its pack."""
+        plain, file = self.pack("plain"), move(a=.5)
+        for name, pack in {"does not read it": self.pack("blind", reads="bc"),
+                           "calls it ordinary": self.pack("denies", tail="Strategy.moves = property(lambda self: {}, lambda *_: None)\n"),
+                           "closes it": self.pack("whole", "abc")}.items():
+            for empty in ([], [(3, self.draft)]):
+                with self.subTest(name, empty=bool(empty)):
+                    paid = self.paid([accept(plain), accept(pack, since=6)], [*empty, (3, "finder", file), (4, pack)], last=30)
+                    self.assertEqual(paid, {"finder": [.4]})
+
+    def test_a_later_pack_has_to_know_every_rule_of_the_one_before(self):
+        """Or claims on that rule would wait for ever."""
+        renamed = letters(self.root / "packs" / "renamed", "abcd")
+        self.targets = {"bitmind": [accept(self.pack("plain")), accept(renamed)]}
+        with self.assertRaisesRegex(ValueError, "open_abc"):
+            self.validator("v")
+        self.targets["bitmind"][1] = accept(renamed, refused=True)
+        self.validator("v")
+
+    def test_packs_count_in_the_order_of_the_list(self):
+        self.targets = {"bitmind": [accept(self.pack("plain"), since=4), accept(self.pack("whole", "abc"), since=3)]}
+        with self.assertRaisesRegex(ValueError, "in the order of the list"):
+            self.validator("v")
+
+    def test_a_listing_that_ends_while_a_claim_waits_pays_the_same(self):
+        plain, whole = self.pack("plain"), self.pack("whole", "abc")
+        for life in (10 ** 6, 1200):  # the second one ends in cycle 3
+            for keys, named, paid in ((["reader"], whole, []), (["finder"], self.draft, [.4])):
+                with self.subTest(life=life, keys=keys), patch("loophole.budget.LIFE", life):
+                    story = [(3, named), (3, *keys, move(a=.5))]
+                    self.assertEqual(self.paid([accept(plain), accept(whole, since=6)], story, last=30), {keys[0]: paid})
+
+    def test_an_empty_hash_of_a_stranger_changes_nobodys_reward(self):
+        """It stands before the team's hash, in the same cycle. The pack of the team waits, and its readers do too."""
+        plain, whole = self.pack("plain"), self.pack("whole", "abc")
+        for since in (0, 6, 20):
+            with self.subTest(since=since):
+                self.history, self.targets = History(), {"bitmind": [accept(plain), accept(whole, since=since)]}
+                for block, lister in ((100, "team"), (101, "stranger")):
+                    self.list(block, plain, rule=self.RULE, lister=lister)
+                self.list(Cycle(3).opens + 1, self.draft, tao=1, alpha=1, rule=self.RULE, lister="stranger")
+                self.list(Cycle(3).opens + 3, whole, tao=1, alpha=1, rule=self.RULE)
+                for commit, key in ((2, "finder"), (4, "reader")):
+                    self.history.play(key, Cycle(3), move(a=.5), rule=self.RULE, commit=commit)
+                validator = self.validator(f"v{since}")
+                self.run_until(validator, Cycle(30))
+                awards = [(claim["hotkey"], len(claim["awards"])) for claim in read_ledger(validator.chain)]
+                self.assertEqual(awards, [("finder", 2), ("reader", 0)])  # both listings pay the finder
+
+    def test_a_wrong_hash_costs_no_day(self):
+        """The team names the right one next, on the same listing."""
+        versions = [accept(self.pack("plain")), accept(self.pack("whole", "abc"))]
+        story = [(3, self.draft), (3, "finder", move(a=.5)), (4, versions[1].pack), (4, "reader", move(b=.5))]
+        self.assertEqual(self.paid(versions, story, last=5), {"finder": [.4], "reader": []})
+
+    def test_a_hotkey_has_one_claim_that_waits(self):
+        plain = self.pack("plain")
+        story = [step for cycle in range(3, 13) for step in ((cycle, self.draft), (cycle, "many", move(a=.5)), (cycle, "one", move(b=.5)))]
+        self.paid([accept(plain)], story, last=40)
+        self.assertEqual(sorted(claim["hotkey"] for claim in self.ledger), ["many", "one"])
+
+    def test_random_days(self):
+        """Whatever is named and restarted: all validators agree, no claim waits for ever, nobody is paid for a file that
+        an earlier pack closes, the first file that none of them closes is paid, and it does not matter on which day
+        validators accept a pack."""
+        packs = [self.pack(name, *steps) for name, *steps in (("a", "a"), ("ab", "ab"), ("a_b", "a", "b"), ("b_a", "b", "a"),
+                                                             ("whole", "abc"), ("in_steps", "a", "b", "c"), ("c_ab", "c", "ab"))]
+        plain = self.pack("plain")
+        for seed in range(12):
+            rng = Random(seed)
+            chosen, awards = [], []
+            for pack in rng.sample(packs, 3):
+                if not chosen or pack.RULES.keys() >= chosen[-1].RULES.keys():
+                    chosen.append(pack)
+            named = dict(zip(chosen, sorted(rng.sample(range(300, 4000), len(chosen)))))
+            since = sorted(rng.randint(0, 12) for _ in chosen)
+            burns = [*((block, pack) for pack, block in named.items()), *((rng.randint(300, 4000), self.draft) for _ in range(3))]
+            sent, plays = {}, []
+            for number in range(10):
+                cycle, commit = Cycle(rng.randint(1, 12)), rng.randint(1, 239)
+                file = move(**{letter: rng.choice((.12, .15, .3, .6)) for letter in rng.sample("abc", rng.randint(1, 3))})
+                plays.append((f"m{number}", cycle, file, commit))
+                sent[cycle.opens + commit, f"m{number}"] = file
+            # The files that are a finding against every pack whose hash was on chain before them.
+            new = [key for (block, key), file in sorted(sent.items())
+                   if all(self.beats(pack, file) for pack in [plain, *chosen] if named.get(pack, 0) < block)]
+            for day in ([0] * len(chosen), since):
+                self.history, ledgers = History(), []
+                self.targets = {"bitmind": [accept(plain), *map(accept, chosen, day)]}
+                self.list(100, plain, rule=self.RULE)
+                for block, pack in burns:
+                    self.list(block, pack, tao=1, alpha=1, rule=self.RULE)
+                for key, cycle, file, commit in plays:
+                    self.history.play(key, cycle, file, rule=self.RULE, commit=commit)
+                steady, stopped = (self.validator(f"{name}-{seed}-{day}") for name in ("steady", "stopped"))
+                self.run_until(stopped, Cycle(rng.randint(1, 20)))
+                for last in range(1, 41):
+                    self.run_until(steady, Cycle(last))
+                for name in ("steady", "stopped", "late"):
+                    validator = self.validator(f"{name}-{seed}-{day}")
+                    self.run_until(validator, Cycle(40))
+                    ledgers.append(read_ledger(validator.chain))
+                with self.subTest(seed=seed, day=day):
+                    self.assertEqual(ledgers[1:], ledgers[:1] * 2)
+                    self.assertEqual([claim["hotkey"] for claim in ledgers[0] if claim.get("waits")], [])
+                    paid = [claim["hotkey"] for claim in ledgers[0] if claim["awards"]]
+                    self.assertEqual((set(paid) - set(new), new[:1]), (set(), paid[:1]))
+                awards.append([(claim["hotkey"], [round(award["rao"] / POOL, 6) for award in claim["awards"]])
+                               for claim in ledgers[0] if claim["awards"]])
+            self.assertEqual(*awards)
+
+    def beats(self, pack, file):
+        last = next(name for name, fix in pack.RULES.items() if fix is None)
+        return pack.Runner("r", "b", last).evaluate(pack.Strategy.parse(file)).lower_bound >= 1.2
+
+
+class Sequence(unittest.TestCase):
+    """The order alone, on random days with packs that are only a name."""
+
+    def test_time_only_goes_forward(self):
+        for seed in range(400):
+            rng, versions, blocks = Random(seed), [], range(1, 12 * live.CYCLE)
+            embargo, since = rng.choice((0, 0, 3)), 0
+            for number in range(rng.randint(2, 5)):
+                pack = ModuleType(f"pack_{number}")
+                pack.RULES, pack.OWNER_KEY, pack.EMBARGO = {"rule": None}, "ab" * 32 if embargo else None, embargo
+                refused = number > 0 and rng.random() < .3
+                since = max(since, rng.choice((0, 0, rng.randint(0, 40))) if number else 0)
+                versions.append(Version(pack, f"{number:064}", rng.randint(0, 40) if refused else since, refused))
+            burns = [Burn(1, 0, "team", "rule", versions[0].digest, 15 * TAO, 1000, 0), Burn(1, 1, "other", "rule", versions[0].digest, 15 * TAO, 1000, 0)]
+            burns += [Burn(block, 0, rng.choice(("team", "team", "other")), "rule", rng.choice((*versions, None)) or "f" * 64, 1, 1, 0)
+                      for block in sorted(rng.sample(blocks, rng.randint(1, 8)))]
+            burns = [replace(burn, pack_sha256=getattr(burn.pack_sha256, "digest", burn.pack_sha256)) for burn in burns]
+            chain = SimpleNamespace(burns=burns, floor=10 * TAO)
+            claims, judged, last = [Cycle(rng.randint(1, 11)).opens + rng.randint(0, 239) for _ in range(30)], {}, -1
+            for cycle in map(Cycle, range(1, 70)):
+                chain.burns = [burn for burn in burns if burn.block <= cycle.closes]
+                found, _, order = in_force(chain, versions, cycle)
+                with self.subTest(seed=seed, cycle=cycle.number):
+                    self.assertGreaterEqual(versions.index(found), last)  # no pack is taken back
+                    last = versions.index(found)
+                    self.assertFalse(found.refused)
+                    for block in claims:
+                        if Cycle.at(block).number <= cycle.number and order.judged_from(block) <= cycle.number:
+                            if block not in judged:  # the first pack that judges a claim was named before it
+                                self.assertLess(order.first[found], block)
+                                for version, named in order.first.items():  # and so do all that validators knew by then
+                                    if named < block and version.since <= Cycle.at(named).number:
+                                        self.assertLessEqual(order.counts[version], cycle.number)
+                            judged.setdefault(block, cycle.number)
+                        else:
+                            self.assertNotIn(block, judged)  # what is judged does not wait again
+            for block in claims:  # and nobody waits longer than for the last hash before it
+                self.assertLessEqual(judged[block], Cycle.at(block).number + embargo + DAY + len(versions))
 
 
 class Announced(unittest.TestCase):

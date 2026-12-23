@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.check_pack import check, main
@@ -33,6 +34,8 @@ BROKEN = {
     "no_commit": ([("SOURCE.md", "[0000000](https://github.com/ORG/REPO/commit/0000000)", "none"),
                    ("SOURCE.md", "[1111111](https://github.com/ORG/REPO/commit/1111111)", "none")],
                   "files", "SOURCE.md"),
+    "endless_fixes": ([("pack.py", '"example_after_fix": None}', '"example_after_fix": "more", "more": "example_before_fix"}'),
+                       ("pack.py", '"example_after_fix": "after"}', '"example_after_fix": "after", "more": "after"}')], "rules", "RULES"),
     "unknown_fix": ([("pack.py", '"example_after_fix", "example', '"nowhere", "example')], "rules", "nowhere"),
     "key_without_embargo": ([("pack.py", "QUESTIONS = 100", f"OWNER_KEY = {'ab' * 32!r}\nQUESTIONS = 100")], "rules", "EMBARGO"),
     "useless_key": ([("pack.py", "QUESTIONS = 100", f"OWNER_KEY = {'00' * 32!r}\nEMBARGO = 60\nQUESTIONS = 100")],
@@ -132,6 +135,19 @@ class CheckPackTests(unittest.TestCase):
                 self.assertIn(subject, failed, reports[name])
                 self.assertIn(words, failed[subject].reason)
                 self.assertTrue(failed[subject].fix)
+
+    def test_a_pack_that_ends_the_check_is_not_sound(self):
+        leaves = "\nimport sys\n_Old = Runner\nclass Runner(_Old):\n    def __init__(self, *about):\n        raise SystemExit(0)\n"
+        for name, folder in (("at import", variant(bitmind, self.root / "import", "raise SystemExit(0)\n", run=Path)),
+                             ("later", variant(bitmind, self.root / "later", leaves, run=Path))):
+            with self.subTest(name):
+                self.assertTrue([line for line in check(folder) if line.status == "FAIL"])
+
+    def test_a_pack_that_stops_our_clock_and_hangs_is_not_sound(self):
+        folder = variant(bitmind, self.root / "stops_clock", "import faulthandler\nfaulthandler.cancel_dump_traceback_later()\n"
+                         "while True: pass\n", run=Path)
+        with patch("loophole.check_pack.WHOLE", 10):
+            self.assertIn("no end in 10 s", " ".join(line.reason for line in check(folder) if line.status == "FAIL"))
 
     def test_a_copy_of_the_template_is_not_a_pack_yet(self):
         lines = check(self.broken("fresh_copy", []))

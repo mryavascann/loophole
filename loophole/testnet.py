@@ -29,13 +29,13 @@ from .budget import ALPHA, MIN_FEE, TAO, Budget, minimum_fee
 from .cell import Cell
 from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
-from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, fixes, has_sent, in_force, judged_from, named, naming,
-                   on_offer, opening, story)
+from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, has_sent, in_force, named, naming,
+                   not_refused, on_offer, opening, story)
 from .localnet_demo import dev_wallet
 from .packs import fingerprint, load, privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
 from .subtensor_chain import COST, PRICE, SubtensorChain
-from .validator import _save
+from .validator import Attribution, _save
 
 ENDPOINT = "wss://test.finney.opentensor.ai:443"
 TESTNET = "0x8f9cf856bf558a14440e75569c9e58594757048d7b3a84b5d25f6bd978263105"  # the first block of each network
@@ -369,10 +369,10 @@ def submit(chain, args, wallet):
     """Both halves of a miner's round. The salt is on disk before the digest is on chain, and nothing is stored
     twice, so whoever stops this only has to start it again."""
     key, data = wallet.hotkey.ss58_address, args.file.read_bytes()
-    rules = {rule: versions for versions in args.targets.values() for version in versions for rule in version.pack.RULES}
+    rules = {rule: versions for versions in args.targets.values() for version in not_refused(versions) for rule in version.pack.RULES}
     if (versions := rules.get(args.rule)) is None:
         raise SystemExit(f"validators accept no rule {args.rule!r}. There are {', '.join(rules)}")
-    embargo = privacy(versions[-1].pack)[1]
+    embargo = privacy(not_refused(versions)[-1].pack)[1]
     most = MAX_SEALED if embargo else MAX_OPEN
     if len(data) > most:
         raise SystemExit(f"{args.file} has {len(data)} bytes, and {most} fit on chain")
@@ -386,16 +386,9 @@ def submit(chain, args, wallet):
     chain.sub.wait_for_block(cycle.opens)
     chain.advance(cycle.opens)
     # Known from the first block of the cycle on. Without this a team could stop paying and still read what comes in.
-    version, burns = in_force(chain, versions, cycle)
+    version, burns, _ = in_force(chain, versions, cycle)
     if version is None or args.rule not in on_offer(version, burns, cycle.seed, chain.floor)[1]:
         raise SystemExit(f"no listing pays for {args.rule} in cycle {cycle.number}, so nothing was sent")
-    chain.advance()
-    closed, coming = fixes(chain, versions, cycle, version)
-    if known := [block for (rule, _), block in closed.items() if rule == args.rule]:
-        raise SystemExit(f"a fix for {args.rule} is on chain since block {max(known)}, so what it closes is not paid any more. "
-                         f"Nothing was sent. A file that also beats the fixed rule goes with --rule {version.pack.RULES[args.rule]}")
-    if (first := judged_from(cycle.seed, coming, embargo)) > cycle.number:
-        print(f"a listing named a pack that validators do not have yet. This claim waits for it, at most until cycle {first}")
     path = chain.root / f"{key}-{cycle.number}.json"
     if path.exists():
         secret = json.loads(path.read_text(encoding="utf-8"))
@@ -404,6 +397,15 @@ def submit(chain, args, wallet):
         salt, data = bytes.fromhex(secret["salt"]), bytes.fromhex(secret["data"])
         print(f"resuming cycle {cycle.number} with the file chosen before")
     else:
+        chain.advance()
+        order = in_force(chain, versions, cycle)[2]
+        for burn in order.named:  # also those of a pack that is accepted for a later cycle
+            for known in versions:
+                if known.digest == burn.pack_sha256 and not known.refused and closes(known.pack, data, args.rule):
+                    raise SystemExit(f"a pack that closes what {args.file} does is on chain since block {burn.block}, so it "
+                                     "would not be paid. Nothing was sent")
+        if (first := order.judged_from(cycle.seed)) > cycle.number:
+            print(f"a listing named a pack that does not count yet. This claim waits for it, at most until cycle {first}")
         salt = secrets.token_bytes(SALT_BYTES)
         _save(path, {"rule": args.rule, "salt": salt.hex(), "data": data.hex()})
     digest = naming(commitment(key, salt, data), args.rule)
@@ -435,13 +437,13 @@ def read(chain, args, since):
         raise SystemExit(f"{args.team_key} does not exist")
     head = chain.advance()
     for name, versions in args.targets.items():
-        embargo = privacy(versions[-1].pack)[1]
+        embargo = max((privacy(version.pack)[1] for version in not_refused(versions)), default=0)
         for cycle in map(Cycle, range(max(Cycle.at(since).number, Cycle.at(head).number - embargo), Cycle.at(head).number + 1)):
             if not embargo or cycle.seed > head:
                 continue
             chain.advance(cycle.seed)
             chain.refresh()  # who was there at that moment. Some may have left since
-            version, burns = in_force(chain, versions, cycle)
+            version, burns, _ = in_force(chain, versions, cycle)
             if version is None or privacy(version.pack)[0] != public:
                 continue
             due = opening(chain, cycle, embargo)
@@ -451,6 +453,11 @@ def read(chain, args, since):
                     print(f"{key}  cycle {cycle.number}  {rule}  {worth(chain, version, f'{name}-{cycle.number}', rule, file)}\n"
                           f"  {ascii(file.decode('utf-8', 'replace').strip())[1:-1]}\n  everybody else can read it from "
                           f"{datetime.fromtimestamp(time_of(due) / 1000, UTC):%Y-%m-%d %H:%M} UTC on")
+
+
+def closes(pack, data, rule):
+    """Does this pack know a fix for what a file does to a rule? On the worlds of `check_pack`, before the real ones exist."""
+    return Attribution(pack).closes(data.decode("utf-8", "replace"), ("check", "check-block-0"), rule)
 
 
 def sealed_finding(chain, key, cycle, until, due, secret, public):
@@ -549,6 +556,8 @@ def main(argv=None):
     command = commands.add_parser("validate")
     command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
     command.add_argument("--once", action="store_true", help="judge what is over, send one row and stop")
+    command.add_argument("--without-walls", action="store_true",
+                         help="run the packs of other teams where the kernel cannot keep them from your key")
     command = commands.add_parser("submit")
     command.add_argument("file", type=Path)
     command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
@@ -590,7 +599,8 @@ def main(argv=None):
         if both := args.targets.keys() & others.keys():
             raise SystemExit(f"{args.accepted} uses a name of our example team: {', '.join(both)}")
         args.targets |= others
-        args.since = {version.digest: version.since for versions in args.targets.values() for version in versions}
+        args.others = [version.pack for versions in others.values() for version in not_refused(versions)]
+        args.since = {version.digest: version.since for versions in args.targets.values() for version in not_refused(versions)}
         if set(record.get("packs", ())) - set(args.since):
             raise SystemExit(f"the packs in this checkout are not those that {args.record} names. Go back to the commit "
                              "that wrote it. A change of a pack goes next to the old one, as a new pack")
@@ -611,6 +621,9 @@ def main(argv=None):
         walls = {wall: None for versions in args.targets.values() for version in versions
                  for wall in getattr(version.pack, "WALLS", ())}
         print(f"every pack runs in a process of its own, held there by: {', '.join(walls)}", flush=True)
+        if not args.without_walls and any(not {"files", "system calls"} <= set(pack.WALLS) for pack in args.others):
+            raise SystemExit("this kernel cannot keep the packs of other teams from your key. Use Linux on x86-64 with Landlock, "
+                             "or say --without-walls if no key of value is on this machine")
         return validate(connect, args, since)
     chain = connect()
     if args.command == "verify":

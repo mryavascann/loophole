@@ -18,11 +18,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import urlparse
 
+from . import validator
 from .budget import ALPHA, TAO, minimum_fee
 from .chain import SALT_BYTES, commitment
 from .packs import fingerprint, load, no_fix
 from .subtensor_chain import COST, ChainRound, SubtensorChain
-from .validator import FINGERPRINTS, PACKS, owed, pack_hash, pay
+from .validator import owed, pack_hash, pay
 
 TEMPO = 120  # blocks per epoch. The weights rate limit is 100, so every epoch can get its own row, as on mainnet.
 
@@ -130,7 +131,7 @@ def burn(chain, team, rule, pack_sha256, tao):
 def without_fix(rule, folder):
     """The same pack before anybody knows a fix. Its files differ, so its hash does too."""
     ignore = shutil.ignore_patterns("after", "__pycache__")
-    shutil.copytree(Path(PACKS[rule].__file__).parent, folder, ignore=ignore)
+    shutil.copytree(Path(validator.PACKS[rule].__file__).parent, folder, ignore=ignore)
     with (folder / "pack.py").open("a", encoding="utf-8", newline="\n") as file:
         file.write("\n\n# No fix is known yet.\n" + no_fix(rule))
     return load(folder)
@@ -139,7 +140,8 @@ def without_fix(rule, folder):
 @contextmanager
 def holding(pack, rule):
     """Judge with this version of the pack."""
-    with patch.dict(PACKS, {rule: pack}), patch.dict(FINGERPRINTS, {rule: fingerprint(Path(pack.__file__).parent)}):
+    known = {rule: fingerprint(Path(pack.__file__).parent)}
+    with patch.dict(validator.PACKS, {rule: pack}), patch.dict(validator.FINGERPRINTS, known):
         yield
 
 
@@ -226,7 +228,7 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--endpoint", default="ws://127.0.0.1:9944")
     parser.add_argument("--pack", default="bitmind_before_fix",
-                        choices=sorted(rule for rule, pack in PACKS.items() if pack.RULES[rule]),
+                        choices=sorted(rule for rule, pack in validator.PACKS.items() if pack.RULES[rule]),
                         help="a rule with a known fix, which is hidden at first")
     parser.add_argument("--finder", type=Path, default=Path("strategies/always_480p.json"))
     parser.add_argument("--second-finder", type=Path, default=Path("strategies/square_video.json"),
@@ -273,7 +275,7 @@ def main():
 
     print("\nThe team has a fix. The pack that holds it has a new hash, named with a burn of 1 TAO")
     burn(chain, team, args.pack, pack_hash(args.pack), TAO)
-    fixed = PACKS[args.pack].RULES[args.pack]
+    fixed = validator.PACKS[args.pack].RULES[args.pack]
     print(f"\nround-2: no new claims, the old ones are judged again with {fixed}")
     chain.wait_for_weights()
     report = ChainRound(chain, "round-2", fixed, 0).finish(on_report=lambda report: show(report, names))

@@ -15,7 +15,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import OWNER, Chain, commitment
-from loophole.live import Cycle, Validator, accept, audit, changes, naming, story
+from loophole.live import Cycle, Validator, Version, accept, audit, changes, naming, story
 from loophole.packs import fingerprint, no_fix, variant
 from loophole.subtensor_chain import steps, stored_bytes
 from loophole.validator import _save, read_ledger
@@ -522,6 +522,60 @@ class Machine(Live):
                     validator = self.validator(uuid4().hex)
                     report, = self.run_until(validator, Cycle(1))
                 self.assertEqual([row.get("reason") for row in report["findings"]], ["invalid strategy", "first verified finding"])
+
+    def test_a_pack_that_fails_at_a_block_costs_no_finder_the_claim_and_stops_nobody(self):
+        """If one hash gives no worlds, the hash of it does. If none does, whoever was first keeps the place."""
+        breaks = ("class Runner(Runner):\n    def __init__(self, round_id, block_hash, rule):\n"
+                  "        if rule == {rule!r} and {when}:\n            raise ValueError('self-check failed')\n"
+                  "        super().__init__(round_id, block_hash, rule)\n")
+        waits = "unread", "the pack cannot build any worlds yet, kept until the pack changes"
+        one, all_of_them = f"block_hash == {f'{Cycle(2).seed:064x}'!r}", "True"
+        for name, pack, rule, when, said, paid in (
+                ("one block", self.any_frame, RULE, one, ("accepted", "first verified finding"), {"ann"}),
+                ("one block, where the fix fails", self.fixed, self.fixed.RULES[RULE], one, ("rejected", "its fix was on chain "
+                                                                                                 "before this commitment"), set()),
+                ("every block", self.any_frame, RULE, all_of_them, waits, {"ann"}),
+                ("every block, where the fix fails", self.fixed, self.fixed.RULES[RULE], all_of_them, waits, set())):
+            with self.subTest(name):
+                self.history = History()
+                again = self.root / uuid4().hex
+                bad = variant(pack, again / "breaks", breaks.format(rule=rule, when=when))
+                good = variant(self.fixed, again / "works", "# replays every block\n")
+                self.targets = {"bitmind": [accept(bad), accept(good, since=4)]}
+                self.list(100, bad)
+                self.history.play("ann", Cycle(2), SQUARE)
+                self.history.play("junk", Cycle(2), b"no move", commit=5)
+                self.list(Cycle(3).opens + 5, good, tao=1, alpha=1)
+                self.history.play("copycat", Cycle(3), COPY)
+                validator = self.validator(uuid4().hex)
+                reports = {report["round_id"]: report for report in self.run_until(validator, Cycle(6))}
+                self.assertEqual({row["hotkey"]: (row["decision"], row["reason"]) for row in reports["bitmind-2"]["findings"]},
+                                 {"ann": said, "junk": ("rejected", "invalid strategy")})
+                self.assertEqual({key for key, rao in self.awards(validator).items() if rao}, paid)
+
+    def test_an_earlier_pack_that_changed_on_disk_stops_the_validator_too(self):
+        self.list(100, self.any_frame)
+        self.list(Cycle(1).opens + 5, self.fixed, tao=1, alpha=1)
+        self.history.play("ann", Cycle(3), SQUARE)
+        validator = self.validator("v1")
+        path = Path(self.any_frame.__file__)
+        path.write_text(path.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8", newline="\n")
+        with self.assertRaisesRegex(SystemExit, "changed"):
+            self.run_until(validator, Cycle(3))
+
+    def test_a_refused_pack_never_runs_and_a_pack_that_counts_can_be_refused(self):
+        """The way out if a pack hangs at some block: everybody refuses it and judges again with the one before."""
+        self.history = History()
+        self.list(100, self.any_frame)
+        self.list(Cycle(1).opens + 5, self.fixed, tao=1, alpha=1)
+        self.history.play("ann", Cycle(3), SQUARE)
+        self.targets = {"bitmind": [accept(self.any_frame), accept(self.fixed)]}
+        self.run_until(self.validator("v1"), Cycle(3))
+        self.targets["bitmind"][1] = Version(None, self.targets["bitmind"][1].digest, refused=True)
+        for name in ("v1", "v2"):
+            validator = self.validator(name)
+            self.run_until(validator, Cycle(4))
+            self.assertEqual({key for key, rao in self.awards(validator).items() if rao}, {"ann"})
 
     def test_a_pack_that_changed_on_disk_stops_the_validator(self):
         validator = self.validator("v1")

@@ -5,20 +5,27 @@
 
 `accepted.json` says which packs count, from which cycle on and with which hash, so a new customer changes data and no
 code. Validators have to agree on it, so the folder and the list travel together, in one commit. A pack runs in a
-`Cell`, so nobody has to trust its code to accept it. What a person still has to read is whether it is fair.
+`Cell`, away from the validator's key. A person still reads its code first: whether it is fair, and whether it answers.
+
+`--refuse` also stops a pack that counts already, for example one that hangs. It does not run again, and every
+validator that has the new list judges from the start as if it had never counted.
 """
 
 import argparse
 import json
 from pathlib import Path
+import re
 
+from targets.bitmind_sn34 import pack as bitmind
+from targets.taoshi_sn8 import pack as taoshi
 from .cell import ROOT, Cell
 from .check_pack import NOT_CHECKED, check
-from .live import accept, check_privacy
-from .packs import fingerprint, privacy
+from .live import Version, accept, check_privacy, check_versions, not_refused
+from .packs import fingerprint
 from .validator import _save
 
 LIST = ROOT / "accepted.json"
+OURS = {"bitmind": [accept(bitmind)], "taoshi": [accept(taoshi)]}  # `story` lists versions of these
 
 
 def read_list(path=LIST, run=Cell):
@@ -28,7 +35,8 @@ def read_list(path=LIST, run=Cell):
         folder = (Path(path).parent / entry["pack"]).resolve()
         if fingerprint(folder) != entry["sha256"]:
             raise ValueError(f"{entry['pack']} is not the pack that {Path(path).name} names. Get both from one commit")
-        targets.setdefault(entry["target"], []).append(accept(run(folder), entry["since"], entry["refused"]))
+        version = Version(None if entry["refused"] else run(folder), entry["sha256"], entry["since"], entry["refused"])
+        targets.setdefault(entry["target"], []).append(version)
     return targets
 
 
@@ -38,6 +46,10 @@ def entries(path):
 
 def add(path, folder, target, since, run=Cell):
     """A new entry at the end of the list, or the reason why not."""
+    if not re.fullmatch("[A-Za-z0-9_-]{1,64}", target):
+        raise ValueError(f"{target!r} is no name for a target: up to 64 letters, digits, - and _")
+    if target in OURS:
+        raise ValueError(f"{target} is a target of our example team")
     folder, known, targets = Path(folder).resolve(), entries(path), read_list(path, run)
     if any(entry["sha256"] == fingerprint(folder) for entry in known):
         raise ValueError("this pack is in the list already")
@@ -47,12 +59,11 @@ def add(path, folder, target, since, run=Cell):
         raise ValueError("\n".join(f"{line.subject}: {line.reason}" for line in failed))
     pack = run(folder)
     check_privacy(pack)
-    for name, versions in targets.items():
-        for version in versions:
+    for name, versions in {**OURS, **targets}.items():
+        for version in not_refused(versions):
             if name != target and (both := version.pack.RULES.keys() & pack.RULES.keys()):
                 raise ValueError(f"{name} has a rule of the same name: {', '.join(sorted(both))}")
-            if name == target and privacy(version.pack)[1] != privacy(pack)[1]:
-                raise ValueError(f"all packs of {name} need the same embargo")
+    check_versions(target, [*targets.get(target, []), accept(pack, since)])
     entry = {"target": target, "pack": folder.relative_to(Path(path).resolve().parent).as_posix(),
              "sha256": fingerprint(folder), "since": since, "refused": False}
     _save(Path(path), [*known, entry])
@@ -60,7 +71,7 @@ def add(path, folder, target, since, run=Cell):
 
 
 def refuse(path, folder):
-    """A pack that turned out wrong before it counted stays in the list, so listings that name it go on with the one before."""
+    """A pack that turned out wrong stays in the list, so listings that name it go on with the one before."""
     known, digest = entries(path), fingerprint(folder)
     if digest not in [entry["sha256"] for entry in known]:
         raise ValueError("this pack is not in the list")
@@ -72,7 +83,7 @@ def main(argv=None):
     parser.add_argument("pack", type=Path, help="the pack's folder")
     parser.add_argument("--target", help="a name for the rule and all its later versions")
     parser.add_argument("--since", type=int, help="the first cycle that may use it. Leave the other validators time to update")
-    parser.add_argument("--refuse", action="store_true", help="it was accepted, does not count yet, and is wrong")
+    parser.add_argument("--refuse", action="store_true", help="it was accepted, and it is wrong or does not answer")
     parser.add_argument("--list", type=Path, default=LIST)
     args = parser.parse_args(argv)
     if not args.refuse and (args.target is None or args.since is None):

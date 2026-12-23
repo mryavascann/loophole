@@ -4,9 +4,11 @@ Everything a validator needs is on chain, so one that was switched off, or that 
 reaches the same ledger and the same weights as one that never stopped. So does anybody who checks.
 """
 
+from bisect import bisect_left
 from dataclasses import asdict, dataclass, replace
 from functools import cache
 import json
+from math import inf
 from pathlib import Path
 import shutil
 from types import ModuleType
@@ -19,7 +21,7 @@ from .chain import SALT_BYTES, Burn
 from .demo import ANY_FRAME, FIRST_DRAFT, WITH_FIX
 from .packs import fingerprint, live_subnet, load, no_fix, privacy, variant
 from .subtensor_chain import steps
-from .validator import Round, _save, closed_by, covered_by, knowledge, next_weights, owed, pay, read_ledger
+from .validator import Round, _save, covered_by, knowledge, next_weights, owed, pay, read_ledger
 
 CYCLE, COMMIT, REVEAL = 360, 240, 60  # blocks: 72, 48 and 12 minutes
 DIGEST = 32
@@ -92,13 +94,18 @@ def changes(counter, low, high):
 class Version:
     """A pack that validators accepted. It counts from cycle `since`, so everybody can update before that.
 
-    One that they refuse before it counts stays in the list as `refused`. It never judges, and a listing that names
-    it keeps paying for the pack before it. If it were taken out, findings made while it waited would go unpaid.
+    One that they refuse stays in the list as `refused`. It never runs and never judges, and a listing that names it
+    keeps paying for the pack before it. If it were taken out, findings made while it waited would go unpaid. A pack
+    that counts already can be refused too, for example because it hangs. Then everybody judges its cycles again.
     """
-    pack: ModuleType
+    pack: ModuleType | None
     digest: str
     since: int = 0
     refused: bool = False
+
+
+def not_refused(versions):
+    return [version for version in versions if not version.refused]
 
 
 def accept(pack, since=0, refused=False):
@@ -118,81 +125,100 @@ def story(folder, team_key=None, embargo=0, run=load):
     return targets
 
 
-def in_force(chain, versions, cycle):
-    """(the one pack that judges a target in this cycle, or None; the burns as they count under it).
+def may_name(chain, subnet, burn):
+    """The pack of a live subnet has to be named by whoever owned the subnet at that moment."""
+    return subnet is None or chain.subnet_owner(subnet, burn.block) == burn.lister
 
-    It is the latest accepted pack that a listing has named. Every listing that names an accepted one follows,
-    so nobody can bring an older pack back, and a stranger's listing cannot leave the team's behind.
 
-    A pack counts from the cycle after a listing names it. On a private rule only those of the first cycle do. Every
-    later one waits until all files from before its naming are open, and NOTICE cycles more. The team may have read them already, and the
-    pack decides what a file means. So everybody gets the time to run `check_pack --ledger` on it and to refuse it.
+class Order:
+    """What the hashes on chain say about one target by the seed block of a cycle: from which cycle on each accepted
+    pack counts, and which cycle can judge a claim.
+
+    A pack counts from the cycle after a listing names it, and a claim that was committed after a hash waits for that
+    pack. A hash that validators do not know waits NOTICE cycles for them, and no longer than until its listing names a
+    pack that they know. On a private rule the packs of the first cycle count at once. Every later one waits until all
+    files from before its naming are open, and NOTICE cycles more. The team may have read them already, and the pack
+    decides what a file means. So everybody gets the time to run `check_pack --ledger` on it and to refuse it.
+
+    Packs count one after the other, and none before the claims from before its hash are judged. So the first pack
+    that judges a claim was never written after it.
     """
-    burns = [burn for burn in chain.burns if burn.block < cycle.opens]
-    versions = [version for version in versions if version.since <= cycle.number]
-    budget, found = Budget(burns, floor=chain.floor), None
-    budget.at(cycle.opens)
-    named_at = {version: first_naming(chain, version, budget.named) for version in versions if not version.refused}
-    start = min((block for block in named_at.values() if block is not None), default=None)
-    for version, block in named_at.items():
-        embargo = privacy(version.pack)[1]
-        if block is None:
-            continue
-        wait = embargo + NOTICE if embargo and Cycle.at(block) != Cycle.at(start) else 0
-        if block < Cycle(cycle.number - wait).opens:
-            found = version
-    if found:  # a listing that named one accepted pack pays on, also while its next one is not accepted yet
-        known, named, follows = {version.digest for version in versions}, set(budget.named), set()
+
+    def __init__(self, chain, versions, cycle):
+        self.versions = [version for version in versions if version.since <= cycle.number]
+        self.counts, self.first = {}, {}  # accepted pack -> the cycle from which it counts, the block that first named it
+        self.holds = []  # (block of a hash, the first cycle that can judge what was committed after it), both rising
+        known = {version.digest: version for version in self.versions}
+        packs = [version.pack for version in not_refused(self.versions)]
+        rules, subnet = {rule for pack in packs for rule in pack.RULES}, live_subnet(packs[0]) if packs else None
+        budget = Budget([burn for burn in chain.burns if burn.block < cycle.seed], floor=chain.floor)
+        budget.at(cycle.seed)
+        self.named = [burn for burn in budget.named if burn.rule in rules
+                      and may_name(chain, subnet, burn)]
+        embargo = privacy(packs[0])[1] if packs else 0
+        private = embargo + NOTICE if embargo else 0
+        replaced, later = {}, {}  # a hash is replaced once its listing names a pack that validators know
+        for burn in reversed(self.named):
+            listing = burn.lister, burn.rule
+            replaced[burn] = later.get(listing, inf)
+            if version := known.get(burn.pack_sha256):
+                later[listing] = min(replaced[burn], max(version.since, Cycle.at(burn.block - COMMIT).number + 1))
+        for burn in self.named:
+            version, at = known.get(burn.pack_sha256), Cycle.at(burn.block).number
+            if version and not version.refused and version not in self.counts:
+                self.first[version], self.counts[version] = burn.block, max(version.since, at + 1)
+                if at != Cycle.at(min(self.first.values())).number:  # nobody can have sent anything in the first cycle
+                    self.counts[version] = max(self.counts[version], at + private + 1, self.judged_from(burn.block) + 1)
+            if burn in budget.while_open:  # else one fee would buy the right to hold claims up for ever
+                until = min(at + embargo + NOTICE + 1, replaced[burn])
+                if version and version.since <= until:
+                    until = self.counts.get(version, version.since)
+                self.holds.append((burn.block, max(until, self.holds[-1][1] if self.holds else 0)))
+
+    def judged_from(self, block):
+        """The first cycle that can judge a claim from this block."""
+        earlier = bisect_left(self.holds, (block,))
+        return self.holds[earlier - 1][1] if earlier else 0
+
+    def in_force(self, cycle):
+        """The latest accepted pack that counts, or None. So nobody can bring an older one back."""
+        return next((version for version in reversed(self.versions) if self.counts.get(version, inf) <= cycle.number), None)
+
+    def earlier(self, found):
+        """[(block of its hash, version)] for the pack in force and all before it."""
+        past = self.versions[:self.versions.index(found) + 1]
+        return [(self.first[version], version) for version in past if version in self.first]
+
+
+def in_force(chain, versions, cycle):
+    """(the one pack that judges a target in this cycle, or None; the burns as they count under it; the order of all).
+
+    Every listing that names an accepted pack follows the one in force, so a stranger's listing cannot leave the
+    team's behind. It pays on, also while the next pack that it named is not accepted yet.
+    """
+    order = Order(chain, versions, cycle)
+    burns, found = [burn for burn in chain.burns if burn.block < cycle.opens], order.in_force(cycle)
+    if found:
+        known, named, follows = {version.digest for version in order.versions}, set(order.named), set()
         for i, burn in enumerate(burns):
             if burn.pack_sha256 in known and burn in named:
                 follows.add((burn.lister, burn.rule))
             if burn.pack_sha256 in known or (burn.lister, burn.rule) in follows:
                 burns[i] = replace(burn, pack_sha256=found.digest)
-    return found, burns
+    return found, burns, order
 
 
-def may_name(chain, version, burn):
-    """The pack of a live subnet has to be named by whoever owned the subnet at that moment."""
-    subnet = live_subnet(version.pack)
-    return subnet is None or chain.subnet_owner(subnet, burn.block) == burn.lister
-
-
-def first_naming(chain, version, namings):
-    """The block in which a listing first named this pack, or None."""
-    return next((burn.block for burn in namings if burn.pack_sha256 == version.digest and may_name(chain, version, burn)), None)
-
-
-def fixes(chain, versions, cycle, found):
-    """What was on chain first, a miner's commitment or the hash of the fix? Two answers for the pack in force:
-
-    {flaw: the block in which a pack that closes it was first named}, and the blocks in which a listing named a pack
-    that does not count yet. A team can name a hash before it shows the pack to anybody, and claims that come after it wait.
-    """
-    versions = [version for version in versions if version.since <= cycle.number]
-    budget = Budget([burn for burn in chain.burns if burn.block < cycle.seed], floor=chain.floor)
-    budget.at(cycle.seed)
-    past = versions[:versions.index(found) + 1]
-    closed = {}
-    for version in past:
-        if not version.refused and (block := first_naming(chain, version, budget.named)) is not None:
-            for flaw in closed_by(found.pack, version.pack):
-                closed[flaw] = min(block, closed.get(flaw, block))
-    settled = {version.digest for version in versions if version in past or version.refused}
-    rules, coming = {rule for version in versions for rule in version.pack.RULES}, {}
-    for burn in budget.named:
-        listing = burn.lister, burn.rule
-        if burn.rule in rules and budget.latest[listing].open_at(cycle.seed) and may_name(chain, found, burn):
-            if burn.pack_sha256 in settled:
-                coming[listing] = []
-            elif listing in coming:  # it pays already
-                coming[listing].append(burn.block)
-    return closed, [block for blocks in coming.values() for block in blocks]
-
-
-def judged_from(block, coming, embargo):
-    """The first cycle that can judge a claim from this block. Validators have NOTICE cycles to accept a pack that was
-    named before it, and on a private rule the pack cannot count earlier than an embargo after that."""
-    return max((Cycle.at(named).number + embargo + NOTICE + 1 for named in coming if named < block), default=0)
+def check_versions(name, versions):
+    """Refuse a list of packs for one target under which some claim would never be judged, or by an older pack."""
+    counting = not_refused(versions)
+    if len({(privacy(version.pack)[1], live_subnet(version.pack)) for version in counting}) > 1:
+        raise ValueError(f"all packs of {name} need the same embargo and the same subnet")
+    for older, newer in zip(counting, counting[1:]):
+        if newer.since < older.since:
+            raise ValueError(f"the packs of {name} have to count in the order of the list")
+        if missing := older.pack.RULES.keys() - newer.pack.RULES.keys():
+            raise ValueError(f"a later pack of {name} has to know every rule of the one before, or nobody could judge claims on "
+                             f"them. Missing: {', '.join(sorted(missing))}")
 
 
 def on_offer(version, burns, block, floor, ledger=()):
@@ -215,9 +241,9 @@ def opening(chain, cycle, embargo):
 class LiveRound(Round):
     """One target's part of a cycle, rebuilt from what miners stored on chain. They may attack any of its rules."""
 
-    def __init__(self, chain, cycle, name, version, burns, rule, commitments, closed, waits):
+    def __init__(self, chain, cycle, name, version, burns, rule, commitments, earlier, waits):
         super().__init__(chain, f"{name}-{cycle.number}", rule, 1)
-        self.fixed, self.waits = closed, waits
+        self.earlier, self.waits = earlier, waits
         self.phase, self.cycle, self.chosen, self.known = "reveal", cycle, version, burns
         self.owner_key, self.embargo = privacy(version.pack)
         self.due = opening(chain, cycle, self.embargo) if self.embargo else None
@@ -259,8 +285,9 @@ class LiveRound(Round):
         return super().unpaid(ledger)
 
     def version(self):
-        if fingerprint(Path(self.chosen.pack.__file__).parent) != self.chosen.digest:
-            raise SystemExit("the pack's files changed after this validator started, restart it")
+        for _, version in self.earlier:  # the last one is the chosen one, and the others have a say too
+            if fingerprint(Path(version.pack.__file__).parent) != version.digest:
+                raise SystemExit(f"the files of {version.pack.__file__} changed after this validator started, restart it")
         return self.chosen.pack, self.chosen.digest
 
     def burns(self):
@@ -269,8 +296,8 @@ class LiveRound(Round):
     def rule_of(self, key):
         return self.rules[key]
 
-    def closed(self, target, pack_sha256):
-        return self.fixed
+    def named(self, target, pack_sha256):
+        return [(block, version.pack) for block, version in self.earlier]
 
 
 def check_privacy(pack):
@@ -295,16 +322,16 @@ class Validator:
 
     def __init__(self, chain, targets, first):
         self.chain, self.targets = chain, targets
-        rules = [rule for versions in targets.values() for rule in {rule for version in versions for rule in version.pack.RULES}]
+        used = {name: [version.pack for version in not_refused(versions)] for name, versions in targets.items()}
+        rules = [rule for packs in used.values() for rule in {rule for pack in packs for rule in pack.RULES}]
         if len(rules) != len(set(rules)):
             raise ValueError("a rule is in two targets")
-        for version in (version for versions in targets.values() for version in versions):
-            check_privacy(version.pack)
-        self.embargo = {}  # by target. All its cycles wait equally long, so an older claim is never judged later
         for name, versions in targets.items():
-            self.embargo[name], *others = {privacy(version.pack)[1] for version in versions}
-            if others:
-                raise ValueError(f"all packs of {name} need the same embargo")
+            for pack in used[name]:
+                check_privacy(pack)
+            check_versions(name, versions)
+        # By target. All its cycles wait equally long, so an older claim is never judged later.
+        self.embargo = {name: privacy(packs[0])[1] if packs else 0 for name, packs in used.items()}
         self.first = Cycle.at(first).number
         self.accepted = {(name, version.digest, version.since, version.refused) for name in targets for version in targets[name]}
         self.path = chain.root / STATE
@@ -399,7 +426,7 @@ class Validator:
         """The report of this cycle's round for one target, or None if there is nothing to do."""
         chain = self.chain
         chain.advance(cycle.seed)
-        version, burns = in_force(chain, self.targets[name], cycle)
+        version, burns, order = in_force(chain, self.targets[name], cycle)
         if version is None:
             return None
         ledger = read_ledger(chain)
@@ -409,16 +436,19 @@ class Validator:
         commitments = {key: entry for key, entry in commitments.items() if entry[2] in attacked}
         old = [claim for claim in ledger if claim["pack"] in version.pack.RULES]
         known = knowledge(version.pack, version.digest)
-        closed, coming = fixes(chain, self.targets[name], cycle, version)
 
         def waits(claim):
-            return cycle.number < judged_from(claim["block"], coming, self.embargo[name])
+            return cycle.number < order.judged_from(claim["block"])
 
         if not commitments and not any(claim["judged_with"] != known or claim.get("waits") and not waits(claim)
                                        or budget.settle(claim, version.digest, cycle.seed) for claim in old):
             return None
-        return LiveRound(chain, cycle, name, version, burns, paying[0].rule if paying else min(version.pack.RULES),
-                         commitments, closed, waits).finish(submit=False)
+        try:
+            return LiveRound(chain, cycle, name, version, burns, paying[0].rule if paying else min(version.pack.RULES),
+                             commitments, order.earlier(version), waits).finish(submit=False)
+        finally:
+            for known in self.targets[name]:  # a pack that runs apart starts every round anew, whatever it kept in mind
+                getattr(known.pack, "stop", lambda: None)()
 
 
 def sent_rows(chain, first, last):

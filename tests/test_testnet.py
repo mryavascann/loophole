@@ -7,6 +7,8 @@ import io
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -276,6 +278,34 @@ class Refusing(unittest.TestCase):
         self.assertEqual(node.calls, [("list_rule", accept(pack).digest)])
         with self.assertRaisesRegex(SystemExit, "no pack.py"):
             self.with_packs(["a"], ["list", "no/such/folder"], burns=[first])
+
+
+class Apart(unittest.TestCase):
+    def test_no_pack_of_another_team_is_loaded_next_to_the_key(self):
+        """Not even one in targets/. Our own three are in this repository and make the example packs."""
+        said = subprocess.run([sys.executable, "-c", "import loophole.testnet, sys\nprint(*sorted(name for name in sys.modules "
+                               "if name.startswith('targets.') and name.endswith('.pack')))"], capture_output=True, text=True)
+        self.assertEqual(said.stdout.split(), ["targets.bitmind_sn34.pack", "targets.reax_s1.pack", "targets.taoshi_sn8.pack"],
+                         said.stderr[-300:])
+
+    def test_a_validator_does_not_run_them_where_the_kernel_cannot_hold_them(self):
+        folder = Path(f"test-{uuid4().hex}")
+        self.addCleanup(shutil.rmtree, folder)
+        folder.mkdir()
+        record = folder / "testnet.json"
+        record.write_text(json.dumps({"genesis": TESTNET, "netuid": 6, "since": 1}), encoding="utf-8")
+        for walls, more, runs in ((["guard"], [], False), (["limits", "system calls", "guard"], [], False), (["guard"], ["--without-walls"], True),
+                                  (["limits", "files", "system calls", "guard"], [], True)):
+            with self.subTest(walls=walls, more=more), patch.object(testnet, "validate") as validate, \
+                    patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a")] * 3}), \
+                    patch.object(testnet, "read_list", lambda _: {"other": [Version(SimpleNamespace(WALLS=walls), "x")]}), \
+                    redirect_stdout(io.StringIO()):
+                if runs:
+                    main(["--record", str(record), "validate", "--as", "validator-1", *more])
+                else:
+                    with self.assertRaisesRegex(SystemExit, "Linux on x86-64"):
+                        main(["--record", str(record), "validate", "--as", "validator-1"])
+                self.assertEqual(validate.called, runs)
 
 
 class Running(unittest.TestCase):
@@ -629,7 +659,7 @@ class Mining(Base):
         for number, (key, rule, file, _) in enumerate(script.SENT):
             opens = Cycle(3 + number).opens
             if number == len(script.NAMED):
-                with self.assertRaisesRegex(SystemExit, "a fix for .* is on chain since"):
+                with self.assertRaisesRegex(SystemExit, "closes what .* does is on chain since"):
                     self.submit(opens, Path("strategies/square_video_copy.json"), RULE, key)
             with patch("loophole.testnet.seal", lambda *_: b"locked"):
                 self.submit(opens, Path(f"strategies/{file}.json"), rule, key)
@@ -732,10 +762,25 @@ class Mining(Base):
     def test_a_miner_does_not_give_a_finding_away_when_its_fix_was_first(self):
         fixed, cycle = self.targets["bitmind"][2], Cycle(3)
         self.name(fixed.digest, block=600, tao=TAO // 100)
-        with self.assertRaisesRegex(SystemExit, "on chain since block 600.*--rule bitmind_after_fix"):
+        for since in (0, 5):  # also while validators cannot run it yet
+            self.targets["bitmind"][2] = accept(fixed.pack, since=since)
+            with self.subTest(since=since), self.assertRaisesRegex(SystemExit, "closes what .* does is on chain since block 600"):
+                self.submit(cycle.opens + 20)
+            self.assertEqual(self.node.published, [])
+
+    def test_a_refused_pack_stops_no_miner(self):
+        fixed = self.targets["bitmind"][2]
+        self.targets["bitmind"][2] = accept(fixed.pack, refused=True)
+        self.name(fixed.digest, block=600, tao=TAO // 100)
+        self.submit(Cycle(3).opens + 20)
+        self.assertEqual(len(self.node.published), 2)
+
+    def test_who_committed_before_the_fix_can_go_on_after_it(self):
+        fixed, cycle = self.targets["bitmind"][2], Cycle(3)
+        with patch.object(TestChain, "publish", stop_after_publish), self.assertRaises(KeyboardInterrupt):
             self.submit(cycle.opens + 20)
-        self.assertEqual(self.node.published, [])
-        self.submit(cycle.opens + 20, rule="bitmind_after_fix")
+        self.name(fixed.digest, block=cycle.opens + 30, tao=TAO // 100)
+        self.submit(cycle.opens + 40)
         self.assertEqual(len(self.node.published), 2)
 
     def test_a_listing_that_ends_within_the_cycle_is_not_enough(self):
@@ -746,7 +791,7 @@ class Mining(Base):
         self.assertEqual(self.node.published, [])
 
     def test_a_pack_that_waits_does_not_hide_the_rules_of_the_one_in_force(self):
-        text = "RULES = {rule + '_v2': fix and fix + '_v2' for rule, fix in RULES.items()}\n"
+        text = "RULES |= {rule + '_v2': fix and fix + '_v2' for rule, fix in RULES.items()}\n"
         renamed = accept(variant(self.private.pack, self.root / "packs" / "renamed", text))
         self.targets["taoshi"].append(renamed)
         self.name(renamed.digest, PRIVATE_RULE, Cycle(2).opens + 5)

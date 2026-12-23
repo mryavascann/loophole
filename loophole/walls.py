@@ -11,7 +11,7 @@ LIBC = ctypes.CDLL(None, use_errno=True)
 NO_NEW_PRIVILEGES, SECCOMP, DIE_WITH_PARENT = 38, 22, 1  # prctl options
 CREATE_RULESET, ADD_RULE, RESTRICT_SELF = 444, 445, 446  # Landlock's system calls, the same numbers on every machine
 READ = 1 << 2 | 1 << 3  # read files, list folders
-RIGHTS = {1: 13, 2: 14, 3: 15}  # how many kinds of access each version of Landlock knows. Later ones add no file access
+RIGHTS = {1: 13, 2: 14, 3: 15}  # how many kinds of access each version of Landlock knows. Later ones add nothing to what is in a file
 
 EPERM, ENOTTY, ENOSYS, SIGKILL = 1, 25, 38, 9
 X86_64 = 0xC000003E

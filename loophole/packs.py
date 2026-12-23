@@ -84,6 +84,12 @@ def index(packs):
     return found
 
 
+def flaws_of(target, rule):
+    """{flaw: the version of a rule in which only this one is open}. A target that does not separate its flaws has one:
+    whatever its fix closes."""
+    return getattr(target, "FLAWS", {}).get(rule) or {target.RULES[rule]: rule}
+
+
 def normal(path):
     """File content with LF line endings, so Windows and Linux checkouts agree. Binary files stay as they are."""
     data = path.read_bytes()

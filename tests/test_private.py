@@ -281,7 +281,7 @@ class Strategy(Strategy):
         self.assertEqual([bytes(claim["unread"], "ascii") for claim in read_ledger(watcher.chain)], [vague, SQUARE])
         versions = self.targets["bitmind"]
         for number, version in ((counts - 1, versions[0]), (counts, versions[1])):
-            judging, burns = in_force(watcher.chain, versions, Cycle(number))
+            judging, burns, _ = in_force(watcher.chain, versions, Cycle(number))
             self.assertEqual(judging, version)
             self.assertEqual({burn.pack_sha256 for burn in burns}, {version.digest})  # the listing pays all the time
         # Validators refuse it, and the finder is paid once a pack reads the move.

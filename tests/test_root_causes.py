@@ -37,7 +37,7 @@ PLANS = [plan(a, b) for a, b in product((WIDE["720p"], CHEAP, SQUARE), (*WIDE.va
 
 # The packs here know a fix from the first block on. On chain nobody would be paid for such a flaw any more, see
 # test_first_on_chain.py. These tests ask to whom a flaw belongs, so for them every claim came before the fix.
-CLAIMS_CAME_FIRST = "closed", lambda *_: {}
+CLAIMS_CAME_FIRST = "named", lambda *_: []
 
 
 @contextmanager

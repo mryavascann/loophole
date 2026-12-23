@@ -1,17 +1,19 @@
 """Which packs count is data: a list with a hash for each folder."""
 
 from contextlib import redirect_stderr, redirect_stdout
+from importlib.util import find_spec
 import io
 import json
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from loophole.accept import LIST, add, entries, main, read_list, refuse
+from loophole.accept import LIST, OURS, add, entries, main, read_list, refuse
 from loophole.cell import Cell
 from loophole.check_pack import check
-from loophole.live import Cycle
+from loophole.live import Cycle, accept
 from loophole.packs import TARGETS, fingerprint, no_fix, variant
 from targets.taoshi_sn8 import pack as taoshi
 from tests.test_live import History, Live as Base
@@ -28,6 +30,7 @@ class Accept(unittest.TestCase):
         self.path = self.root / "accepted.json"
         self.path.write_text("[]", encoding="utf-8")
         self.addCleanup(lambda: [cell.stop() for cell in list(Cell.running)])
+        self.enterContext(patch.dict(OURS, clear=True))  # these tests borrow the rule of our example team
 
     def pack(self, name, text=no_fix(RULE)):
         folder = self.root / "packs" / name
@@ -73,13 +76,36 @@ class Accept(unittest.TestCase):
                 ("put the folder next to", outside, "other"),
                 ("REPLACE THIS|to fix|template", self.copy_of_template(), "other"),
                 ("rule of the same name", self.pack("copycat", no_fix(RULE) + "# another team\n"), "other"),
-                ("same embargo", self.pack("sealed", no_fix(RULE) + f"OWNER_KEY, EMBARGO = {key!r}, 3\n"), "trading"),
+                ("same embargo" if find_spec("nacl") else "No module named 'nacl'",
+                 self.pack("sealed", no_fix(RULE) + f"OWNER_KEY, EMBARGO = {key!r}, 3\n"), "trading"),
+                ("every rule of the one before.*" + RULE, self.pack("no_old_rule", no_fix("taoshi_after_fix")), "trading"),
                 ("raise|loads", self.pack("broken", "raise RuntimeError\n"), "other")):
             with self.subTest(reason), self.assertRaisesRegex(ValueError, reason):
                 add(self.path, folder, target, 50)
             self.assertEqual(self.path.read_text(encoding="utf-8"), before)
         with self.assertRaisesRegex(ValueError, "not in the list"):
             refuse(self.path, outside)
+
+    def test_no_entry_can_stop_every_validator(self):
+        """What a round or the start of a validator would refuse is refused here, before it is in the list."""
+        folder = self.pack("trading_1")
+        for target in ("my.rule", "", "a b", "x" * 65, "../up"):
+            with self.subTest(target), self.assertRaisesRegex(ValueError, "no name for a target"):
+                add(self.path, folder, target, 50)
+        with patch.dict(OURS, taoshi=[accept(taoshi)], bitmind=[]):
+            with self.assertRaisesRegex(ValueError, "taoshi has a rule of the same name"):
+                add(self.path, folder, "trading", 50)
+            with self.assertRaisesRegex(ValueError, "bitmind is a target of our example team"):
+                add(self.path, folder, "bitmind", 50)
+        self.assertEqual(entries(self.path), [])
+
+    def test_a_refused_pack_does_not_run(self):
+        folder = self.pack("trading_1")
+        add(self.path, folder, "trading", 40)
+        refuse(self.path, folder)
+        ran = []
+        (version,), = read_list(self.path, run=ran.append).values()
+        self.assertEqual((version.pack, version.refused, ran), (None, True, []))
 
     def copy_of_template(self):
         folder = self.root / "packs" / "unfinished"
@@ -103,6 +129,7 @@ class Accept(unittest.TestCase):
 
 class Customer(Base):
     def test_a_new_customer_is_one_entry_and_then_its_listing_pays(self):
+        self.enterContext(patch.dict(OURS, clear=True))
         path = self.root / "accepted.json"
         path.write_text("[]", encoding="utf-8")
         first, second = self.root / "packs" / "customer_1", self.root / "packs" / "customer_2"

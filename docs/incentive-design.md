@@ -51,16 +51,17 @@ A pack with a fix is also a manual. It holds a working example of every flaw it 
 
 **A flaw is paid only if the miner's commitment was on chain before the hash of the pack that closes it.**
 
-1. The team names the hash of its next pack with a small burn. Nobody can read a pack from its hash.
+1. The team names the hash of its next pack with a small burn on its open listing. Nobody can read a pack from its hash.
 2. Then it shows the pack, and validators check it.
-3. A claim that was committed after the hash waits until that pack counts. What the pack closes is not paid. What it leaves open is paid as usual.
+3. A claim that was committed after the hash waits until that pack counts. If the pack closes what the file does, it is not paid. If the file still earns after the fix, it is.
 4. If validators have not accepted the pack 20 cycles later, about a day, the claim is judged without it. On a private rule the embargo comes on top. So a hash that stands for nothing delays a claim and takes nothing from it.
+5. Packs count one after the other, in the order of their hashes, and none before the claims from before its hash are judged. So no pack that was written after a claim is the first to judge it.
 
-A finding that was committed first is paid, whatever the team names after it. And a listing pays for its 90 days: naming a pack that validators do not have does not stop it.
+A finding that was committed first is paid, whatever the team names after it. A file that mixes a new flaw with one from a pack is paid for the new one. And a listing pays for its 90 days: naming a pack that validators do not have does not stop it.
 
 **What a team can do with it.** It can call a flaw fixed that its real rule still has. Validators see that before they accept the pack: `check_pack --ledger` prints what the pack makes of every claim that waits.
 
-**What it cannot help with.** A team that shows its fix anywhere, for example in its own repository, before it names the hash still pays whoever reads it first. The order is the team's to keep: [hash, pack, repository](add-your-rule.md#when-you-have-a-fix).
+**What it cannot help with.** A team that shows its fix anywhere, for example in its own repository, before it names the hash still pays whoever reads it first. The order is the team's to keep: [hash, pack, repository](add-your-rule.md#when-you-have-a-fix). The same holds for a pack that validators refuse, or accept later than that day. Nobody can tell what a pack closes if nobody accepts it, so the team runs `check_pack` before it burns.
 
 ### Moves the pack cannot read yet
 
@@ -92,9 +93,9 @@ Nobody has to believe the miner or the team about the first copy. Its one-time k
 | Lock the second copy for a longer or shorter time | The claim counts only with the one drand round that follows from the seed block |
 | Show the file in the open on a private rule | It does not count |
 | Read a finding as the team and claim it yourself | Commitments of that cycle are already closed, and a later one is behind the finder's |
-| Change the pack or stop paying after reading | The pack and the listings of a cycle are fixed before it opens, and the alpha is burned |
+| Change the pack or stop paying after reading | A pack that was named after the commitment is never the first to judge it. The listings of a cycle are fixed before it opens, and the alpha is burned |
 | Read a finding, then name a fix and call the flaw known | The commitment was there before the hash of the fix, so it is paid |
-| Open a listing that pays for nothing, and read what comes in | `submit` looks at the listings of the cycle before it sends anything. Without one that pays it stops, and it also stops if the fix of that rule is on chain already |
+| Open a listing that pays for nothing, and read what comes in | `submit` looks at the listings of the cycle before it sends anything. Without one that pays it stops, and it also stops if the hash of an accepted pack that closes this file is on chain already |
 | Read a finding, then name a pack that takes an older file of your own for it | The next pack counts one embargo and 20 cycles after it was named. By then all files from before are open, and every validator can see what the pack reads into them. If they refuse it, the pack before it judges on, and the listing keeps paying |
 | List another team's live rule, or swap the key in its pack | A pack that says `SUBNET` counts only once the coldkey that owns that subnet has named its exact hash. One that has a key and does not say `SUBNET` gets a note from `check_pack`, and validators who know the rule from a live subnet refuse it |
 | Make a validator crash with a broken lock | It rejects that file only |
@@ -155,15 +156,16 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Guess a pending strategy by hashing candidates | Every commitment is salted | protocol tests |
 | Send junk in another miner's name | A reveal that does not match is refused | protocol tests |
 | Stall the validator with an absurd file | Size and value limits, and an error rejects one file, not the round | protocol tests |
-| Put code into a pack that steals a validator's key or stops it | The pack runs [apart from it](#a-pack-runs-apart), and can only answer with numbers | [isolation tests](../tests/test_cell.py) |
+| Put code into a pack that steals a validator's key | The pack runs [apart from it](#a-pack-runs-apart), and a person reads it before it counts | [isolation tests](../tests/test_cell.py) |
+| Make a pack that builds no worlds at some block, or hangs there | Everybody goes on to the hash of that hash. A pack that hangs is [refused](add-your-rule.md#how-validators-accept-it), and its cycles are judged again without it | [live tests](../tests/test_live.py) |
 
 ## A pack runs apart
 
-A target pack is code from another team, and every validator runs it. So the commands for the test network start each pack in [a process of its own](../loophole/cell.py). It gets a strategy and a block hash, and it answers with numbers. It has no key and none of the validator's environment.
+A target pack is code from another team, and every validator runs it. So the commands for the test network start each pack in [a process of its own](../loophole/cell.py), a new one for every round. It gets a block hash and a strategy, and it answers with its rules, the strategy as it read it, and finite numbers. The validator checks each answer. The process has no key and none of the validator's environment.
 
-On Linux the kernel holds it there. A seccomp filter refuses connections, new files, other programs and signals to other processes. Landlock lets it read Python, this repository's code and its own folder, and nothing else. Memory is limited to 2 GB. A crash or an answer that takes two minutes ends that process and not the validator, and the file that caused it is refused. On other systems only a guard inside Python does this, which a determined pack can get around. So validators belong on Linux, and `validate` prints which walls are up.
+On Linux on x86-64 the kernel holds it there. A seccomp filter refuses connections, new files, other programs and signals to other processes. Landlock lets it read Python, this repository's code and its own folder, and nothing else. Memory is limited to 2 GB. A file that crashes the pack or keeps it busy for two minutes ends that process and not the validator, and the file is refused. On other systems only a guard inside Python does this, which a determined pack can get around. So `validate` prints which walls are up, and does not run another team's pack without them.
 
-No wall can tell whether the numbers are fair. So a person still reads a pack before it is [accepted](add-your-rule.md#how-validators-accept-it), and again whenever it changes. Strategies are data and carry no such risk.
+No wall can tell whether the numbers are fair, or make a pack answer. So a person still reads a pack before it is [accepted](add-your-rule.md#how-validators-accept-it), and again whenever it changes. Strategies are data and carry no such risk.
 
 ## When a validator lies
 

@@ -23,7 +23,7 @@ A cycle is 360 blocks, 72 minutes. Its number is the block number divided by 360
 | 240 to 300 | Miners reveal the file |
 | after 300 | Every validator replays the claims, updates its ledger and sends one row of weights |
 
-A burn counts from the next cycle on. So a team that sees a commitment cannot change the pack under it.
+A burn counts from the next cycle on, and packs count one after the other, in the order in which they were named. So a team that sees a commitment cannot change the pack under it.
 
 The newest accepted pack that a listing has named judges the whole cycle. A claim that was committed after the hash of a newer one [waits for it](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second), for a day at most. On a private rule a new pack [waits longer](incentive-design.md#live-rules-the-team-reads-first).
 
@@ -56,7 +56,7 @@ The first command says what to read, what a strategy looks like and what counts.
 python -m loophole.testnet validate --as YOUR_WALLET/YOUR_HOTKEY
 ```
 
-Every pack runs [in a process of its own](incentive-design.md#a-pack-runs-apart), away from your key. The packs of other teams are in [`accepted.json`](add-your-rule.md#how-validators-accept-it).
+Every pack runs [in a process of its own](incentive-design.md#a-pack-runs-apart), away from your key. The packs of other teams are in [`accepted.json`](add-your-rule.md#how-validators-accept-it). To run those you need Linux on x86-64 with Landlock (`cat /sys/kernel/security/lsm` names it), and up to 2 GB of memory for each of four packs at a time.
 
 It needs a permit, which the chain gives by stake at the end of an epoch. It also needs an archive node, because it looks back 20 cycles to the findings on the private rule. The public endpoint, which it uses by default, is one. It can be stopped at any time. When it comes back, or when it starts weeks late, it rebuilds the missed cycles from the chain and reaches the same ledger. After an update of this repository it reads all cycles again, because newer code may judge an old claim differently.
 

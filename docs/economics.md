@@ -120,13 +120,13 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 | --- | --- |
 | Owner plants a hole, with one hotkey or many | Loses at least the unpayable fifth of its burn in alpha |
 | Owner holds a large part of our alpha first | Still loses, by less |
-| Owner lists, gets the finding, and ships a fix to avoid paying | A debt is booked in the round that finds it, and nothing the owner does later stops the payment |
+| Owner lists, gets the finding, and ships a fix to avoid paying | A debt is booked in the round that judges the claim, and nothing the owner does after the commitment stops the payment |
 | Owner knows a flaw and claims it first | **Works.** It takes the 40%, and the next finder gets 20% instead of 40%. The owner still loses at least a fifth of its burn |
 | Owner plants a hole in a rule that a second lister also funds | **Works.** Every listing pays the finding. With 1,000 alpha of its own and 4,000 of a sponsor, three planted flaws return 3,500 |
 | Owner never ships the fix, or merges two flaws into one | **Works against the second finder**, who is not paid. The owner gets nothing back. If it is also a miner, more of the budget is left for its next claim, still at most 80% in total |
 | Owner sends a vague file early, then writes a pack that reads it as the move a miner found | **Works if validators accept that pack.** It gets back at most what the finding is worth, and [the pack shows it](incentive-design.md#moves-the-pack-cannot-read-yet) |
-| Owner names a pack that nobody has while miners search, to stop paying | Nothing changes. The listing pays with the last pack that validators accepted. A claim may [wait up to a day](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second) |
-| Somebody reads the fix in the owner's next pack and claims that flaw | Earns 0. [The hash of the fix was on chain first](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second) |
+| Owner names a pack that nobody has while miners search, to stop paying | Nothing changes. The listing pays with the last pack that validators accepted. A claim may [wait up to a day](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second), on a private rule up to a day after the embargo |
+| Somebody reads the fix in the owner's next pack and claims that flaw | Earns 0 if validators accept that pack within a day. [The hash of the fix was on chain first](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second) |
 | Somebody reads the fix in the owner's own repository, before its hash is on chain | **Works.** It takes the 40%. So the hash goes first, for the price of any small burn |
 | Somebody lists the same rule cheaply to capture or split a finding | Only adds money. Each listing pays its own half, so the first listing pays what it would have paid alone. The same if the stranger names a newer pack that validators have accepted: one pack judges a cycle, every listing that names an older one follows it, and [knowing more flaws never lowers a payment](incentive-design.md#limits-of-this-rule) |
 | Somebody opens thousands of tiny listings | Below the minimum fee a burn opens nothing, and a rule without a funded listing is never replayed. 3,000 of them in a round cause no replay |
@@ -145,11 +145,11 @@ A listing is a burn with a message: who burned, for which rule, the hash of the 
 
 | Case | Rule |
 | --- | --- |
-| When a listing counts | A claim is paid only from listings burned in an earlier block than its commitment, still open at that block, and naming the pack the validator runs |
+| When a listing counts | A claim is paid only from listings burned in an earlier block than its commitment, still open at that block, whose lister has named a pack that validators accepted |
 | Several commitments in one block | Ordered by a hash that includes the later seed block, so nobody can prepare a key that goes first |
 | Two listings for one rule | Each pays half of what it has left |
 | The lister burns again while its listing is open | A top-up of any size. It adds to the budget and does not extend the 90 days |
-| The pack changes, for example because a fix was added | Its hash changes too. The team names the hash, then shows the pack, and validators accept it for a cycle that is still to come. It counts from then on, and on a private rule [one embargo and 20 cycles later](incentive-design.md#live-rules-the-team-reads-first) |
+| The pack changes, for example because a fix was added | Its hash changes too. The team names the hash, then shows the pack, and validators accept it for a cycle that is still to come. It counts from then on, after every pack that was named before it, and on a private rule [one embargo and 20 cycles later](incentive-design.md#live-rules-the-team-reads-first) |
 | Two listings name different packs | The newest accepted one that anybody named, and that counts already, judges the whole cycle. The other listing follows |
 | Below the minimum fee, and no open listing | Ignored |
 | Expired, used up, or never named a pack that validators have accepted | Pays nothing. The claim is not replayed and not recorded, so a later listing can still pay for it. A miner can see this before it reveals, and should then keep its file |

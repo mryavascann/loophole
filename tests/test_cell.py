@@ -5,14 +5,15 @@ import json
 import os
 from pathlib import Path
 import platform
+import py_compile
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from loophole.cell import ROOT, Cell, Lost
+from loophole.cell import ROOT, Cell, Lost, move
 from loophole.live import Cycle, story
-from loophole.packs import find, load, privacy, variant
+from loophole.packs import find, fingerprint, load, privacy, variant
 from loophole.validator import attempt, closed_by, knowledge, read_ledger
 from targets.bitmind_sn34 import pack as bitmind
 from tests.test_live import COPY, RULE, SQUARE, Live as Base
@@ -153,6 +154,70 @@ class Hostile(unittest.TestCase):
         self.addCleanup(cell.stop)
         self.works(cell)
 
+    def test_a_full_line_on_our_pipe_is_no_answer_to_a_later_question(self):
+        cell, bad = self.cell("import os\nfor number in range(3, 20):\n    try: os.write(number, b'[1, \"answer\", {}]\\n')\n"
+                              "    except OSError: pass")
+        self.assertIsNone(attempt(bad, lambda: cell.Runner("r", "b", RULE)))
+        self.works(cell)
+        self.assertEqual(cell.Runner("r", "other", RULE).seeds, bitmind.Runner("r", "other", RULE).seeds)
+
+    def test_after_a_shortage_a_new_process_starts(self):
+        for error in ("MemoryError", "OSError"):
+            with self.subTest(error):
+                cell, bad = self.cell(f"raise {error}('no more')")
+                self.works(cell)
+                before = cell.process
+                with self.assertRaises((MemoryError, OSError)):
+                    bad()
+                self.assertIsNone(cell.process)
+                self.works(cell)
+                self.assertIsNot(cell.process, before)
+
+    def test_what_a_ledger_cannot_hold_is_no_strategy(self):
+        for name, value in {"nan": "float('nan')", "infinity": "[float('inf')]"}.items():
+            with self.subTest(name):
+                variant(bitmind, self.root / name, "from dataclasses import make_dataclass\n_Old = Strategy\nclass Strategy(_Old):\n"
+                        "    @classmethod\n    def parse(cls, data):\n        one = _Old.parse(data)\n"
+                        f"        return make_dataclass('Odd', ['name', 'more'])('bad', {value}) if one.name == 'bad' else one\n",
+                        run=lambda folder: None)
+                cell = Cell(self.root / name)
+                self.addCleanup(cell.stop)
+                self.works(cell)
+                with self.assertRaises(ValueError):
+                    cell.Strategy.parse(HONEST.replace(json.dumps(bitmind.HONEST.name).encode(), b'"bad"'))
+        with self.assertRaisesRegex(ValueError, "8000 fields"):
+            move({f"f{number}": 0 for number in range(8000)})
+
+    def test_rules_that_never_end_are_refused(self):
+        for rules in ({"a": "b", "b": "c", "c": "a"}, {"a": "a"}, {"a": "b"}, {"a b": None}, ["a"], {"a": 3}):
+            with self.subTest(rules):
+                folder = self.root / f"rules_{len(list(self.root.iterdir()))}"
+                variant(bitmind, folder, f"RULES, FLAWS, EXAMPLES = {rules!r}, {{}}, {{}}\n", run=lambda folder: None)
+                with self.assertRaisesRegex(ValueError, "RULES"):
+                    Cell(folder)
+
+    def test_a_compiled_file_is_not_read_because_the_hash_leaves_it_out(self):
+        folder = self.root / "compiled"
+        variant(bitmind, folder, "", run=lambda folder: None)
+        before, source = fingerprint(folder), folder / "pack.py"
+        text = source.read_text(encoding="utf-8")
+        source.write_text(text + "\nEXAMPLES = {}\n", encoding="utf-8")
+        py_compile.compile(source, invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        source.write_text(text, encoding="utf-8", newline="\n")
+        self.assertEqual(fingerprint(folder), before)
+        cell = Cell(folder)
+        self.addCleanup(cell.stop)
+        self.assertEqual(set(cell.EXAMPLES), set(bitmind.EXAMPLES))
+
+    def test_a_set_has_the_same_order_in_every_process(self):
+        orders = set()
+        for _ in range(4):
+            cell, bad = self.cell("raise ValueError(' '.join({'a', 'b', 'c', 'd', 'e', 'f'}))")
+            with self.assertRaises(ValueError) as caught:
+                bad()
+            orders.add(str(caught.exception))
+        self.assertEqual(len(orders), 1)
+
     def test_a_pack_that_cannot_be_loaded_says_so(self):
         folder = self.root / "broken"
         variant(bitmind, folder, "raise RuntimeError('no')\n", run=lambda folder: None)
@@ -165,8 +230,8 @@ class Hostile(unittest.TestCase):
             file.write("\n# changed\n")
         self.works(cell)
         cell.stop()
-        with self.assertRaisesRegex(ValueError, "files changed"):
-            self.works(cell)
+        with self.assertRaisesRegex(Lost, "changed after this validator started"):  # which costs no miner the claim
+            attempt(lambda: self.works(cell), lambda: self.works(cell))
 
 
 @unittest.skipUnless(LINUX, "the kernel's walls are for Linux on x86_64")

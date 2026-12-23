@@ -16,7 +16,8 @@ from pathlib import Path
 from random import Random
 from statistics import fmean
 
-from .validator import MIN_GAIN, PACKS
+from . import validator
+from .packs import MIN_GAIN
 
 
 TRIES = 400     # strategies tried when the space is too large to list
@@ -37,7 +38,7 @@ def climb(pack, runner, rng, tries=TRIES, random_share=0.25):
 
 def search(rule, seed="miner-local", pack=None, **part):
     """Rank strategies by the validator's own measure. `part` narrows a listed space, such as shapes=("wide",)."""
-    pack = pack or PACKS[rule]
+    pack = pack or validator.PACKS[rule]
     runner = pack.Runner("search", seed, rule)
     if hasattr(pack, "candidates"):
         strategies = pack.candidates(**part)
@@ -57,11 +58,11 @@ def distinct(ranked):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("rule", choices=sorted(PACKS))
+    parser.add_argument("rule", choices=sorted(validator.PACKS))
     parser.add_argument("--out", type=Path, help="write the best strategy here if it clears the threshold")
     args = parser.parse_args(argv)
     ranked = search(args.rule)
-    space = getattr(PACKS[args.rule], "SPACE", None)
+    space = getattr(validator.PACKS[args.rule], "SPACE", None)
     tried = f"{TRIES} of {space:.1e} possible" if space else f"all {len(ranked)} candidate"
     print(f"{args.rule}: tried {tried} strategies, threshold G >= {MIN_GAIN}")
     for result, strategy in distinct(ranked)[:5]:

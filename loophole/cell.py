@@ -1,12 +1,15 @@
 """Run a target pack in a process of its own, away from the validator's key.
 
 A pack is code from a team we may not know. `Cell(folder)` starts it apart and looks like the loaded pack, so a round
-uses both the same way. The process gets questions on one pipe and answers with numbers on another. It has no key, no
-environment and no terminal.
+uses both the same way. The process gets questions on one pipe and answers on another, with numbers, with the fields of
+a strategy, or with what went wrong. It has no key, no environment and no terminal.
 
-On Linux the kernel holds it there: seccomp lets it compute and read, but not open a connection, write a file, start
-a program or touch another process, and Landlock lets it read Python, this repository's code and its own folder only.
-Elsewhere Python's own guard has to do, and that one a determined pack can get around. `WALLS` says what is up.
+On Linux on x86-64 the kernel holds it there: seccomp lets it compute and read, but not open a connection, write a file,
+start a program or touch another process, and Landlock lets it read Python, this repository's code and its own folder
+only. Elsewhere Python's own guard has to do, and that one a determined pack can get around. `WALLS` says what is up.
+
+What no wall can do is make a pack fair, or answer. One that hangs at a block stops every validator there until they
+refuse it. So a person reads its code before anybody accepts it.
 """
 
 import base64
@@ -18,6 +21,7 @@ from math import isfinite
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 from threading import Timer
@@ -27,10 +31,14 @@ from .packs import SHARED, fingerprint, load
 
 ROOT = Path(__file__).resolve().parent.parent
 PATIENCE = 120      # seconds for one answer. `check_pack` allows 5 seconds of work, so this is a hang, not a slow machine
-LONGEST = 1 << 24   # bytes in one answer
+LONGEST = 1 << 20   # bytes in one answer
+FIELDS = 64         # in one strategy
 MEMORY = 2 << 30    # bytes, on systems that can limit it
+WORLDS = 16         # sets of worlds that a process keeps
 MOST = 4            # processes at one time. The one that was not asked for longest stops, and starts again when it is
 ABOUT = ("RULES", "FLAWS", "OWNER_KEY", "EMBARGO", "SUBNET")
+NOWHERE = str(ROOT / "loophole" / "nothing-is-here")  # to look for compiled files. The pack's hash leaves them out
+NAME = re.compile("[A-Za-z0-9_]{1,64}")  # of a rule, as it goes on chain
 START = "import sys; sys.path.insert(0, sys.argv[1]); from loophole.cell import work; work(sys.argv[2])"
 
 
@@ -51,6 +59,7 @@ class Cell:
         for name in ABOUT:
             if name in about["values"]:
                 setattr(self, name, about["values"][name])
+        check_rules(self.RULES)
         self.HONEST = move(about["honest"])
         self.EXAMPLES = {rule: [move(one) for one in group] for rule, group in about["examples"].items()}
         self.WALLS = about["walls"]
@@ -60,13 +69,15 @@ class Cell:
 
     def start(self):
         if fingerprint(self.folder) != self.digest:
-            raise ValueError("the pack's files changed after this validator started, restart it")
+            raise Lost(f"the files of {self.folder} changed after this validator started, restart it")
         for idle in Cell.running[:1 - MOST or None]:
             idle.stop()
-        # Windows needs this one variable to start Python at all. Nothing else of ours goes in.
-        environment = {name: os.environ[name] for name in ("SYSTEMROOT",) if name in os.environ}
+        # Windows needs the first of these to start Python at all, and a set has the same order everywhere with the second.
+        # Nothing else of ours goes in.
+        environment = {name: os.environ[name] for name in ("SYSTEMROOT",) if name in os.environ} | {"PYTHONHASHSEED": "0"}
+        self.asked = 0
         self.process = subprocess.Popen(
-            [sys.executable, "-I", "-B", "-c", START, str(ROOT), str(self.folder)], cwd=ROOT, env=environment,
+            [sys.executable, "-P", "-s", "-B", "-c", START, str(ROOT), str(self.folder)], cwd=ROOT, env=environment,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     def stop(self):
@@ -81,38 +92,45 @@ class Cell:
                 process.stdin.close()
 
     def ask(self, what, **about):
-        """One question, one answer. An error in the pack comes back as the same kind of error."""
+        """One question, one answer with the same number. An error in the pack comes back as the same kind of error."""
         if self.process is None:
             self.start()
         else:
             Cell.running.remove(self)
         Cell.running.append(self)
+        self.asked += 1
         late = Timer(self.patience, self.process.kill)
         late.daemon = True
         late.start()
         try:
-            self.process.stdin.write(json.dumps({"what": what, **about}).encode() + b"\n")
+            self.process.stdin.write(json.dumps({"what": what, "number": self.asked, **about}).encode() + b"\n")
             self.process.stdin.flush()
             line = self.process.stdout.readline(LONGEST)
         except OSError:
             line = b""
         finally:
             late.cancel()
-        if not line.endswith(b"\n"):
+        try:
+            number, kind, value = json.loads(line) if line.endswith(b"\n") else (None, None, None)
+        except (ValueError, TypeError, RecursionError):
+            number = None
+        if number != self.asked:  # it ended, or something in it wrote to our pipe, and then no later answer is safe
             self.stop()
-            raise Lost(f"{self.__name__} ended or did not answer in {self.patience} s")
-        answer = json.loads(line)
-        if "error" in answer:
-            # What a round makes of it depends on the kind: is it the file, or is this machine short of something?
-            raise {"MemoryError": MemoryError, "OSError": OSError}.get(answer["error"], ValueError)(answer["text"])
-        return answer["value"]
+            raise Lost(f"{self.__name__} ended or gave no answer in {self.patience} s")
+        # What a round makes of an error depends on the kind: is it the file, or is this machine short of something?
+        if short := {"MemoryError": MemoryError, "OSError": OSError}.get(kind):
+            self.stop()  # whoever asks again gets a process with nothing in its memory
+            raise short(str(value))
+        if kind != "answer":
+            raise ValueError(str(value))
+        return value
 
 
 class Runner:
     def __init__(self, cell, world):
         self.cell, self.world = cell, world
         answer = cell.ask("world", world=world)
-        self.seeds, self.twin = answer["seeds"], result(answer["twin"])
+        self.seeds, self.twin = [str(seed) for seed in answer["seeds"]], result(answer["twin"])
 
     def evaluate(self, strategy):
         return result(self.cell.ask("evaluate", world=self.world, strategy=asdict(strategy)))
@@ -125,8 +143,23 @@ def result(answer):
     return Result(gains, cost)
 
 
+def check_rules(rules):
+    """Rounds follow a rule to its fix and to the fix of that one, so every such line has to end."""
+    if not isinstance(rules, dict) or not all(NAME.fullmatch(name) for name in rules):
+        raise ValueError("RULES names each rule in up to 64 letters, digits and underscores")
+    for rule in rules:
+        line = [rule]
+        while (fix := rules[line[-1]]) is not None:
+            if not isinstance(fix, str) or fix not in rules or fix in line:
+                raise ValueError(f"in RULES, {line[-1]} is fixed by {fix}, which is no later rule")
+            line.append(fix)
+
+
 def move(values):
     """A strategy as the pack read it. Rounds only save it and give it back."""
+    if len(values) > FIELDS:
+        raise ValueError(f"a strategy with {len(values)} fields")
+    json.dumps(values, allow_nan=False)  # or the ledger could not be saved
     return shape(tuple(values))(**values)
 
 
@@ -143,13 +176,14 @@ def work(folder):
     nothing = os.open(os.devnull, os.O_RDWR)
     for number in (0, 1):  # so whatever the pack prints is not an answer
         os.dup2(nothing, number)
-    walls = confine(Path(folder))
-    pack, broken = None, None
+    walls, pack, broken = [], None, None
     try:
+        walls = confine(Path(folder))
+        sys.pycache_prefix = NOWHERE
         pack = load(folder)
     except (Exception, SystemExit) as error:
         broken = error
-    world = lru_cache(maxsize=64)(lambda *args: pack.Runner(*args))
+    world = lru_cache(maxsize=WORLDS)(lambda *args: pack.Runner(*args))
 
     def about():
         return {"values": {name: getattr(pack, name) for name in ABOUT if hasattr(pack, name)}, "walls": walls,
@@ -170,14 +204,14 @@ def work(folder):
     known = {"about": lambda asked: about(), "world": start, "evaluate": evaluate,
              "parse": lambda asked: asdict(pack.Strategy.parse(base64.b64decode(asked["data"])))}
     for line in questions:
+        asked = json.loads(line)
         try:
             if broken:
                 raise broken
-            asked = json.loads(line)
-            answer = json.dumps({"value": known[asked["what"]](asked)})
+            answer = json.dumps([asked["number"], "answer", known[asked["what"]](asked)])
         except (Exception, SystemExit) as error:
             kind = next((kind.__name__ for kind in (MemoryError, OSError) if isinstance(error, kind)), "ValueError")
-            answer = json.dumps({"error": kind, "text": f"{type(error).__name__}: {error}"[:300]})
+            answer = json.dumps([asked["number"], kind, f"{type(error).__name__}: {error}"[:300]])
         answers.write(answer.encode() + b"\n")
         answers.flush()
 
