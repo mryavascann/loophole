@@ -16,7 +16,7 @@ from uuid import uuid4
 
 from loophole.chain import OWNER, Chain, commitment
 from loophole.live import Cycle, Validator, accept, audit, changes, naming, story
-from loophole.packs import fingerprint, variant
+from loophole.packs import fingerprint, no_fix, variant
 from loophole.subtensor_chain import steps, stored_bytes
 from loophole.validator import _save, read_ledger
 from targets.bitmind_sn34 import pack as bitmind
@@ -249,13 +249,17 @@ class Rounds(Live):
     def test_a_stranger_with_a_newer_pack_changes_nothing_for_the_team(self):
         """One cheap burn that names the next accepted pack once stopped every validator, or kept the finder
         of a large listing from being paid. Now there is one pack per cycle, and older names follow it."""
-        for name, rule in (("nobody", None), ("same-rule", RULE), ("fixed-rule", "bitmind_after_fix")):
+        newer = variant(self.any_frame, self.root / "packs" / "newer", "# The same, and still no fix.\n")
+        self.targets["bitmind"].insert(2, accept(newer))
+        after = Cycle(1).opens + 11  # A pack with the fix that comes before the finder is another story, see test_first_on_chain
+        for name, block, named, rule in (("nobody", 0, None, None), ("newer", 101, newer, RULE), ("fixed", after, self.fixed, RULE),
+                                         ("fixed-rule", after, self.fixed, "bitmind_after_fix")):
             for file, pack in (("square", self.any_frame), ("unread", self.draft)):
                 with self.subTest(stranger=name, file=file):
                     self.history = History()
                     self.list(100, pack, alpha=100 * POOL)
                     if rule:
-                        self.list(101, self.fixed, lister="stranger", rule=rule)
+                        self.list(block, named, lister="stranger", rule=rule)
                     self.history.play("finder", Cycle(1), SQUARE)
                     validator = self.validator(f"{name}-{file}")
                     self.run_until(validator, Cycle(1))
@@ -275,7 +279,7 @@ class Rounds(Live):
         """The newer pack tells two flaws apart, and this plan needs both of them to reach 1.2. The team has not
         named that pack yet."""
         rule = "bitmind_before_fix"
-        older = variant(bitmind, self.root / "packs" / "older", f"RULES, FLAWS, EXAMPLES = {{{rule!r}: None}}, {{}}, {{}}\n")
+        older = variant(bitmind, self.root / "packs" / "older", no_fix(rule))
         newer = variant(bitmind, self.root / "packs" / "newer", "# The same rule, and its fix is known.\n")
         self.targets = {"bitmind": [accept(older), accept(newer)]}
         mix = json.dumps({"name": "mix", "deliver": {"480p": [1280, 720], "720p": [854, 480], "1080p": [640, 640]}}).encode()
@@ -285,7 +289,7 @@ class Rounds(Live):
                     self.history = History()
                     self.list(100, older, rule=rule)
                     if stranger:
-                        self.list(101, newer, rule=rule, lister="stranger")
+                        self.list(Cycle(number).opens + 11, newer, rule=rule, lister="stranger")
                     self.history.play("finder", Cycle(number), mix, rule=rule)
                     validator = self.validator(uuid4().hex)
                     self.run_until(validator, Cycle(number))
@@ -293,8 +297,8 @@ class Rounds(Live):
 
     def test_a_pack_in_force_stays_when_the_listing_that_named_it_ends(self):
         with patch("loophole.budget.LIFE", 800):
-            self.list(100, self.fixed, lister="old")
-            self.list(700, self.any_frame)
+            self.list(100, self.any_frame, lister="old")
+            self.list(700, self.draft)
             self.history.play("finder", Cycle(1), b'{"x": 1}')
             self.history.play("second", Cycle(3), SQUARE)
             validator = self.finished("v1", 3)
@@ -314,8 +318,10 @@ class Rounds(Live):
         self.assertEqual(self.awards(validator), {"finder": 800_000_000_000})
 
     def test_the_commit_order_decides_across_the_rules_of_a_pack(self):
-        self.list(100, self.fixed)
-        self.list(101, self.fixed, rule="bitmind_after_fix", lister="other")
+        both = variant(bitmind, self.root / "packs" / "both", f"RULES, FLAWS, EXAMPLES = {{{RULE!r}: None, 'bitmind_after_fix': None}}, {{}}, {{}}\n")
+        self.targets = {"bitmind": [accept(both)]}
+        self.list(100, both)
+        self.list(101, both, rule="bitmind_after_fix", lister="other")
         self.history.play("late", Cycle(1), SQUARE, rule="bitmind_after_fix", commit=200)
         self.history.play("early", Cycle(1), SQUARE, commit=5)
         report, = self.run_until(self.validator("v1"), Cycle(1))

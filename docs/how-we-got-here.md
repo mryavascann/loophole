@@ -23,7 +23,7 @@ Most of the reading and arguing was done by separate AI model runs that shared n
 
 ## Why Loophole stayed
 
-Two thirds of the subnets we opened at random had already written their own defences against gaming. Teams talk about it in public:
+On 5 December we drew 15 subnets by lot, from the 120 that named a repository, and read their scoring code. 10 already carried their own measures against gaming. Teams talk about it in public:
 
 - BitMind changed its video rewards two days after release, because the top two miner groups were submitting only square video ([commit](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052c476fdce6d6821acea016431e04d1c)).
 - ORO rebuilt its competition after agents hid answers in their code ([post](https://oroagents.com/blog/how-we-stop-miners-from-abusing-our-incentive-mechanism)).

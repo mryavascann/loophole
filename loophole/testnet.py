@@ -27,9 +27,10 @@ from urllib.parse import urlparse
 from .budget import ALPHA, MIN_FEE, TAO, Budget, minimum_fee
 from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
-from .live import CYCLE, Cycle, Validator, audit, changes, has_sent, in_force, named, naming, on_offer, opening, story
+from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, fixes, has_sent, in_force, judged_from, named, naming,
+                   on_offer, opening, story)
 from .localnet_demo import dev_wallet
-from .packs import privacy
+from .packs import fingerprint, load, privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
 from .subtensor_chain import COST, PRICE, SubtensorChain
 from .validator import _save
@@ -386,6 +387,13 @@ def submit(chain, args, wallet):
     version, burns = in_force(chain, versions, cycle)
     if version is None or args.rule not in on_offer(version, burns, cycle.seed, chain.floor)[1]:
         raise SystemExit(f"no listing pays for {args.rule} in cycle {cycle.number}, so nothing was sent")
+    chain.advance()
+    closed, coming = fixes(chain, versions, cycle, version)
+    if known := [block for (rule, _), block in closed.items() if rule == args.rule]:
+        raise SystemExit(f"a fix for {args.rule} is on chain since block {max(known)}, so what it closes is not paid any more. "
+                         f"Nothing was sent. A file that also beats the fixed rule goes with --rule {version.pack.RULES[args.rule]}")
+    if (first := judged_from(cycle.seed, coming, embargo)) > cycle.number:
+        print(f"a listing named a pack that validators do not have yet. This claim waits for it, at most until cycle {first}")
     path = chain.root / f"{key}-{cycle.number}.json"
     if path.exists():
         secret = json.loads(path.read_text(encoding="utf-8"))
@@ -465,18 +473,40 @@ def worth(chain, version, round_id, rule, file):
         return "the pack cannot read it"
 
 
+def pack_to_list(args):
+    """(rule, pack hash) for one of our packs, or for a folder with somebody's own."""
+    if args.pack in args.listed:
+        return args.listed[args.pack]
+    folder = Path(args.pack)
+    if not (folder / "pack.py").is_file():
+        raise SystemExit(f"no pack.py in {folder}. The packs of our example team are {', '.join(args.listed)}")
+    if args.rule not in (rules := load(folder).RULES):
+        raise SystemExit(f"--rule has to name the rule that the listing is for: {', '.join(rules)}")
+    return args.rule, fingerprint(folder)
+
+
 def list_rule(chain, args, wallet):
-    """Open a listing, or add to the open one of this wallet and name the pack to use from now on."""
+    """Open a listing, or add to the open one of this wallet and name the pack to use from now on.
+
+    An open listing may name a pack before validators have it. A pack with a fix shows everybody how to use the flaw,
+    so its hash goes on chain first and the pack is published afterwards.
+    """
     chain.advance()
-    rule, digest = args.listed[args.pack]
-    counts = Cycle.at(chain.block).number + 1
-    if args.since[digest] > counts:
-        raise SystemExit(f"validators use this pack from cycle {args.since[digest]} on, and a burn made now counts from "
-                         f"cycle {counts}. Until then the listing would pay for nothing, so name the pack later")
+    rule, digest = pack_to_list(args)
+    counts, since = Cycle.at(chain.block).number + 1, args.since.get(digest)
     fee, is_open = burn_for(chain, wallet.coldkeypub.ss58_address, rule)
+    early = since is None or since > counts
+    if early and not is_open:
+        known = "do not accept this pack" if since is None else f"use this pack from cycle {since} on"
+        raise SystemExit(f"validators {known}, and a burn made now counts from cycle {counts}. A listing that opens with it "
+                         "would pay for nothing until then")
     entry = chain.list_rule(wallet, rule, digest, round(args.tao * TAO) if args.tao else fee)
-    print(f"{'added to the open listing' if is_open else 'opened a listing'}, pack {digest}\n"
-          f"it counts from block {Cycle(Cycle.at(entry['block']).number + 1).opens}")
+    print(f"{'added to the open listing' if is_open else 'opened a listing'}, pack {digest}")
+    if early:
+        print(f"validators do not run it yet, so the listing pays as before. Publish the pack now: what miners commit after "
+              f"block {entry['block']} waits for it, for {NOTICE} cycles at most and on a private rule its embargo longer")
+    else:
+        print(f"it counts from block {Cycle(Cycle.at(entry['block']).number + 1).opens}")
 
 
 def verify(chain, args, since):
@@ -522,7 +552,8 @@ def main(argv=None):
     # Nothing is assumed here: a finding on a private rule that goes to an open one is public for good.
     command.add_argument("--rule", required=True, help="the rule that the file is for")
     command = commands.add_parser("list")
-    command.add_argument("pack", choices=VERSIONS)
+    command.add_argument("pack", help=f"a folder with your own pack, or one of our example team: {', '.join(VERSIONS)}")
+    command.add_argument("--rule", help="for your own pack: the rule that the listing is for")
     command.add_argument("--tao", type=float, help="how much to burn, by default the least that works")
     command = commands.add_parser("read")
     command.add_argument("--key", type=Path, default=TEAM_KEY, dest="team_key", metavar="FILE",

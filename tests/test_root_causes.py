@@ -1,5 +1,6 @@
 """One flaw is paid once, to the first strategy that still earns when only that flaw is open."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import product
 import json
@@ -12,7 +13,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import Chain, commitment
-from loophole.validator import PACKS, UNKNOWN, Round, open_listing
+from loophole.validator import FINGERPRINTS, PACKS, UNKNOWN, Round, open_listing
 from targets.bitmind_sn34 import pack as bitmind
 from targets.common import JsonStrategy, Result
 
@@ -34,6 +35,28 @@ BOTH = plan(SQUARE, SQUARE)                     # also ignores 1080p requests
 PLANS = [plan(a, b) for a, b in product((WIDE["720p"], CHEAP, SQUARE), (*WIDE.values(), SQUARE))]
 
 
+# The packs here know a fix from the first block on. On chain nobody would be paid for such a flaw any more, see
+# test_first_on_chain.py. These tests ask to whom a flaw belongs, so for them every claim came before the fix.
+CLAIMS_CAME_FIRST = "closed", lambda *_: {}
+
+
+@contextmanager
+def versions(pack, rules):
+    """Run with a pack that knows only these versions of its rule and their fixes, as before a fix was shipped."""
+    saved = [(table, dict(table)) for table in (pack.RULES, PACKS, FINGERPRINTS)]
+    known = FINGERPRINTS.get(next(iter(pack.RULES)))
+    pack.RULES.clear()
+    pack.RULES.update(rules)
+    PACKS.update(dict.fromkeys(rules, pack))
+    FINGERPRINTS.update(dict.fromkeys(rules, known))
+    try:
+        yield
+    finally:
+        for table, before in saved:
+            table.clear()
+            table.update(before)
+
+
 class Rounds(unittest.TestCase):
     rule = RULE
     listed = True
@@ -44,6 +67,7 @@ class Rounds(unittest.TestCase):
         # Many different blocks, but the same ones on every run of the tests.
         rng = Random(self.id())
         self.enterContext(patch("loophole.chain.secrets.token_hex", lambda size: rng.randbytes(size).hex()))
+        self.enterContext(patch.object(Round, *CLAIMS_CAME_FIRST))
         self.rounds = 0
         self.reset()
 

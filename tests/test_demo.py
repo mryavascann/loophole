@@ -40,7 +40,7 @@ class DemoTests(unittest.TestCase):
 
     def test_no_known_attempt_earns_from_our_own_rule(self):
         rows = selfaudit.run()
-        self.assertEqual((selfaudit.AT_CHECKPOINT_2, len(rows)), (9, 16))
+        self.assertEqual((selfaudit.AT_CHECKPOINT_2, len(rows)), (9, 17))
         # Everything but the two attempts on the listing itself is refused for what it is, not for lack of money.
         self.assertEqual(sum("no funded" in str(row["reasons"]) for row in rows), 2)
         for row in rows:

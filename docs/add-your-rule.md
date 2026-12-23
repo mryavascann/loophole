@@ -14,7 +14,7 @@ The folder can also live outside the repository: `python -m loophole.check_pack 
 | Part | What it says |
 | --- | --- |
 | Rule files | Your code, copied and not edited. `VENDORED` lists each file with its `git hash-object` id |
-| `RULES` | Each rule and the rule that fixes it. A new rule with no known flaw is `{"my_rule": None}`, with `EXAMPLES = {}` |
+| `RULES` | Each rule and the rule that fixes it. A rule that you want to list has no known flaw yet: `{"my_rule": None}`, with `EXAMPLES = {}`. A flaw whose fix is in the pack is not paid |
 | `Strategy` | What a miner can choose, as plain data. Read every move your scoring code reads, not only the ones you expect. Check every field for type and range, because strangers write these files |
 | `HONEST` | The ordinary miner. Every result is measured against it, so ask first whether its habit is itself an exploit |
 | `EXAMPLES` | For each fixed flaw, a strategy that shows it and nothing else |
@@ -51,7 +51,17 @@ git clone https://github.com/mryavascann/loophole ../loophole
 PYTHONPATH=../loophole python -m loophole.scan loophole_pack --with src/reward.py=after/rule.py
 ```
 
-A scan that finds nothing has tried your own list. To pay miners for a move that is not on it, [list the rule](economics.md) with the pack hash the scan prints. Validators read a new pack before they accept it, and only then a listing can name it.
+A scan that finds nothing has tried your own list. To pay miners for a move that is not on it, [list the rule](economics.md) with the pack hash the scan prints. Validators read a new pack before they accept it, and only then a new listing can open with it.
+
+## When you have a fix
+
+A pack with a fix shows everybody how to use the flaw. So put its hash on chain before anybody can read it:
+
+```console
+python -m loophole.testnet list path/to/my_rule --rule my_rule
+```
+
+This burns a little on your open listing. Publish the pack right after it, and only then the fix in your own repository, which shows the flaw just as well. Miners who had committed before your burn are paid for what they found. Who commits later gets nothing for what the pack closes. Validators have a day to accept it, and if they need longer, name the hash again. [The rule](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second).
 
 ## If your rule is already live
 
@@ -72,7 +82,7 @@ Once validators use the pack and you have listed it, `python -m loophole.testnet
 
 ## When a miner sends something your pack cannot read
 
-The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again, and once validators use the new pack, name its hash with any burn on your listing. Not earlier: until they do, the listing pays for nothing. The claim is then judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).
+The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again, and [name the hash of the new pack](#when-you-have-a-fix) with any burn on your listing. Once validators use that pack, the claim is judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).
 
 ## What the check covers
 

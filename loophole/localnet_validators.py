@@ -18,7 +18,7 @@ import sys
 from urllib.parse import urlparse
 
 from .chain import SALT_BYTES, commitment
-from .localnet_demo import create_subnet, describe_node, dev_wallet, fund, open_real_listing
+from .localnet_demo import create_subnet, describe_node, dev_wallet, fund, holding, open_real_listing, without_fix
 from .subtensor_chain import SubtensorChain
 from .validator import PACKS, Round
 
@@ -97,11 +97,13 @@ def validate(args):
 
     name = args.validator
     wallet = dev_wallet(VALIDATORS[name], VALIDATORS[name] + "//loophole")
+    pack = without_fix(args.pack, (args.root / name / "pack").resolve())
     print(READY, flush=True)
     first_block, seed_block, reveal_block, submit_after = json.loads(sys.stdin.readline())
     chain = Observer(args.endpoint, args.netuid, wallet, args.root / name, first_block, submit_after,
                      args.lie, args.friend)
-    report = ObservedRound(chain, "round-1", args.pack, seed_block, reveal_block).finish()
+    with holding(pack, args.pack):
+        report = ObservedRound(chain, "round-1", args.pack, seed_block, reveal_block).finish()
     entry = chain.extrinsics[-1]
     while not (row := chain.read_weights()) and chain.sub.block < entry["block"] + 100:
         chain.sub.wait_for_block()
@@ -226,7 +228,8 @@ def experiment(args, scenario):
 
     # A real burn, before the commitments. Nobody tells the validators about it. The first finding earns
     # 40% of it, which fills an epoch, so the finder's incentive shows the consensus and not the debt.
-    listing = open_real_listing(chain, team, args.pack, alpha=3 * chain.slot)
+    with holding(without_fix(args.pack, (root / "pack").resolve()), args.pack):  # the version everybody runs
+        listing = open_real_listing(chain, team, args.pack, alpha=3 * chain.slot)
     secret = {}
     for name, path in (("finder", args.finder), ("copycat", args.copycat)):
         key = miners[name].hotkey.ss58_address

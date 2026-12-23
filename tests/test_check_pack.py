@@ -10,7 +10,10 @@ import unittest
 from uuid import uuid4
 
 from loophole.check_pack import check, main
-from loophole.packs import TARGETS, TEMPLATE, find
+from loophole.live import story
+from loophole.packs import TARGETS, TEMPLATE, find, variant
+from loophole.selfaudit import HALF, UNFIXED, WITH_FIX as AUDIT_WITH_FIX
+from targets.bitmind_sn34 import pack as bitmind
 
 UNSAFE_STUB = 'sys.modules["bittensor"] = sys; return load_files('
 EXTRA = """ordinary = HONEST
@@ -103,6 +106,21 @@ class CheckPackTests(unittest.TestCase):
                 with self.subTest(pack=folder.name):
                     self.assertEqual([line for line in lines if line.status == "FAIL"], [])
                     self.assertGreaterEqual(len(lines), 10)
+
+    def test_the_packs_of_our_own_subnet_and_of_the_self_audit_are_sound(self):
+        """They go on the test network. Each is a version of a pack in targets/, made by adding a few lines."""
+        texts = {"audit_unfixed": UNFIXED, "audit_half": HALF, "audit_with_fix": AUDIT_WITH_FIX}
+        packs = [version.pack for versions in story(self.root / "story").values() for version in versions]
+        packs += [variant(bitmind, self.root / name, text) for name, text in texts.items()]
+        try:
+            from loophole.private import new_key
+            packs.append(story(self.root / "private", new_key()[1].hex(), 20)["taoshi"][0].pack)
+        except ModuleNotFoundError:
+            pass  # without PyNaCl nobody can use a private rule
+        with ThreadPoolExecutor(4) as pool:
+            for pack, lines in zip(packs, pool.map(lambda pack: check(Path(pack.__file__).parent), packs)):
+                with self.subTest(pack=Path(pack.__file__).parent.name):
+                    self.assertEqual([line for line in lines if line.status == "FAIL"], [])
 
     def test_each_broken_pack_is_refused_for_the_right_reason(self):
         folders = {name: self.broken(name, edits) for name, (edits, _, _) in BROKEN.items()}

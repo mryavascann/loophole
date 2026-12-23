@@ -3,13 +3,14 @@
 from pathlib import Path
 import shutil
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import OWNER, Chain, commitment
 from loophole.localnet_validators import ObservedRound
-from loophole.selfaudit import versions
 from loophole.validator import open_listing, owed
 from targets.bitmind_sn34 import pack as bitmind
+from tests.test_root_causes import CLAIMS_CAME_FIRST, versions
 
 RULE = "bitmind_before_fix"
 FINDING = Path("strategies/square_video.json").read_bytes()
@@ -44,6 +45,9 @@ def digest(key, data):
 
 
 class ObservedRoundTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(ObservedRound, *CLAIMS_CAME_FIRST))
+
     def list(self, chain):
         open_listing(chain, "team", RULE, 15 * 10**9, chain.slot * 5 // 3)  # one row settles two findings
 

@@ -18,7 +18,7 @@ from targets.reax_s1 import pack as reax
 from .budget import ALPHA, PAYABLE, TAO, minimum_fee
 from .chain import OWNER, Chain
 from .economics import TEMPO, first_finding
-from .packs import MIN_GAIN, fingerprint, variant
+from .packs import MIN_GAIN, fingerprint, no_fix, variant
 from .search import search
 from .validator import FINGERPRINTS, PACKS, open_listing, pay, run_round
 
@@ -26,24 +26,24 @@ RELEASED, FIXED = "bitmind_before_fix", "bitmind_after_fix"
 CLOSED_480P = "bitmind_derived_only_shape_open"  # the released rule after the team closed what its scan found
 
 # Three versions of the pack, as text added to the end of pack.py. The rule files are the same in all.
-FIRST_DRAFT = f'''
-RULES, FLAWS, EXAMPLES = {{{CLOSED_480P!r}: None}}, {{}}, {{}}  # no other hole is known
-_AnyFrame = Strategy
+FIRST_DRAFT = no_fix(CLOSED_480P) + '''
+_any_frame = Strategy.__post_init__
 
 
-class Strategy(_AnyFrame):
+def _three_sizes(self):
     """The team's first draft: a miner may send the three sizes the rule names."""
-    def __post_init__(self):
-        super().__post_init__()
-        if not {{tuple(size) for size in self.deliver.values()}} <= set(WIDE.values()):
-            raise ValueError("not one of the three sizes")
+    _any_frame(self)
+    if not {tuple(size) for size in self.deliver.values()} <= set(WIDE.values()):
+        raise ValueError("not one of the three sizes")
+
+
+Strategy.__post_init__ = _three_sizes
 '''
-ANY_FRAME = f'''
-RULES, FLAWS, EXAMPLES = {{{CLOSED_480P!r}: None}}, {{}}, {{}}  # a miner may send any frame now
-'''
+ANY_FRAME = no_fix(CLOSED_480P) + "# A miner may send any frame now.\n"
 WITH_FIX = f'''
 RULES = {{{CLOSED_480P!r}: {FIXED!r}, {FIXED!r}: None}}
-FLAWS, EXAMPLES = {{{CLOSED_480P!r}: {{"square frame priced as a higher tier": {CLOSED_480P!r}}}}}, {{}}
+FLAWS = {{{CLOSED_480P!r}: {{"square frame priced as a higher tier": {CLOSED_480P!r}}}}}
+EXAMPLES = {{{CLOSED_480P!r}: [EXAMPLES[{RELEASED!r}][1]]}}
 '''
 
 

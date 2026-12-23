@@ -39,8 +39,8 @@ HANG = 6     # times that in real time, and the process is stopped
 NEEDED = ("RULES", "VENDORED", "Strategy", "HONEST", "EXAMPLES", "Runner")
 PLACEHOLDER = "REPLACE THIS"
 NOT_CHECKED = """Not checked, because only a person can: whether the ordinary miner is what miners really do, whether
-the costs are right, whether the simulated part is fair, and whether the recorded hashes are the ones
-GitHub shows for the commits in SOURCE.md."""
+the costs are right, whether the simulated part is fair, whether a fix in RULES is the one the team really
+runs, and whether the recorded hashes are the ones GitHub shows for the commits in SOURCE.md."""
 
 
 class Line(NamedTuple):
@@ -273,7 +273,8 @@ class Checks:
             if not rules.get(rule):
                 raise Problem(f"FLAWS or EXAMPLES lists {rule}, which has no fix in RULES", "Name its fix in RULES")
         for rule, versions in flaws.items():
-            if len(set(versions.values()) - {rule, rules[rule]}) < len(versions):
+            taken = {rules[rule], *([rule] if len(versions) > 1 else [])}  # a rule with one flaw is its own open version
+            if len(set(versions.values()) - taken) < len(versions):
                 raise Problem(f"FLAWS of {rule} needs a separate rule for each flaw",
                               "Each version leaves one flaw open and fixes all others")
             for open_rule in versions.values():
@@ -283,7 +284,9 @@ class Checks:
                     raise Problem(f"FLAWS names {open_rule}, which does not run: {error!r}",
                                   "Teach Runner this version of the rule") from error
         try:
-            index([*(load(folder) for folder in find() if folder != self.folder), pack])
+            others, mine = [load(folder) for folder in find() if folder != self.folder], set(pack.VENDORED.values())
+            # One with the same upstream files is an older version of this pack, and may have the same rules.
+            index([*(other for other in others if not mine & set(other.VENDORED.values())), pack])
         except Exception as error:
             raise Problem(f"does not fit next to the other packs: {error}", "Give each rule its own name") from error
         try:
@@ -575,10 +578,22 @@ def readings(pack, ledger):
     """What a new pack makes of every file that waits for one, oldest first.
 
     A pack decides what a file means, and whoever writes it has seen them all. So look here before you accept
-    it: a file that said nothing when it was sent must not turn into a finding that somebody else sent later.
+    it: a file that said nothing when it was sent must not turn into a finding that somebody else sent later,
+    and a pack must not call a flaw fixed that the team's real rule still has.
     """
     lines = []
     for claim in ledger:
+        if claim.get("waits") and claim["pack"] in pack.RULES:
+            rule = claim["pack"]
+            while pack.RULES[rule]:
+                rule = pack.RULES[rule]
+            try:
+                strategy = pack.Strategy.parse(json.dumps(claim["strategy"]).encode())
+                gain = pack.Runner(claim["round_id"], claim["block_hash"], rule).evaluate(strategy).lower_bound
+                reading = f"scores {gain:.2f} on {rule}, so it is {'' if gain >= MIN_GAIN else 'not '}paid if it came after this pack's hash"
+            except REFUSED:
+                reading = "not read any more"
+            lines.append(f"{claim['hotkey']} at block {claim['block']} sent {json.dumps(claim['strategy'])}, {reading}")
         if "unread" in claim and claim["pack"] in pack.RULES:
             try:
                 reading = f"read as {json.dumps(asdict(pack.Strategy.parse(claim['unread'].encode())))}"

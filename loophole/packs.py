@@ -67,6 +67,11 @@ def variant(pack, folder, text):
     return load(folder)
 
 
+def no_fix(rule):
+    """Text for `variant`: what a team knows about its rule when it lists it, because a pack with a fix shows the flaw."""
+    return f"RULES, FLAWS, EXAMPLES = {{{rule!r}: None}}, {{}}, {{}}\n"
+
+
 def index(packs):
     """Map each rule name to its pack. Two packs that claim one name would make a round ambiguous."""
     found = {}

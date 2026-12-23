@@ -1,12 +1,12 @@
 # How often do teams have to close a hole in their reward rule?
 
-**At least 24 of the 119 live subnets with public code did it in the last 12 months, and said so in their own commits.** That is one in five. On 17 of them the rule had been live before the fix. Together they closed 47 separate holes in 49 changes. [evidence/closed-holes.csv](../evidence/closed-holes.csv) links to each change.
+**At least 24 of the 119 live subnets with public code did it in the last 12 months, and said so in their own commits.** That is one in five. On 17 of them the rule had been live before the fix. Together they closed 47 separate holes in 49 changes, and **11 of the 24 had to do it more than once**: Leadpoet seven times, Desearch and Gittensor five. [evidence/closed-holes.csv](../evidence/closed-holes.csv) links to each change.
 
 Eight of them, each in one sentence and with the numbers its team published:
 
 | Subnet | Closed | What was paid without the work |
 | --- | --- | --- |
-| [Hippius (SN75)](https://github.com/thenervelab/thebrain/pull/56) | August 2026 | Splitting storage over many small nodes: 90 accounts with about 15 GiB each took 38.7% of the storage emission between them |
+| [Hippius (SN75)](https://github.com/thenervelab/thebrain/pull/56) | August 2026 | Splitting storage over many small nodes: 90 families of nodes, with about 15 GiB each on average, took 38.7% of the storage emission between them |
 | [Almanac (SN41)](https://github.com/corvxai/almanac/pull/68) | November 2026 | Running one agent many times: 24 UIDs with near-identical predictions took 74.8% of the forecasting share |
 | [Swarm (SN124)](https://github.com/swarm-subnet/swarm/pull/244) | November 2026 | A submission carried a table over all 4.3 billion seeds, so it knew each test world in advance |
 | [Leadpoet (SN71)](https://github.com/leadpoet/leadpoet/commit/57d071e25c7c9d430e750a631cb27abfbb9e91f1) | May 2026 | A company's bare LinkedIn page counted as proof that it wants to buy. For one customer 40 of 56 proofs were such pages |
@@ -25,4 +25,4 @@ These teams did the right thing: they found the hole, closed it and wrote it dow
 - **Two readers.** A change is in the list only if two readers marked it without seeing each other's answer. The readers were AI agents with written instructions, and the eight above were checked against their source once more.
 - **Live before the fix.** The changed lines had been in the public code for at least a day while the subnet was registered.
 
-**It is a lower bound.** Holes closed without a word, or in private code, are not visible. We also left out a few confirmed cases that we did not want to publish. The list says nothing about holes that are open today: we did not look for any.
+**It is a lower bound.** Holes closed without a word, or in private code, are not visible. We read the repository that a subnet names on chain today, so BitMind's fix of July 2026, the case in [our demo](../README.md#see-it-work), is not among the 24: SN34 names another repository now. We also left out a few confirmed cases that we did not want to publish. The list says nothing about holes that are open today: we did not look for any.

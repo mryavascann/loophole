@@ -24,6 +24,7 @@ from loophole.budget import LIFE, TAO
 from loophole.chain import OWNER, Burn, commitment
 from loophole.live import Cycle, Version, accept, naming, opening, story
 from loophole.packs import variant
+from targets.bitmind_sn34 import pack as bitmind
 from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup,
                               main, plan, read, refusal, signer, submit, up)
 
@@ -251,11 +252,29 @@ class Refusing(unittest.TestCase):
         self.with_packs(["a", "b"], ["plan"], burns=[first])
         self.assertRegex(self.output.getvalue(), "first_draft.*done")
 
-    def test_a_pack_cannot_be_named_before_validators_use_it(self):
-        """The listing would pay for nothing until then. The node is at block 1000, so a burn counts from cycle 3."""
+    def test_a_listing_cannot_open_with_a_pack_that_validators_do_not_use_yet(self):
+        """It would pay for nothing until then. The node is at block 1000, so a burn counts from cycle 3."""
         with self.assertRaisesRegex(SystemExit, "from cycle 4"):
             self.with_packs(["a"], ["list", "with_fix"], since=4)
         self.assertEqual(len(self.with_packs(["a"], ["list", "with_fix"], since=3).calls), 1)
+
+    def test_an_open_listing_names_the_hash_of_a_fix_before_anybody_sees_the_pack(self):
+        first = Burn(500, 0, WALLETS[TEAM].coldkeypub.ss58_address, RULE, "a", 2 * TAO, 10**12, TAO)
+        node = self.with_packs(["a"], ["list", "with_fix"], since=4, burns=[first])
+        self.assertEqual(node.calls, [("list_rule", "c")])
+        self.assertIn("Publish the pack now", self.output.getvalue())
+        folder = Path(f"test_{uuid4().hex}")
+        self.addCleanup(shutil.rmtree, folder)
+        pack = variant(bitmind, folder, "# a fix that only the team has\n")
+        for burns, rule, error in (([first], [], "--rule"), ([first], ["--rule", "no_such_rule"], "--rule"),
+                                   ([], ["--rule", "bitmind_before_fix"], "do not accept")):
+            with self.subTest(error=error, rule=rule), self.assertRaisesRegex(SystemExit, error):
+                self.with_packs(["a"], ["list", str(folder), *rule], burns=burns)
+        node = self.with_packs(["a"], ["list", str(folder), "--rule", "bitmind_before_fix"],
+                               burns=[Burn(500, 0, first.lister, "bitmind_before_fix", "a", 2 * TAO, 10**12, TAO)])
+        self.assertEqual(node.calls, [("list_rule", accept(pack).digest)])
+        with self.assertRaisesRegex(SystemExit, "no pack.py"):
+            self.with_packs(["a"], ["list", "no/such/folder"], burns=[first])
 
 
 class Running(unittest.TestCase):
@@ -673,7 +692,7 @@ class Mining(Base):
     def test_nothing_is_sent_when_no_listing_pays_in_that_cycle(self):
         """On a private rule the team would read the finding for free."""
         cycle = Cycle(3)
-        for name, burns in (("no listing", []), ("dropped in the last block before the cycle", [(500, TAO, None), (cycle.opens - 1, TAO // 100, "0" * 64)]),
+        for name, burns in (("no listing", []), ("for a pack that nobody has", [(500, TAO, "0" * 64)]),
                             ("made too late", [(cycle.opens, TAO, None)]), ("too small", [(500, TAO // 100, None)])):
             for rule, file, digest in ((RULE, self.FILE, self.targets["bitmind"][0].digest),
                                        (PRIVATE_RULE, Path("strategies/fee_trim.json"), self.private.digest)):
@@ -684,6 +703,22 @@ class Mining(Base):
                     with self.assertRaisesRegex(SystemExit, "no listing pays"):
                         self.submit(cycle.opens + 20, file, rule)
                     self.assertEqual(self.node.published, [])
+
+    def test_a_team_cannot_stop_paying_by_naming_a_pack_that_nobody_has(self):
+        """The miner is told that its claim may wait, and until when."""
+        self.name("0" * 64, block=Cycle(3).opens - 1, tao=TAO // 100)
+        self.submit(Cycle(3).opens + 20)
+        self.assertEqual(len(self.node.published), 2)
+        self.assertRegex(self.output.getvalue(), "waits for it, at most until cycle 23")
+
+    def test_a_miner_does_not_give_a_finding_away_when_its_fix_was_first(self):
+        fixed, cycle = self.targets["bitmind"][2], Cycle(3)
+        self.name(fixed.digest, block=600, tao=TAO // 100)
+        with self.assertRaisesRegex(SystemExit, "on chain since block 600.*--rule bitmind_after_fix"):
+            self.submit(cycle.opens + 20)
+        self.assertEqual(self.node.published, [])
+        self.submit(cycle.opens + 20, rule="bitmind_after_fix")
+        self.assertEqual(len(self.node.published), 2)
 
     def test_a_listing_that_ends_within_the_cycle_is_not_enough(self):
         """What counts is the block of the commitment, and nobody knows it before."""

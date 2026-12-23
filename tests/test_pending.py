@@ -9,11 +9,11 @@ from random import Random
 from unittest.mock import patch
 
 from loophole.budget import LIFE
-from loophole.selfaudit import HALF_FIXED, versions
+from loophole.selfaudit import HALF_FIXED
 from loophole.validator import UNKNOWN, Attribution, read_ledger
 from targets.bitmind_sn34 import pack as bitmind
 from tests.test_listings import A, B, NEW, Listings
-from tests.test_root_causes import ALWAYS_480P, CHEAP, ONLY_SHAPE, RULE, SHAPE, SQUARE_COPY, TIER, TOY, plan, parts
+from tests.test_root_causes import ALWAYS_480P, CHEAP, ONLY_SHAPE, RULE, SHAPE, SQUARE_COPY, TIER, TOY, plan, parts, versions
 
 COPY_480P = plan((848, 480), (832, 480), "mine")
 BOTH = plan((640, 640), (640, 640))

@@ -35,8 +35,8 @@ A validator can list the 729 delivery plans of the BitMind target. It cannot lis
 A real customer has no fix when miners start. So this is the normal case, not the exception.
 
 1. Every claim that reaches 1.2 is recorded in commit order, paid or waiting. Before a fix is known only the first is paid. Paying each one would let a miner sell one trick in rising steps.
-2. When the pack names a fix, validators settle before they judge anything new. They replay each recorded claim on its own blocks, and each flaw goes to the earliest claim that showed it. That claim is paid now if it was not paid before. The first payment counts as one of the flaws its strategy shows.
-3. A copy that was committed later gets nothing, even if it is the first commitment after the fix.
+2. When a pack with a fix counts, validators settle before they judge anything new. They replay each recorded claim on its own blocks, and each flaw goes to the earliest claim that showed it. That claim is paid now if it was not paid before. The first payment counts as one of the flaws its strategy shows.
+3. A copy that was committed later gets nothing, even if it is the first commitment after the fix. The next section says why.
 4. If a fix closes one flaw and leaves another open, a new claim on that version waits for the next fix.
 
 Example on BitMind's released rule, with the fix hidden at first. A square-frame plan for 720p only arrives first and is paid. Always sending 480p, a different flaw with a higher gain, arrives second and waits. When the fix ships, the second miner is paid for the cheapest-tier flaw. Someone who copies its public file and commits first in that round gets 0.
@@ -44,6 +44,23 @@ Example on BitMind's released rule, with the fix hidden at first. A square-frame
 **The work is bounded.** A hotkey can have one waiting claim per rule version, and each recorded claim is replayed only when the pack changes. In our test 256 waiting BitMind claims, one for every UID of a full subnet, took 2.4 seconds to settle. More claims need more registrations.
 
 **What a team can do with it.** A team that never publishes a fix, or registers one fix for two flaws, leaves the second finder unpaid. It gets no alpha back for that. A waiting claim has no deadline. If the listing expired in the meantime, it still pays the claims made in time.
+
+### A fix goes on chain first and is shown second
+
+A pack with a fix is also a manual. It holds a working example of every flaw it closes, or `check_pack` refuses it. So without another rule, whoever reads the new pack could send that example before the pack counts, and be paid for a flaw the team had found and closed itself.
+
+**A flaw is paid only if the miner's commitment was on chain before the hash of the pack that closes it.**
+
+1. The team names the hash of its next pack with a small burn. Nobody can read a pack from its hash.
+2. Then it shows the pack, and validators check it.
+3. A claim that was committed after the hash waits until that pack counts. What the pack closes is not paid. What it leaves open is paid as usual.
+4. If validators have not accepted the pack 20 cycles later, about a day, the claim is judged without it. On a private rule the embargo comes on top. So a hash that stands for nothing delays a claim and takes nothing from it.
+
+A finding that was committed first is paid, whatever the team names after it. And a listing pays for its 90 days: naming a pack that validators do not have does not stop it.
+
+**What a team can do with it.** It can call a flaw fixed that its real rule still has. Validators see that before they accept the pack: `check_pack --ledger` prints what the pack makes of every claim that waits.
+
+**What it cannot help with.** A team that shows its fix anywhere, for example in its own repository, before it names the hash still pays whoever reads it first. The order is the team's to keep: [hash, pack, repository](add-your-rule.md#when-you-have-a-fix).
 
 ### Moves the pack cannot read yet
 
@@ -76,7 +93,8 @@ Nobody has to believe the miner or the team about the first copy. Its one-time k
 | Show the file in the open on a private rule | It does not count |
 | Read a finding as the team and claim it yourself | Commitments of that cycle are already closed, and a later one is behind the finder's |
 | Change the pack or stop paying after reading | The pack and the listings of a cycle are fixed before it opens, and the alpha is burned |
-| Stop paying first, and read what still comes in | `submit` looks at the listings of the cycle before it sends anything. Without one that pays it stops |
+| Read a finding, then name a fix and call the flaw known | The commitment was there before the hash of the fix, so it is paid |
+| Open a listing that pays for nothing, and read what comes in | `submit` looks at the listings of the cycle before it sends anything. Without one that pays it stops, and it also stops if the fix of that rule is on chain already |
 | Read a finding, then name a pack that takes an older file of your own for it | The next pack counts one embargo and 20 cycles after it was named. By then all files from before are open, and every validator can see what the pack reads into them. If they refuse it, the pack before it judges on, and the listing keeps paying |
 | List another team's live rule, or swap the key in its pack | A pack that says `SUBNET` counts only once the coldkey that owns that subnet has named its exact hash. One that has a key and does not say `SUBNET` gets a note from `check_pack`, and validators who know the rule from a live subnet refuse it |
 | Make a validator crash with a broken lock | It rejects that file only |
@@ -107,7 +125,7 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 
 ## Attacks on Loophole itself
 
-`python -m loophole.selfaudit` plays 16 of these against the real round code. It had 9 at Checkpoint 2, the first nine rows. The tests fail if any of them earns anything. Attacks on the money itself, including the ones that work, are in [economics](economics.md#what-we-tried-against-it).
+`python -m loophole.selfaudit` plays 17 of these against the real round code. It had 9 at Checkpoint 2, the first nine rows. The tests fail if any of them earns anything. Attacks on the money itself, including the ones that work, are in [economics](economics.md#what-we-tried-against-it).
 
 | Attempt | Why it earns nothing | Checked by |
 | --- | --- | --- |
@@ -121,12 +139,14 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Present ordinary work as a finding | Paired worlds and the fourth-lowest rule | self-audit |
 | Claim a gain that exists only in a simplified model | The target's real rule decides | self-audit |
 | Copy a waiting claim and commit first after the fix | Recorded claims are settled first, in their old order | self-audit |
+| Read the fix in the team's next pack, and send the flaw it closes | The hash of that pack was on chain [before the commitment](#a-fix-goes-on-chain-first-and-is-shown-second) | self-audit, and [its own tests](../tests/test_first_on_chain.py) |
 | Sell a paid plan again on a half-fixed version | It still works there, so it is the same open flaw | self-audit |
 | Open a listing below the minimum fee and claim from it | It opens nothing | self-audit |
 | Commit first, then open or raise the listing | Only burns in an earlier block than the commitment count | self-audit |
 | List a rule again to be paid for an old flaw | The ledger does not start over with a new listing | self-audit |
 | Copy a move the pack cannot read yet, and commit first once it can | Unread files are settled first, in their old order | self-audit |
 | Reserve a place with vague files before anybody knows the move | A file is judged as it was sent, and one the pack never reads earns nothing. Only the team that writes the pack could [give it a meaning](#moves-the-pack-cannot-read-yet) | self-audit |
+| Name hashes that stand for no pack, to hold up everybody's claims | Only an open listing can, for a day per hash, and the claim is paid afterwards | first-on-chain tests |
 | Fill the ledger with unread files | One per hotkey and target, so each costs a registration. Junk that is not a JSON object is not kept | open-move tests |
 | Send a slightly better copy of a waiting claim | The score does not decide, the commit order does | waiting-claim tests |
 | Resubmit a borderline plan until a lucky block shows a second flaw | The paid original is replayed on the same block and must be beaten | root-cause tests |
@@ -149,6 +169,8 @@ Every validator derives the same worlds from the same block, and each report nam
 | Liar holds most of the stake | 60.4% | 100% | 100% |
 
 So a minority cannot redirect rewards, and lying costs it income but not its stake. Against a majority the protection is visibility: commitments, reveals and the seed are public, so anyone can rerun the round and point to the wrong row.
+
+**When a validator is lazy.** It can copy another validator's row and skip the replays. Every honest row is the same, so the copy still pays miners what they are owed, and only a second check is lost. Bittensor can hide rows for a while against this, and our rounds [work with it](localnet.md#three-validators-one-of-them-dishonest). We leave it off: a row changes only when a finding is paid or a debt is settled, so a late copy would mostly be right too, and anybody can compute the right one from public data.
 
 ## Four questions this design had to answer
 

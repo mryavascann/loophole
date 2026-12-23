@@ -6,13 +6,15 @@ from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from loophole import economics as e
 from loophole.budget import ALPHA, LIFE, OWNER, Listing, weights
 from loophole.chain import Chain
 from loophole.economics import minimum_fee
 from loophole.selfaudit import FINDING, OTHER_FLAW, RULE, plan, play, same
-from loophole.validator import open_listing
+from loophole.validator import Round, open_listing
+from tests.test_root_causes import CLAIMS_CAME_FIRST
 
 DOC = (Path(__file__).parent.parent / "docs" / "economics.md").read_text(encoding="utf-8")
 FEES = (10, 14.3, 50, 200, 1000)
@@ -88,6 +90,9 @@ def awards(*entries):
 
 
 class Payouts(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(Round, *CLAIMS_CAME_FIRST))
+
     def test_copies_in_a_real_round_share_nothing(self):
         copies = [same(f"player-{i}", plan(f"v{h}", *[(w, h)] * 3))
                   for i, (w, h) in enumerate(((656, 624), (624, 656), (648, 632)))]

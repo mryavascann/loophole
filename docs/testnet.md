@@ -25,7 +25,7 @@ A cycle is 360 blocks, 72 minutes. Its number is the block number divided by 360
 
 A burn counts from the next cycle on. So a team that sees a commitment cannot change the pack under it.
 
-The newest accepted pack that a listing has named judges the whole cycle. On a private rule a new pack [waits longer](incentive-design.md#live-rules-the-team-reads-first).
+The newest accepted pack that a listing has named judges the whole cycle. A claim that was committed after the hash of a newer one [waits for it](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second), for a day at most. On a private rule a new pack [waits longer](incentive-design.md#live-rules-the-team-reads-first).
 
 ## Take part as a miner
 
@@ -86,3 +86,5 @@ The commands refuse to sign anything on mainnet.
 ## The rehearsal
 
 [`scripts/localnet/rehearse_testnet.py`](../scripts/localnet/rehearse_testnet.py) plays all of this on a private node with these same commands, and without root access to the chain. It kills `up` twice and a validator once. It fails if a second subnet appears, a burn is repeated, a row differs from the ledger, or the team cannot read a finding before everybody else. [How to start the node](localnet.md).
+
+It passed [on GitHub](https://github.com/mryavascann/loophole/actions/runs/51303566681) on 23 December 2026, on the official `v602` node. In nine cycles four burns took 112.7 alpha, two finders were paid 45.1, and the copycat got nothing. `verify` found every row that the two validators sent to be the right one. The team read the private finding 83 seconds before it opened for everybody else.

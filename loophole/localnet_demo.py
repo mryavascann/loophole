@@ -20,7 +20,7 @@ from urllib.parse import urlparse
 
 from .budget import ALPHA, TAO, minimum_fee
 from .chain import SALT_BYTES, commitment
-from .packs import fingerprint, load
+from .packs import fingerprint, load, no_fix
 from .subtensor_chain import COST, ChainRound, SubtensorChain
 from .validator import FINGERPRINTS, PACKS, owed, pack_hash, pay
 
@@ -132,7 +132,7 @@ def without_fix(rule, folder):
     ignore = shutil.ignore_patterns("after", "__pycache__")
     shutil.copytree(Path(PACKS[rule].__file__).parent, folder, ignore=ignore)
     with (folder / "pack.py").open("a", encoding="utf-8", newline="\n") as file:
-        file.write(f"\n\n# No fix is known yet.\nRULES, FLAWS, EXAMPLES = {{{rule!r}: None}}, {{}}, {{}}\n")
+        file.write("\n\n# No fix is known yet.\n" + no_fix(rule))
     return load(folder)
 
 

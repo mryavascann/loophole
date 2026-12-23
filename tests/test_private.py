@@ -14,7 +14,7 @@ from uuid import uuid4
 from loophole.chain import FIELD, MAX_SEALED, Chain, commitment
 from loophole.demo import ANY_FRAME, FIRST_DRAFT, WITH_FIX
 from loophole.live import Cycle, Validator, accept, audit, in_force, naming, story
-from loophole.packs import variant
+from loophole.packs import no_fix, variant
 from loophole.subtensor_chain import SubtensorChain
 from loophole.validator import read_ledger
 from targets.bitmind_sn34 import pack as bitmind
@@ -80,7 +80,8 @@ class Private(Live):
     def with_an_open_rule(self):
         """BitMind's rule in the open, where ann wins 400 alpha, and Taoshi's as a private one, where bob does."""
         any_frame = story(self.root / "open")["bitmind"][1]
-        private = variant(taoshi, self.root / "packs" / "private_taoshi", f"\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n")
+        private = variant(taoshi, self.root / "packs" / "private_taoshi",
+                          no_fix(TRIM_RULE) + f"OWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n")
         self.targets = {"bitmind": [any_frame], "taoshi": [accept(private)]}
         self.list(50, any_frame.pack)
         self.list(60, private, rule=TRIM_RULE, lister="another team")
@@ -326,7 +327,8 @@ class Strategy(Strategy):
 
     def test_a_refused_pack_costs_no_miner_a_reward(self):
         """While the pack waited, the listing that names it paid for the one before. That must stay so."""
-        private = variant(taoshi, self.root / "packs" / "good", f"\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n")
+        private = variant(taoshi, self.root / "packs" / "good",
+                          no_fix(TRIM_RULE) + f"OWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n")
         refused = variant(private, self.root / "packs" / "refused", "# misreads something\n")
         self.list(60, private, rule=TRIM_RULE)
         self.list(Cycle(3).opens + 5, refused, tao=10**7, alpha=1, rule=TRIM_RULE)
@@ -405,6 +407,40 @@ class Strategy(Strategy):
             validator = self.validator("one")
             validator.catch_up()
         self.assertEqual([(claim["hotkey"], bool(claim["awards"])) for claim in read_ledger(validator.chain)], [("bob", True)])
+
+    def test_who_reads_the_fix_on_a_private_rule_gets_nothing(self):
+        """The pack with the fix is public for an embargo and a day before it counts, and the old one pays meanwhile."""
+        secret = f"OWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n"
+        opened = variant(taoshi, self.root / "packs" / "not_fixed", no_fix(TRIM_RULE) + secret)
+        closed = variant(taoshi, self.root / "packs" / "fixed", secret)
+        self.targets = {"taoshi": [accept(opened), accept(closed)]}
+        for finder in ("ann", None):
+            with self.subTest(finder=finder):
+                self.history = PrivateHistory()
+                self.list(100, opened, rule=TRIM_RULE)
+                if finder:
+                    self.history.play(finder, Cycle(3), TRIM, TRIM_RULE)
+                self.list(Cycle(3).opens + 15, closed, tao=1, alpha=1, rule=TRIM_RULE)
+                for number in range(4, 6 + EMBARGO + NOTICE):
+                    self.history.play(f"reader-{number}", Cycle(number), TRIM, TRIM_RULE)
+                validator = self.validator(f"v-{finder}")
+                self.run_until(validator, Cycle(6 + 2 * EMBARGO + NOTICE))
+                self.assertEqual({key for key, rao in self.awards(validator).items() if rao}, {finder} - {None})
+
+    def test_on_a_live_subnets_rule_only_its_owner_can_hold_a_claim_up(self):
+        live = accept(variant(self.any_frame, self.root / "packs" / "held", "\nSUBNET = 34\n"))
+        self.targets = {"bitmind": [live]}
+        with patch.object(PrivateStored, "subnet_owner", lambda self, subnet, block: "bitmind", create=True):
+            for lister, counts in (("stranger", 3), ("bitmind", 4 + EMBARGO + NOTICE)):
+                self.history = PrivateHistory()
+                self.list(100, live.pack, lister="bitmind")
+                self.list(101, live.pack, lister="stranger")
+                self.list(Cycle(3).opens + 5, self.draft, tao=1, alpha=1, lister=lister)
+                self.history.play("ann", Cycle(3), SQUARE)
+                validator = self.validator(lister)
+                for number in (counts - 1, counts):
+                    self.run_until(validator, Cycle(number + EMBARGO))
+                    self.assertEqual(self.awards(validator).get("ann", 0) > 0, number == counts, (lister, number))
 
     def test_a_live_rule_has_to_be_private(self):
         for text in ("\nSUBNET = 34\n", f"\nSUBNET = 'x'\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = 3\n",

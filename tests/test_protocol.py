@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from loophole.chain import Chain
 from loophole.validator import PACKS, Round, commitment, open_listing, run_round
+from tests.test_root_causes import CLAIMS_CAME_FIRST
 
 
 FINDING = Path("strategies/square_video.json")
@@ -32,6 +33,7 @@ class ProtocolTests(unittest.TestCase):
             open_listing(self.chain, "team", rule, 15 * 10**9, 4000 * 10**9)
         self.output = io.StringIO()
         self.enterContext(redirect_stdout(self.output))
+        self.enterContext(patch.object(Round, *CLAIMS_CAME_FIRST))
 
     def test_miners_and_persistent_ledger(self):
         report = run_round(self.chain, "first", RULE, {"A": FINDING, "B": COPY})

@@ -11,10 +11,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from loophole.check_pack import readings
-from loophole.selfaudit import versions
 from loophole.validator import FINGERPRINTS, PACKS, read_ledger
 from tests.test_listings import A, B, Listings
-from tests.test_root_causes import TOY, parts
+from tests.test_root_causes import TOY, parts, versions
 
 UNREAD, HASH = ("unread", 0), "f" * 64
 BOTH = parts(a=0.3, b=0.3)

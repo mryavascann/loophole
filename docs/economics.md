@@ -46,9 +46,9 @@ A live rule can only be listed by the coldkey that owns that subnet on chain. It
 
 Bittensor pays miners only in newly issued alpha. Loophole's miner emission is therefore the payment rail for listings, not a subsidy. A burn takes alpha out, and a finding puts a smaller amount back.
 
-By default the chain gives [41% to miners, 41% to validators and their stakers, 18% to the owner](https://www.bittensor.com/docs/concepts/emissions). Validators are paid for replaying every claim. The owner share pays for building target packs. Weight that no finding earns goes to the owner's UID, where the chain burns it. The same page says that burning miner emission does not lower a subnet's share of network emission.
+By default the chain gives [41% to miners, 41% to validators and their stakers, 18% to the owner](https://www.bittensor.com/docs/concepts/emissions). Validators earn by agreeing with the others on who is owed what, and a replay of every claim is how each of them finds out. The owner share pays for building target packs. Weight that no finding earns goes to the owner's UID, where the chain burns it. The same page says that burning miner emission does not lower a subnet's share of network emission.
 
-**From fees to demand for alpha.** Every listing is a purchase on the open pool followed by a burn. If one in four newly registered teams listed at the minimum (our assumption), that is about 4 listings a month. They would burn 11% of the alpha that validators and the owner receive in the same month. Matching all of it would take about 35 minimum listings a month. So the plan has two steps: launches first, then rule changes on live subnets, which happen far more often and can carry larger burns.
+**From fees to demand for alpha.** Every listing is a purchase on the open pool followed by a burn. If one in four newly registered teams listed at the minimum (our assumption), that is about 4 listings a month. They would burn 11% of the alpha that validators and the owner receive in the same month. Matching all of it would take about 35 minimum listings a month. So the plan has two steps: launches first, then rule changes on live subnets, which come back: [11 of the 24 teams](closed-holes.md) that closed a hole in the last 12 months did it more than once.
 
 ## What a miner earns
 
@@ -125,14 +125,16 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 | Owner plants a hole in a rule that a second lister also funds | **Works.** Every listing pays the finding. With 1,000 alpha of its own and 4,000 of a sponsor, three planted flaws return 3,500 |
 | Owner never ships the fix, or merges two flaws into one | **Works against the second finder**, who is not paid. The owner gets nothing back. If it is also a miner, more of the budget is left for its next claim, still at most 80% in total |
 | Owner sends a vague file early, then writes a pack that reads it as the move a miner found | **Works if validators accept that pack.** It gets back at most what the finding is worth, and [the pack shows it](incentive-design.md#moves-the-pack-cannot-read-yet) |
-| Owner moves its listing to another pack while miners search | **Works** for findings that are not committed yet. A miner sees it before it reveals. The owner has lost its burn |
+| Owner names a pack that nobody has while miners search, to stop paying | Nothing changes. The listing pays with the last pack that validators accepted. A claim may [wait up to a day](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second) |
+| Somebody reads the fix in the owner's next pack and claims that flaw | Earns 0. [The hash of the fix was on chain first](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second) |
+| Somebody reads the fix in the owner's own repository, before its hash is on chain | **Works.** It takes the 40%. So the hash goes first, for the price of any small burn |
 | Somebody lists the same rule cheaply to capture or split a finding | Only adds money. Each listing pays its own half, so the first listing pays what it would have paid alone. The same if the stranger names a newer pack that validators have accepted: one pack judges a cycle, every listing that names an older one follows it, and [knowing more flaws never lowers a payment](incentive-design.md#limits-of-this-rule) |
 | Somebody opens thousands of tiny listings | Below the minimum fee a burn opens nothing, and a rule without a funded listing is never replayed. 3,000 of them in a round cause no replay |
 | A flaw is claimed again under a new listing, or on the next version of the rule | Earns 0. The ledger belongs to the rule and all its versions, not to a listing |
 | Miner registers 20 hotkeys at once for tweaked copies | Costs 38.7 TAO, because each registration raises the price by 26%. The copies are one finding, so they share one reward |
 | Miner sends ordinary work and hopes for a consolation prize | Earns 0, the slot is burned |
 | Miner sits on a flaw | Pays only in the cases above |
-| Minority of validators pays a friend | Moves nothing on our [local node test](localnet.md#three-validators-one-of-them-dishonest): a liar with 32% of the stake lost all its dividends |
+| Minority of validators pays a friend | Moves nothing on our [local node test](localnet.md#three-validators-one-of-them-dishonest): a liar with 35% of the stake, or 32% at Checkpoint 2, lost all its dividends |
 | Majority of validators pays a friend | **Works.** It can take the whole miner slot, listing or not. Anybody can recompute the debts and see it, but the chain follows the stake |
 | Somebody lists another team's live rule as "not launched" to get it attacked | **Not solved by code.** It costs at least 10 TAO, but validators cannot recognise edited code. They read every pack before they accept it, and should refuse a pack that resembles a live rule and does not name its subnet. A live rule belongs in a [private pack](incentive-design.md#live-rules-the-team-reads-first) |
 | Somebody fills the queue so that finders wait | The oldest debt is always paid first, so a later listing never delays it. To put 30 days of debt in front of a new finder somebody has to burn 110,700 alpha, more than the starting pool holds |
@@ -147,10 +149,10 @@ A listing is a burn with a message: who burned, for which rule, the hash of the 
 | Several commitments in one block | Ordered by a hash that includes the later seed block, so nobody can prepare a key that goes first |
 | Two listings for one rule | Each pays half of what it has left |
 | The lister burns again while its listing is open | A top-up of any size. It adds to the budget and does not extend the 90 days |
-| The pack changes, for example because a fix was added | Its hash changes too. Validators accept it first, for a cycle that is still to come. Then it counts from the cycle after a listing names it, and on a private rule [one embargo and 20 cycles later](incentive-design.md#live-rules-the-team-reads-first) |
+| The pack changes, for example because a fix was added | Its hash changes too. The team names the hash, then shows the pack, and validators accept it for a cycle that is still to come. It counts from then on, and on a private rule [one embargo and 20 cycles later](incentive-design.md#live-rules-the-team-reads-first) |
 | Two listings name different packs | The newest accepted one that anybody named, and that counts already, judges the whole cycle. The other listing follows |
 | Below the minimum fee, and no open listing | Ignored |
-| Expired, used up, or naming a pack that validators have not accepted | Pays nothing. The claim is not replayed and not recorded, so a later listing can still pay for it. A miner can see this before it reveals, and should then keep its file |
+| Expired, used up, or never named a pack that validators have accepted | Pays nothing. The claim is not replayed and not recorded, so a later listing can still pay for it. A miner can see this before it reveals, and should then keep its file |
 | A claim made in time, settled after the 90 days | Paid, from what that listing has left |
 | Debt larger than one tempo | Carried over, oldest first |
 | The chain paid somebody else | The debt stays open, because only what the chain really paid to that hotkey settles it |
