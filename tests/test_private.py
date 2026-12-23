@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stdout
 from dataclasses import replace
+from importlib.util import module_from_spec, spec_from_file_location
 import io
 from pathlib import Path
 import shutil
@@ -96,6 +97,27 @@ class Private(Live):
         self.assertEqual(self.awards(watcher), {})
         self.run_until(watcher, Cycle(1 + EMBARGO))
         self.assertGreater(self.awards(watcher)["ann"], 0)
+
+    def test_the_rehearsal_on_a_node_expects_what_the_rules_say(self):
+        """It takes 18 minutes there, so a wrong file or a wrong expectation should show here."""
+        spec = spec_from_file_location("rehearse_testnet", "scripts/localnet/rehearse_testnet.py")
+        script = module_from_spec(spec)
+        spec.loader.exec_module(script)
+        self.targets = story(self.root / "packs", PUBLIC.hex(), EMBARGO)
+        packs = dict(zip(("first_draft", "any_frame", "with_fix"), (version.pack for version in self.targets["bitmind"])))
+        self.list(Cycle(1).opens - 20, packs["first_draft"])
+        self.list(Cycle(1).opens - 10, self.targets["taoshi"][0].pack, rule=TRIM_RULE)
+        for number, (key, rule, file, _) in enumerate(script.SENT):
+            history = PrivateHistory if rule == TRIM_RULE else History
+            history.play(self.history, key, Cycle(1 + number), Path(f"strategies/{file}.json").read_bytes(), rule)
+            if number < len(script.NAMED):
+                self.list(Cycle(1 + number).opens + 60, packs[script.NAMED[number]], tao=1, alpha=1)
+        validator = self.validator("one")
+        reports = self.run_until(validator, Cycle(len(script.SENT) + EMBARGO))
+        self.assertEqual({(row["hotkey"], row["rule"]): row["decision"] for report in reports for row in report["findings"]},
+                         {(key, rule): decision for key, rule, _, decision in script.SENT})
+        self.assertEqual({(claim["hotkey"], claim["rule"]) for claim in read_ledger(validator.chain) if claim["awards"]},
+                         {("finder-1", RULE), ("finder-2", TRIM_RULE)})
 
     def test_the_team_reads_it_at_once_and_nobody_else_can(self):
         self.history.play("ann", Cycle(1), SQUARE)

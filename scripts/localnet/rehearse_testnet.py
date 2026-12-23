@@ -27,6 +27,12 @@ NODE, ARCHIVE = "ws://127.0.0.1:9944", "ws://127.0.0.1:9948"
 RECORD = Path("runs/rehearsal/testnet.json")
 MONEY = 1500  # TAO for the owner's wallet. A subnet costs 1,000 here
 PRICE = ("--max-cost", "1050", "--max-burn", "1", "--embargo", "1")
+# One file for each of the first four cycles, and what the validators have to say about it in that cycle.
+SENT = [("finder-1", RULE, "square_video", "unread"),          # the first pack cannot read it
+        ("copycat", RULE, "square_video_copy", "pending"),     # the second one can, and knows no fix
+        ("finder-2", RULE, "as_asked", "rejected"),            # nothing gained, nothing paid
+        ("finder-2", PRIVATE_RULE, "fee_trim", "accepted")]
+NAMED = ["any_frame", "with_fix"]  # the pack that the team names right after the first file, and after the second
 
 
 def command(*words):
@@ -68,7 +74,7 @@ class Watch:
             self.process = subprocess.Popen(command("validate", "--as", self.name), stdout=log, stderr=subprocess.STDOUT)
         print(f"\n{self.name} started, see {self.log}", flush=True)
 
-    def stop(self, how=signal.SIGKILL):
+    def stop(self, how=9):  # SIGKILL. Windows does not know the name
         if self.process.poll() is not None:
             raise SystemExit(f"{self.name} had stopped by itself: {self.log.read_text()[-3000:]}")
         self.process.send_signal(how)
@@ -111,18 +117,15 @@ def main():
 
     validators = [Watch("validator-1"), Watch("validator-2")]
     start = cycle().number + 1
-    wait(start)                                                               # the listing counts from here
-    run("submit", "strategies/square_video.json", "--as", "finder-1", "--rule", RULE)       # the pack cannot read it
-    run("list", "any_frame")                                                  # counts from the next cycle on
-    validators[1].stop()                                                      # and misses the payout
-    wait(start + 1)
-    run("submit", "strategies/square_video_copy.json", "--as", "copycat", "--rule", RULE)
-    run("list", "with_fix")
-    wait(start + 2)
-    validators[1].start()
-    run("submit", "strategies/honest.json", "--as", "finder-2", "--rule", RULE)             # nothing gained, nothing paid
-    wait(start + 3)
-    run("submit", "strategies/fee_trim.json", "--as", "finder-2", "--rule", PRIVATE_RULE)
+    for number, (key, rule, file, _) in enumerate(SENT):
+        wait(start + number)                                                  # the listings count from the first one on
+        if number == 2:
+            validators[1].start()
+        run("submit", f"strategies/{file}.json", "--as", key, "--rule", rule)
+        if number < len(NAMED):
+            run("list", NAMED[number])                                        # counts from the next cycle on
+        if number == 0:
+            validators[1].stop()                                              # and misses the payout
     print("\n$ loophole.testnet read", flush=True)
     told = subprocess.run(command("read"), stdout=subprocess.PIPE, text=True, check=True).stdout
     early = bank.time_at(Cycle(start + 3).seed) + CYCLE * bank.block_time - 1000 * time.time()
@@ -157,8 +160,7 @@ def main():
     checks = {
         "one subnet, although `up` was killed twice": owned == [netuid],
         "two opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS),
-        "decisions": decisions == {("finder-1", RULE): "unread", ("copycat", RULE): "pending",
-                                   ("finder-2", RULE): "rejected", ("finder-2", PRIVATE_RULE): "accepted"},
+        "decisions": decisions == {(key, rule): decision for key, rule, _, decision in SENT},
         "both finders got what they were awarded and no second time, nobody else got anything":
             all(0 < awarded[name] <= paid[name] <= awarded[name] * 1.05 if name.startswith("finder") else paid[name] == 0
                 for name in paid),
