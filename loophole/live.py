@@ -24,6 +24,7 @@ from .validator import Round, _save, covered_by, knowledge, next_weights, owed, 
 CYCLE, COMMIT, REVEAL = 360, 240, 60  # blocks: 72, 48 and 12 minutes
 DIGEST = 32
 LANDING = 15  # blocks that a row may need from the last final block to its own
+NOTICE = 20   # cycles, one day
 CODE = fingerprint(Path(__file__).parent)  # of the code this process runs. Other code may judge an old claim differently
 
 
@@ -88,14 +89,19 @@ def changes(counter, low, high):
 
 @dataclass(frozen=True)
 class Version:
-    """A pack that validators accepted. It counts from cycle `since`, so everybody can update before that."""
+    """A pack that validators accepted. It counts from cycle `since`, so everybody can update before that.
+
+    One that they refuse before it counts stays in the list as `refused`. It never judges, and a listing that names
+    it keeps paying for the pack before it. If it were taken out, findings made while it waited would go unpaid.
+    """
     pack: ModuleType
     digest: str
     since: int = 0
+    refused: bool = False
 
 
-def accept(pack, since=0):
-    return Version(pack, fingerprint(Path(pack.__file__).parent), since)
+def accept(pack, since=0, refused=False):
+    return Version(pack, fingerprint(Path(pack.__file__).parent), since, refused)
 
 
 def story(folder, team_key=None, embargo=0):
@@ -111,6 +117,48 @@ def story(folder, team_key=None, embargo=0):
     return targets
 
 
+def in_force(chain, versions, cycle):
+    """(the one pack that judges a target in this cycle, or None; the burns as they count under it).
+
+    It is the latest accepted pack that a listing has named. Every listing that names an accepted one follows,
+    so nobody can bring an older pack back, and a stranger's listing cannot leave the team's behind.
+
+    The next pack of a private rule waits until all files from before its naming are open, and NOTICE cycles more.
+    Its team may have read them already, and the pack decides what a file means. So everybody gets the time to run
+    `check_pack --ledger` on it before it counts, and to refuse it.
+    """
+    burns = [burn for burn in chain.burns if burn.block < cycle.opens]
+    versions = [version for version in versions if version.since <= cycle.number]
+    budget, found = Budget(burns, floor=chain.floor), None
+    budget.at(cycle.opens)
+    for version in versions:
+        if version.refused:
+            continue
+        embargo = privacy(version.pack)[1]
+        before = Cycle(cycle.number - (embargo + NOTICE if found and embargo else 0)).opens
+        if vouched(chain, version, [naming for naming in budget.named.get(version.digest, ()) if naming[1] < before]):
+            found = version
+    known = {version.digest for version in versions}
+    return found, [replace(burn, pack_sha256=found.digest) if found and burn.pack_sha256 in known else burn for burn in burns]
+
+
+def vouched(chain, version, namings):
+    """Has a listing named this pack? One for a live subnet has to be named by the subnet's owner of that moment."""
+    subnet = live_subnet(version.pack)
+    return bool(namings) if subnet is None else any(
+        chain.subnet_owner(subnet, block) == lister for lister, block in sorted(namings))
+
+
+def on_offer(version, burns, cycle, floor, ledger=()):
+    """(the listings that name this pack, the rules that a miner can win something for in this cycle)."""
+    budget = Budget(burns, ledger, floor)
+    budget.at(cycle.opens)
+    paying = [listing for listing in budget.listings.values()
+              if listing.pack_sha256 == version.digest and listing.rule in version.pack.RULES]
+    return paying, {rule for rule in version.pack.RULES for listing in paying
+                    if listing.open_at(cycle.opens) and listing.rule in covered_by(version.pack, rule)}
+
+
 def opening(chain, cycle, embargo):
     """The drand round that must open the findings of a cycle: `embargo` cycles after its seed block."""
     from .private import round_at  # needs PyNaCl, which open rules do without
@@ -123,9 +171,11 @@ class LiveRound(Round):
     def __init__(self, chain, cycle, name, version, burns, rule, commitments):
         super().__init__(chain, f"{name}-{cycle.number}", rule, 1)
         self.phase, self.cycle, self.chosen, self.known = "reveal", cycle, version, burns
+        self.owner_key, self.embargo = privacy(version.pack)
+        self.due = opening(chain, cycle, self.embargo) if self.embargo else None
         self.rules = {key: rule for key, (_, _, rule) in commitments.items()}
         chain.commitments.update({key: (block, digest) for key, (block, digest, _) in commitments.items()})
-        read = self.unlock if privacy(version.pack)[0] else self.read
+        read = self.unlock if self.embargo else self.read
         for key in commitments:
             if file := read(key):
                 try:
@@ -144,11 +194,21 @@ class LiveRound(Round):
     def unlock(self, key):
         """(salt, file) behind a lock that has opened by now, if the team was sent the same file."""
         from .private import opened
-        owner_key, embargo = privacy(self.chosen.pack)
         stored = self.chain.read_lock(key, self.cycle.closes)
-        if not stored or stored[0] < self.cycle.seed or stored[1].round != opening(self.chain, self.cycle, embargo):
+        if not stored or stored[0] < self.cycle.seed or stored[1].round != self.due:
             return None
-        return opened(owner_key, stored[1], self.chain.unlock(stored[1]))
+        return opened(self.owner_key, stored[1], self.chain.unlock(stored[1]))
+
+    @property
+    def award_block(self):
+        """A private round is judged with the open one that ends an embargo later. Its awards are no older than those."""
+        return Cycle(self.cycle.number + self.embargo).seed
+
+    def unpaid(self, ledger):
+        """The chain has paid since the seed block of a private round."""
+        if self.embargo:
+            self.chain.advance(Cycle(self.cycle.number + self.embargo).closes)
+        return super().unpaid(ledger)
 
     def version(self):
         if fingerprint(Path(self.chosen.pack.__file__).parent) != self.chosen.digest:
@@ -162,6 +222,17 @@ class LiveRound(Round):
         return self.rules[key]
 
 
+def check_privacy(pack):
+    """Refuse a pack whose key, embargo or subnet does not work now, not at the first claim in some later cycle."""
+    live_subnet(pack)
+    if key := privacy(pack)[0]:
+        from .private import owner_copy
+        try:
+            owner_copy(key, bytes(SALT_BYTES), b"{}")
+        except Exception as error:
+            raise ValueError(f"the OWNER_KEY of {pack.__file__} seals nothing: {error}") from error
+
+
 class Validator:
     """Judges every finished cycle once and then says who is owed. `targets` are the accepted packs, oldest first."""
 
@@ -171,24 +242,30 @@ class Validator:
         if len(rules) != len(set(rules)):
             raise ValueError("a rule is in two targets")
         for version in (version for versions in targets.values() for version in versions):
-            live_subnet(version.pack)  # refuses a wrong one now, not in some later cycle
+            check_privacy(version.pack)
         self.embargo = {}  # by target. All its cycles wait equally long, so an older claim is never judged later
         for name, versions in targets.items():
-            (_, self.embargo[name]), *others = {privacy(version.pack) for version in versions}
+            self.embargo[name], *others = {privacy(version.pack)[1] for version in versions}
             if others:
-                raise ValueError(f"all packs of {name} need the same key and embargo")
+                raise ValueError(f"all packs of {name} need the same embargo")
         self.first = Cycle.at(first).number
-        self.accepted = {(name, version.digest, version.since) for name in targets for version in targets[name]}
+        self.accepted = {(name, version.digest, version.since, version.refused) for name in targets for version in targets[name]}
         self.path = chain.root / "state.json"
-        state = {"next": Cycle.at(first).number, "unread": first, "burns": [], "payouts": [], "ledger": []}
+        self.start = first
+        self.load()
+
+    def load(self):
+        """Go back to the last finished cycle, or to the first one."""
+        chain, targets = self.chain, self.targets
+        state = {"next": self.first, "unread": self.start, "burns": [], "payouts": [], "ledger": [], "sent": False}
         if self.path.exists():
             saved = json.loads(self.path.read_text(encoding="utf-8"))
             changed = self.accepted ^ set(map(tuple, saved["accepted"]))
-            if saved.get("code") != CODE or any(since < saved["next"] for _, _, since in changed):
+            if saved.get("code") != CODE or any(since < saved["next"] for _, _, since, _ in changed):
                 print("the code, or a pack accepted for past cycles, is not that of the last start, so all cycles are read again")
             else:
                 state = saved
-        self.next = Cycle(state["next"])
+        self.next, self.sent = Cycle(state["next"]), state["sent"]  # `sent`: this ledger was once complete, and a row said so
         chain.unread = state["unread"]
         chain.burns = [Burn(**burn) for burn in state["burns"]]
         chain.payouts = [(block, paid) for block, paid in state["payouts"]]
@@ -202,14 +279,20 @@ class Validator:
     def save(self):
         chain = self.chain
         _save(self.path, {"next": self.next.number, "unread": chain.unread, "burns": [asdict(burn) for burn in chain.burns],
-                          "payouts": chain.payouts, "ledger": read_ledger(chain), "accepted": sorted(self.accepted), "code": CODE})
+                          "payouts": chain.payouts, "ledger": read_ledger(chain), "accepted": sorted(self.accepted), "code": CODE,
+                          "sent": self.sent})
 
     def catch_up(self, submit=True):
         """Judge every cycle that is over and final, then send one row. Returns the reports."""
         reports = []
         while True:
             while self.next.closes <= self.chain.final:
-                reports += self.judge()
+                try:
+                    reports += self.judge()
+                except Exception:
+                    if submit and self.sent:
+                        self.repeat()
+                    raise
                 self.save()
             if not submit:
                 return reports
@@ -217,10 +300,19 @@ class Validator:
             self.chain.wait_for_weights()
             if self.next.closes - self.chain.block > LANDING:
                 pay(self.chain)
+                self.sent = True
                 self.save()
                 return reports
             # The row would land after the next cycle, so it has to know that one too.
             self.chain.wait_final(self.next.closes)
+
+    def repeat(self):
+        """Say what the last finished cycle still owes. The chain pays a row again at every epoch until another
+        replaces it, so while something keeps us from judging, for example a silent beacon, silence would pay twice."""
+        self.load()
+        self.chain.advance()
+        self.chain.wait_for_weights()
+        pay(self.chain)
 
     def judge(self):
         """Everything that can be read now that the next cycle is over: its open targets, and each private target's
@@ -243,23 +335,20 @@ class Validator:
             stored = chain.read_commitment(key, cycle.seed - 1)
             if stored and stored[0] >= cycle.opens and (entry := named(bytes.fromhex(stored[1]))):
                 commitments[key] = stored[0], *entry
-        burns = [burn for burn in chain.burns if burn.block < cycle.opens]
         return [report for name in sorted(self.targets) if self.embargo[name] == embargo
-                and (report := self.round(cycle, name, burns, commitments))]
+                and (report := self.round(cycle, name, commitments))]
 
-    def round(self, cycle, name, burns, commitments):
+    def round(self, cycle, name, commitments):
         """The report of this cycle's round for one target, or None if there is nothing to do."""
         chain = self.chain
-        version, burns = self.in_force(cycle, name, burns)
+        chain.advance(cycle.seed)
+        version, burns = in_force(chain, self.targets[name], cycle)
         if version is None:
             return None
         ledger = read_ledger(chain)
         budget = Budget(burns, ledger, chain.floor)
         budget.at(cycle.opens)
-        paying = [listing for listing in budget.listings.values()
-                  if listing.pack_sha256 == version.digest and listing.rule in version.pack.RULES]
-        attacked = {rule for rule in version.pack.RULES for listing in paying
-                    if listing.open_at(cycle.opens) and listing.rule in covered_by(version.pack, rule)}
+        paying, attacked = on_offer(version, burns, cycle, chain.floor, ledger)
         commitments = {key: entry for key, entry in commitments.items() if entry[2] in attacked}
         old = [claim for claim in ledger if claim["pack"] in version.pack.RULES]
         known = knowledge(version.pack, version.digest)
@@ -268,31 +357,6 @@ class Validator:
             return None
         return LiveRound(chain, cycle, name, version, burns, paying[0].rule if paying else min(version.pack.RULES),
                          commitments).finish(submit=False)
-
-    def in_force(self, cycle, name, burns):
-        """The one pack that judges a target in this cycle, and the burns as they count under it.
-
-        It is the latest accepted pack that any listing has named. A listing that names an older one follows,
-        so nobody can bring an older pack back, and a stranger's listing cannot leave the team's behind.
-        A pack for a live subnet counts only once the owner of that subnet has named it.
-        """
-        versions = [version for version in self.targets[name] if version.since <= cycle.number]
-        budget = Budget(burns, floor=self.chain.floor)
-        budget.at(cycle.opens)
-        while versions and not self.vouched(versions[-1], budget.named.get(versions[-1].digest, ())):
-            versions.pop()
-        if not versions:
-            return None, burns
-        known = {version.digest for version in versions}
-        return versions[-1], [replace(burn, pack_sha256=versions[-1].digest) if burn.pack_sha256 in known else burn
-                              for burn in burns]
-
-
-    def vouched(self, version, burns):
-        """Has a listing named this pack? One for a live subnet has to be named by the subnet's owner of that moment."""
-        subnet = live_subnet(version.pack)
-        return bool(burns) if subnet is None else any(
-            self.chain.subnet_owner(subnet, block) == lister for lister, block in sorted(burns))
 
 
 def sent_rows(chain, first, last):

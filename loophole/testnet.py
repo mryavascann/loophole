@@ -3,9 +3,9 @@
     python -m loophole.testnet plan                        what is missing and what it costs. Sends nothing
     python -m loophole.testnet up                          do what is missing. After a stop, run it again
     python -m loophole.testnet validate --as validator-1   judge every round and pay for it, until stopped
-    python -m loophole.testnet submit FILE --as finder-1   commit a strategy, then reveal it
+    python -m loophole.testnet submit FILE --rule RULE --as finder-1   commit a strategy, then reveal it
     python -m loophole.testnet list any_frame              list the rule, or name another pack for it
-    python -m loophole.testnet read                        what miners sent the team about its private rule
+    python -m loophole.testnet read                        what miners sent the team about its private rules
     python -m loophole.testnet verify                      rebuild every round from the chain, without a wallet
 
 Instead of our own names, --as takes any wallet of yours as wallet/hotkey. It signs for the test network only.
@@ -25,12 +25,12 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from .budget import ALPHA, MIN_FEE, TAO, Budget, minimum_fee
-from .chain import OWNER, SALT_BYTES, commitment
+from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
-from .live import CYCLE, Cycle, Validator, audit, changes, naming, opening, story
+from .live import CYCLE, Cycle, Validator, audit, changes, in_force, named, naming, on_offer, opening, story
 from .localnet_demo import dev_wallet
 from .packs import privacy
-from .private import MAX_FILE, new_key, read_copy, seal, time_of
+from .private import key_file, read_copy, seal, time_of
 from .subtensor_chain import COST, PRICE, SubtensorChain
 from .validator import _save
 
@@ -42,7 +42,7 @@ HOTKEYS = {"validator-1": "loophole-owner", "validator-2": "loophole-validator",
            "finder-1": "loophole-miners", "finder-2": "loophole-miners", "copycat": "loophole-miners"}
 TEAM = "loophole-team"  # the example customer
 PRIVATE = "private"
-PRIVATE_TARGET, PRIVATE_RULE = "taoshi", "taoshi_before_fix"  # plays a rule that is live, so its team reads every finding first
+PRIVATE_RULE = "taoshi_before_fix"  # plays a rule that is live, so its team reads every finding first
 VERSIONS = ("first_draft", "any_frame", "with_fix", PRIVATE)
 TEAM_KEY = Path("runs/testnet-team-key.json")  # the secret half, for `read`
 SETTINGS = {"tempo": ("Tempo", CYCLE), "min_allowed_weights": ("MinAllowedWeights", 1),
@@ -53,7 +53,6 @@ CHEAP = TAO // 50          # wait until a hotkey costs no more than this. The pr
 TRIES = 60
 SPARE = TAO // 2           # for the fees of one wallet
 RENAME = TAO // 100        # burned to name another pack for an open listing
-CHAIN_FIELD = 512          # bytes in one commitment
 
 
 def refusal(genesis, endpoint, dev):
@@ -74,6 +73,12 @@ def signer(text):
     if len(parts) != 2 or not all(parts):
         raise argparse.ArgumentTypeError(f"{text!r} is neither wallet/hotkey nor one of {', '.join(HOTKEYS)}")
     return parts
+
+
+def positive(text):
+    if int(text) < 1:
+        raise argparse.ArgumentTypeError("at least 1")
+    return int(text)
 
 
 class PublicChain(SubtensorChain):
@@ -203,13 +208,12 @@ class Setup:
     def listing(self, name):
         team = self.wallets[TEAM]
         rule = PRIVATE_RULE if name == PRIVATE else RULE
-        return Step(f"list {rule} with the pack {name}", TEAM, self.listing_fee,
-                    self.on_subnet(lambda: any(burn.lister == team.coldkeypub.ss58_address and burn.rule == rule
+        lister = team.coldkeypub.ss58_address
+        return Step(f"list {rule} with the pack {name}", TEAM, lambda: burn_for(self.chain, lister, rule)[0],
+                    # The hash too: without its record `up` may have built another pack, which no listing names yet.
+                    self.on_subnet(lambda: any((burn.lister, burn.rule, burn.pack_sha256) == (lister, *self.args.listed[name])
                                                for burn in self.chain.burns)),
-                    lambda: self.chain.list_rule(team, *self.args.listed[name], self.listing_fee()))
-
-    def listing_fee(self):
-        return listing_fee(self.chain)
+                    lambda: self.chain.list_rule(team, *self.args.listed[name], burn_for(self.chain, lister, rule)[0]))
 
     def stake(self, name):
         wallet, chain = self.wallets[name], self.chain
@@ -263,10 +267,7 @@ class Setup:
         chain = self.chain
         chain.netuid = netuid
         since = chain.query("NetworkRegisteredAt", netuid)
-        path = self.args.team_key
-        secret, public = new_key(bytes.fromhex(json.loads(path.read_text(encoding="utf-8"))["secret"]) if path.exists() else None)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _save(path, {"secret": secret.hex()})
+        _, public = key_file(self.args.team_key)
         record = {"genesis": chain.genesis, "netuid": netuid, "since": since, "team_key": public.hex(), "embargo": self.args.embargo}
         self.args.accept(record)
         # Burns name packs by hash, so a later start has to find the same ones.
@@ -274,9 +275,14 @@ class Setup:
         chain.unread = since
 
 
-def listing_fee(chain):
-    """A tenth above the minimum, because the price may move before the burn lands."""
-    return minimum_fee(chain.sub.runtime(COST, []), floor=chain.floor) * 11 // 10
+def burn_for(chain, lister, rule):
+    """(rao to burn, whether that adds to an open listing of this wallet or opens one)."""
+    budget = Budget(chain.burns, floor=chain.floor)
+    budget.at(chain.block + 1)
+    if (listing := budget.latest.get((lister, rule))) and listing.open_at(chain.block):
+        return RENAME, True
+    # A tenth above the minimum, because the price may move before the burn lands.
+    return minimum_fee(chain.sub.runtime(COST, []), floor=chain.floor) * 11 // 10, False
 
 
 def plan(chain, setup):
@@ -343,7 +349,7 @@ def validate(connect, args, since):
                 if args.once:
                     return
                 while (final := chain.final) < validator.next.closes:
-                    # Often enough for a node that forgets old blocks.
+                    # Often enough for a node that forgets old blocks, if no rule is private.
                     chain.advance(min(final + 100, validator.next.closes))
                     validator.save()
         except Exception:
@@ -359,27 +365,38 @@ def submit(chain, args, wallet):
     """Both halves of a miner's round. The salt is on disk before the digest is on chain, and nothing is stored
     twice, so whoever stops this only has to start it again."""
     key, data = wallet.hotkey.ss58_address, args.file.read_bytes()
-    team_key, embargo = next((privacy(versions[-1].pack) for versions in args.targets.values()
-                              if args.rule in versions[-1].pack.RULES), (None, 0))
-    most = MAX_FILE if team_key else CHAIN_FIELD - SALT_BYTES
+    versions = next((versions for versions in args.targets.values() if args.rule in versions[-1].pack.RULES), None)
+    if versions is None:
+        raise SystemExit(f"validators accept no rule {args.rule!r}. There are "
+                         + ", ".join(rule for versions in args.targets.values() for rule in versions[-1].pack.RULES))
+    embargo = privacy(versions[-1].pack)[1]
+    most = MAX_SEALED if embargo else MAX_OPEN
     if len(data) > most:
         raise SystemExit(f"{args.file} has {len(data)} bytes, and {most} fit on chain")
     if chain.uid(key) is None:
         raise SystemExit(f"{key} has no place on the subnet: btcli subnets register --netuid {chain.netuid} -n test")
     chain.miners = {key: wallet}
+    chain.advance()
     cycle = Cycle.at(chain.sub.block)
     if chain.sub.block > cycle.seed - 10 and not (chain.root / f"{key}-{cycle.number}.json").exists():
         cycle = Cycle(cycle.number + 1)
+    chain.sub.wait_for_block(cycle.opens)
+    chain.advance(cycle.opens)
+    # Known from the first block of the cycle on. Without this a team could stop paying and still read what comes in.
+    version, burns = in_force(chain, versions, cycle)
+    if version is None or args.rule not in on_offer(version, burns, cycle, chain.floor)[1]:
+        raise SystemExit(f"no listing pays for {args.rule} in cycle {cycle.number}, so nothing was sent")
     path = chain.root / f"{key}-{cycle.number}.json"
     if path.exists():
         secret = json.loads(path.read_text(encoding="utf-8"))
+        if secret["rule"] != args.rule:
+            raise SystemExit(f"cycle {cycle.number} was started with --rule {secret['rule']}")
         salt, data = bytes.fromhex(secret["salt"]), bytes.fromhex(secret["data"])
         print(f"resuming cycle {cycle.number} with the file chosen before")
     else:
         salt = secrets.token_bytes(SALT_BYTES)
-        _save(path, {"salt": salt.hex(), "data": data.hex()})
+        _save(path, {"rule": args.rule, "salt": salt.hex(), "data": data.hex()})
     digest = naming(commitment(key, salt, data), args.rule)
-    chain.sub.wait_for_block(cycle.opens)
     stored = chain.read_commitment(key, chain.sub.block)
     if chain.sub.block < cycle.seed and not (stored and stored[0] >= cycle.opens and stored[1] == digest.hex()):
         chain.publish(key, digest)
@@ -390,33 +407,57 @@ def submit(chain, args, wallet):
         raise SystemExit("the commitment did not land in time. Nothing was revealed, so try the next cycle")
     if chain.read_commitment(key, chain.sub.block)[0] >= cycle.seed:
         return print("it is revealed already")
-    chain.publish(key, seal(team_key, salt, data, opening(chain, cycle, embargo)) if team_key else salt + data)
+    if chain.sub.block >= cycle.closes:
+        raise SystemExit("the cycle has closed. Nothing was revealed, so try the next one")
+    chain.publish(key, seal(privacy(version.pack)[0], salt, data, opening(chain, cycle, embargo)) if embargo else salt + data)
     if chain.extrinsics[-1]["block"] > cycle.closes:
         raise SystemExit("the reveal landed after the cycle had closed")
 
 
 def read(chain, args, since):
-    """Every finding on the private rule that nobody else can read yet, and what it earns there. For the team."""
-    secret = bytes.fromhex(json.loads(args.team_key.read_text(encoding="utf-8"))["secret"])
-    version, = args.targets[PRIVATE_TARGET]
+    """Every finding that nobody but the owner of this key can read yet, and what it earns. For a team.
+
+    It shows what validators will judge later and nothing else. All of it comes from strangers.
+    """
+    secret, public = key_file(args.team_key) if args.team_key.exists() else (None, None)
+    if secret is None:
+        raise SystemExit(f"{args.team_key} does not exist")
     head = chain.advance()
-    chain.refresh()
-    last = Cycle.at(head).number
-    for cycle in map(Cycle, range(max(Cycle.at(since).number, last - privacy(version.pack)[1]), last + 1)):
-        for key in chain.miners if head >= cycle.seed else ():
-            stored = chain.read_lock(key, min(cycle.closes, head))
-            file = read_copy(secret, stored[1].copy) if stored and stored[0] >= cycle.seed else None
-            if file is None:
+    for name, versions in args.targets.items():
+        embargo = privacy(versions[-1].pack)[1]
+        for cycle in map(Cycle, range(max(Cycle.at(since).number, Cycle.at(head).number - embargo), Cycle.at(head).number + 1)):
+            if not embargo or cycle.seed > head:
                 continue
             chain.advance(cycle.seed)
-            runner = version.pack.Runner(f"{PRIVATE_TARGET}-{cycle.number}", chain.block_hash, PRIVATE_RULE)
-            try:
-                gain = f"G {runner.evaluate(version.pack.Strategy.parse(file[1])).lower_bound:.2f}"
-            except Exception:
-                gain = "the pack cannot read it"
-            opens = datetime.fromtimestamp(time_of(stored[1].round) / 1000, UTC)
-            print(f"{key}  cycle {cycle.number}  {gain}\n  {file[1].decode('utf-8', 'replace').strip()}\n"
-                  f"  everybody else can read it from {opens:%Y-%m-%d %H:%M} UTC on")
+            chain.refresh()  # who was there at that moment. Some may have left since
+            version = in_force(chain, versions, cycle)[0]
+            if version is None or privacy(version.pack)[0] != public:
+                continue
+            due = opening(chain, cycle, embargo)
+            for key in chain.miners:
+                if finding := sealed_finding(chain, key, cycle, min(cycle.closes, head), due, secret):
+                    rule, file = finding
+                    print(f"{key}  cycle {cycle.number}  {rule}  {worth(chain, version, f'{name}-{cycle.number}', rule, file)}\n"
+                          f"  {ascii(file.decode('utf-8', 'replace').strip())[1:-1]}\n  everybody else can read it from "
+                          f"{datetime.fromtimestamp(time_of(due) / 1000, UTC):%Y-%m-%d %H:%M} UTC on")
+
+
+def sealed_finding(chain, key, cycle, until, due, secret):
+    """(rule, file) that this miner sent to the owner of the key in a cycle, if it will count, otherwise None."""
+    stored, promised = chain.read_lock(key, until), chain.read_commitment(key, cycle.seed - 1)
+    if not stored or stored[1].round != due or not promised or promised[0] < cycle.opens:
+        return None
+    digest, rule = named(bytes.fromhex(promised[1])) or (None, None)
+    salt, file = read_copy(secret, stored[1].copy) or (bytes(SALT_BYTES), b"")
+    return (rule, file) if digest == commitment(key, salt, file) else None
+
+
+def worth(chain, version, round_id, rule, file):
+    try:
+        runner = version.pack.Runner(round_id, chain.block_hash, rule)
+        return f"G {runner.evaluate(version.pack.Strategy.parse(file)).lower_bound:.2f}"
+    except Exception:
+        return "the pack cannot read it"
 
 
 def list_rule(chain, args, wallet):
@@ -427,11 +468,7 @@ def list_rule(chain, args, wallet):
     if args.since[digest] > counts:
         raise SystemExit(f"validators use this pack from cycle {args.since[digest]} on, and a burn made now counts from "
                          f"cycle {counts}. Until then the listing would pay for nothing, so name the pack later")
-    budget = Budget(chain.burns, floor=chain.floor)
-    budget.at(chain.block + 1)
-    is_open = any(listing.lister == wallet.coldkeypub.ss58_address and listing.rule == rule and listing.open_at(chain.block)
-                  for listing in budget.listings.values())
-    fee = RENAME if is_open else listing_fee(chain)
+    fee, is_open = burn_for(chain, wallet.coldkeypub.ss58_address, rule)
     entry = chain.list_rule(wallet, rule, digest, round(args.tao * TAO) if args.tao else fee)
     print(f"{'added to the open listing' if is_open else 'opened a listing'}, pack {digest}\n"
           f"it counts from block {Cycle(Cycle.at(entry['block']).number + 1).opens}")
@@ -469,7 +506,7 @@ def main(argv=None):
         command.add_argument("--max-cost", type=float, default=3, help="most TAO to pay for the subnet (default %(default)s)")
         command.add_argument("--max-burn", type=lambda text: round(float(text) * TAO), default=CHEAP, metavar="TAO",
                              help="wait until a hotkey costs no more than this (default 0.02)")
-        command.add_argument("--embargo", type=int, default=20,
+        command.add_argument("--embargo", type=positive, default=20,
                              help="cycles of 72 minutes that only the team can read a finding on its private rule (default 20)")
     command = commands.add_parser("validate")
     command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
@@ -477,11 +514,14 @@ def main(argv=None):
     command = commands.add_parser("submit")
     command.add_argument("file", type=Path)
     command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
-    command.add_argument("--rule", default=RULE)
+    # Nothing is assumed here: a finding on a private rule that goes to an open one is public for good.
+    command.add_argument("--rule", required=True, help="the rule that the file is for")
     command = commands.add_parser("list")
     command.add_argument("pack", choices=VERSIONS)
     command.add_argument("--tao", type=float, help="how much to burn, by default the least that works")
-    commands.add_parser("read")
+    command = commands.add_parser("read")
+    command.add_argument("--key", type=Path, default=TEAM_KEY, dest="team_key", metavar="FILE",
+                         help="made with `python -m loophole.private FILE` (default: the key of our example team)")
     command = commands.add_parser("verify")
     command.add_argument("--json", type=Path, help="also write everything here")
     args = parser.parse_args(argv)
@@ -499,12 +539,12 @@ def main(argv=None):
     name = "-".join(args.signer) if "signer" in args else args.command
     # `since` tells apart two subnets that once had the same number.
     root = Path(tempfile.mkdtemp()) if args.command == "verify" else Path("runs") / f"testnet-{netuid}-{since}" / name
-    args.team_key = TEAM_KEY
+    args.team_key = getattr(args, "team_key", TEAM_KEY)
 
     def accept(record):
         # Each command has its own copies, or `submit` would replace the files of a running validator.
         args.targets = story((root / f"packs-{args.command}").resolve(), record.get("team_key"), record.get("embargo"))
-        private = args.targets.get(PRIVATE_TARGET, [])
+        private = args.targets.get("taoshi", [])
         args.listed = {name: (PRIVATE_RULE if name == PRIVATE else RULE, version.digest)
                        for name, version in zip(VERSIONS, args.targets["bitmind"] + private)}
         args.since = {version.digest: version.since for version in args.targets["bitmind"] + private}

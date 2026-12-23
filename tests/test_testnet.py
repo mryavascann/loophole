@@ -122,8 +122,8 @@ class TestChain(PublicChain):
 
     def advance(self, to=None):
         self.sub.wait_for_block(to)
-        self.block = self.sub.block
-        return self.block
+        self.block = self.sub.block if to is None else to
+        return self.sub.block
 
     def query(self, item, *params, block=None):
         if item == "TotalHotkeyAlpha":
@@ -205,7 +205,7 @@ class Refusing(unittest.TestCase):
         with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder, MAINNET)), \
                 patch.object(testnet, "dev_wallet", lambda *_: WALLETS["finder-1"]), \
                 patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a")] * 3}):
-            for command in (["up"], ["list", "with_fix"], ["submit", "strategies/honest.json", "--as", "finder-1"],
+            for command in (["up"], ["list", "with_fix"], ["submit", "strategies/honest.json", "--as", "finder-1", "--rule", RULE],
                             ["validate", "--as", "validator-1", "--once"], ["list", "private"]):
                 with self.subTest(command=command[0]), self.assertRaisesRegex(SystemExit, "mainnet"):
                     main(["--dev", "--record", str(record), *command])
@@ -435,6 +435,22 @@ class SettingUp(Base):
             up(first.chain, first)
         self.assertEqual(self.node.calls, self.EXPECTED[:-1])
 
+    def test_a_rule_whose_pack_changed_is_named_again(self):
+        """Without its record `up` may build another private pack. The listing is still open, so this costs little."""
+        first = self.setup()
+        up(first.chain, first)
+        again = self.setup(6)
+        again.args.listed[PRIVATE] = PRIVATE_RULE, "e" * 64
+        up(again.chain, again)
+        self.assertEqual(self.node.calls, [*self.EXPECTED, ("list_rule", "e" * 64)])
+        self.assertEqual(self.node.burns[-1].tao, testnet.RENAME)
+
+    def test_an_embargo_has_at_least_one_cycle(self):
+        for command in ("plan", "up"):
+            with redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
+                main([command, "--embargo", "0"])
+            self.assertIn("--embargo", error.getvalue())
+
     def test_a_dear_subnet_or_hotkey_is_not_bought(self):
         first = self.setup()
         first.args.max_cost = 0.5
@@ -526,6 +542,9 @@ class Reading(Base):
         self.assertLess(asked.call_count, 200)
 
 
+TRIM = Path("strategies/fee_trim.json").read_bytes()
+
+
 class Mining(Base):
     FILE = Path("strategies/square_video.json")
 
@@ -534,12 +553,37 @@ class Mining(Base):
         self.node.keys[6] = {0: "validator-1", 1: "finder-1"}
         self.secret, public = new_key()
         self.targets = story(self.root / "packs", public.hex(), 20)
+        self.private, = self.targets["taoshi"]
+        self.name(self.targets["bitmind"][0].digest)
+        self.name(self.private.digest, rule=PRIVATE_RULE)
+
+    def name(self, digest, rule=RULE, block=500, tao=TAO):
+        self.node.burns.append(Burn(block, len(self.node.burns), "team", rule, digest, tao, 10**12, TAO))
 
     def submit(self, block, file=FILE, rule=RULE):
         self.node.block = block
         chain = TestChain(self.node, 6, self.root)
         submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets), WALLETS["finder-1"])
         return chain
+
+    def seal(self, cycle, key="finder-1", data=TRIM, late=0, store=5, commit=True, copy=None):
+        """What a miner stores for one finding on the private rule."""
+        chain, salt = TestChain(self.node, 6, self.root), key.encode().ljust(32, b".")
+        if commit:
+            self.node.published.append((key, cycle.opens + 10, naming(commitment(key, salt, data), PRIVATE_RULE)))
+        lock = Lock(copy or owner_copy(new_key(self.secret)[1], salt, data), b"locked", opening(chain, cycle, 20) + late)
+        self.node.published.append((key, cycle.seed + store, lock))
+
+    def told(self, block, targets=None):
+        """What `read` prints at a block."""
+        self.node.block = block
+        self.node.store |= {("Owner", key): "somebody" for key in self.node.keys[6].values()}
+        path = self.root / "team-key.json"
+        path.write_text(json.dumps({"secret": self.secret.hex()}), encoding="utf-8")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            read(TestChain(self.node, 6, self.root), SimpleNamespace(team_key=path, targets=targets or self.targets), 1)
+        return output.getvalue()
 
     def check(self, cycle):
         (_, sent, digest), (_, shown, data) = self.node.published
@@ -585,16 +629,99 @@ class Mining(Base):
         self.assertEqual(read_copy(self.secret, lock.copy)[1], fee_trim.read_bytes())
         # The team sees it now, with what it earns.
         self.node.keys[6][2] = "copycat"
-        args = SimpleNamespace(team_key=self.root / "team-key.json", targets=self.targets, embargo=20)
-        args.team_key.write_text(json.dumps({"secret": self.secret.hex()}), encoding="utf-8")
-        self.node.store |= {("Owner", key): "somebody" for key in ("finder-1", "copycat")}
         self.node.published += [("copycat", shown, b"x" * 40)]
-        read(chain, args, 1)
-        told = self.output.getvalue()
-        self.assertRegex(told, r"finder-1 +cycle 3 +G 1\.\d\d")
+        told = self.told(self.node.block)
+        self.assertRegex(told, r"finder-1 +cycle 3 +taoshi_before_fix +G 1\.\d\d")
         self.assertIn(fee_trim.read_text(encoding="utf-8").strip(), told)
         self.assertIn("2023-", told)  # when everybody else can read it
         self.assertNotIn("copycat", told)
+
+    def test_nothing_is_sent_when_no_listing_pays_in_that_cycle(self):
+        """On a private rule the team would read the finding for free."""
+        cycle = Cycle(3)
+        for name, burns in (("no listing", []), ("dropped in the last block before the cycle", [(500, TAO, None), (cycle.opens - 1, TAO // 100, "0" * 64)]),
+                            ("made too late", [(cycle.opens, TAO, None)]), ("too small", [(500, TAO // 100, None)])):
+            for rule, file, digest in ((RULE, self.FILE, self.targets["bitmind"][0].digest),
+                                       (PRIVATE_RULE, Path("strategies/fee_trim.json"), self.private.digest)):
+                with self.subTest(name, rule=rule):
+                    self.node.burns.clear()
+                    for block, tao, other in burns:
+                        self.name(other or digest, rule, block, tao)
+                    with self.assertRaisesRegex(SystemExit, "no listing pays"):
+                        self.submit(cycle.opens + 20, file, rule)
+                    self.assertEqual(self.node.published, [])
+
+    def test_a_wrong_rule_never_shows_a_finding_in_the_open(self):
+        trim, start = Path("strategies/fee_trim.json"), Cycle(3).opens + 20
+        with self.assertRaisesRegex(SystemExit, "taoshi_before_fix"):  # it says which rules there are
+            self.submit(start, trim, "taoshi_before")
+        with redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
+            main(["submit", str(trim), "--as", "finder-1"])
+        self.assertIn("--rule", error.getvalue())
+        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.submit(start, trim, PRIVATE_RULE)
+        with self.assertRaisesRegex(SystemExit, "taoshi_before_fix"):  # started with this one
+            self.submit(Cycle(3).seed + 5, trim, RULE)
+        self.assertEqual(len(self.node.published), 1)
+
+    def test_after_the_cycle_has_closed_nothing_is_shown(self):
+        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.submit(Cycle(3).opens + 20)
+        with self.assertRaisesRegex(SystemExit, "closed"):
+            self.submit(Cycle(3).closes)
+        self.assertEqual(len(self.node.published), 1)
+
+    def test_a_reveal_that_lands_too_late_is_no_success(self):
+        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.submit(Cycle(3).opens + 20)
+        publish = TestChain.publish
+
+        def slow(chain, *args):
+            chain.sub.block += 100
+            publish(chain, *args)
+
+        with patch.object(TestChain, "publish", slow), self.assertRaisesRegex(SystemExit, "landed after"):
+            self.submit(Cycle(3).seed + 5)
+
+    def test_one_miner_cannot_keep_the_team_from_reading_the_others(self):
+        self.node.keys[6] |= {2: "far", 3: "farther", 4: "unknown move"}
+        self.seal(Cycle(3), "far", late=2**63)
+        self.seal(Cycle(3), "farther", late=10**13)
+        self.seal(Cycle(3), "unknown move", b'{"\x1b[2Jname": 1}')
+        self.seal(Cycle(3))
+        told = self.told(Cycle(3).closes)
+        self.assertNotIn("far", told)  # a lock for another moment never counts
+        self.assertRegex(told, "finder-1 +cycle 3")
+        self.assertIn("the pack cannot read it", told)
+        self.assertNotIn("\x1b", told)
+        self.assertIn("\\x1b[2Jname", told)
+
+    def test_the_team_sees_what_counts_and_nothing_else(self):
+        self.node.keys[6] |= {2: "early", 3: "late", 4: "silent", 5: "another file"}
+        self.seal(Cycle(3), "another file", copy=owner_copy(new_key(self.secret)[1], b"another file".ljust(32, b"."), b"{}"))
+        self.seal(Cycle(3), "early", store=-1)
+        self.seal(Cycle(3), "late", store=61)
+        self.seal(Cycle(3), "silent", commit=False)
+        self.seal(Cycle(3))
+        self.node.published.append(("finder-1", Cycle(3).closes + 5, b"something new"))  # hides nothing
+        told = self.told(Cycle(4).opens)
+        self.assertEqual([name for name in self.node.keys[6].values() if name in told], ["finder-1"])
+
+    def test_the_team_reads_a_finding_of_a_miner_that_has_left(self):
+        self.seal(Cycle(3))
+        there = dict(self.node.keys[6])
+        self.node.store["Owner", "finder-1"] = "somebody"
+        with patch.object(TestChain, "keys", lambda chain, block: {
+                key: uid for uid, key in there.items() if key != "finder-1" or block is None or block < Cycle(4).opens}):
+            self.assertIn("finder-1", self.told(Cycle(5).opens))
+
+    def test_any_team_reads_its_own_findings_with_its_own_key(self):
+        self.seal(Cycle(3))
+        others = story(self.root / "others", new_key()[1].hex(), 20)
+        self.name(others["taoshi"][0].digest, PRIVATE_RULE)
+        self.assertNotIn("finder-1", self.told(Cycle(4).opens, others))
+        mine = {"bitmind": others["bitmind"], "another name": self.targets["taoshi"]}
+        self.assertIn("finder-1", self.told(Cycle(4).opens, mine))
 
     def test_a_private_file_has_to_leave_room_for_the_lock(self):
         big = self.root / "big.json"

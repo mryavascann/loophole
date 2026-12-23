@@ -295,6 +295,10 @@ class Checks:
         except Exception as error:
             raise Problem(f"OWNER_KEY, EMBARGO or SUBNET does not work: {error}",
                           "Make a key with loophole.private.new_key(), and `pip install pynacl`") from error
+        if key and live_subnet(pack) is None:
+            self.say(Line("NOTE", "rules", "it has an OWNER_KEY and no SUBNET, so anybody may list it and only the owner of that "
+                          "key reads what miners send", "If the rule is live, name its subnet. If you review this pack and "
+                          "know the rule from a live subnet, refuse it")._asdict())
         apart = f", with {sum(map(len, flaws.values()))} flaws told apart" if flaws else ""
         return f"{len(rules)} rules, {sum(map(bool, rules.values()))} of them fixed by another{apart}" + (
             f". For {embargo} cycles only the team can read a finding" if key else "")

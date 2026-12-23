@@ -57,13 +57,13 @@ A team writes its first pack from what it can think of. The hole may sit in a mo
 
 **What a team can do with it.** It can leave the pack as it is, or read the move only in a format that differs from the recorded file. Then the finder is not paid. The team gets no alpha back for that, and the file stays public next to the pack that ignores it. A miner lowers this risk by using the field names of the target's own code.
 
-A team can also try to take the reward itself. It sends a file that says nothing, `{"preset": 7}`, before anybody has found the move. Later it writes a pack that reads this file as the move somebody else sent. Its file is older, so it is paid. No rule in the round can tell, because the pack decides what a file means. Validators can: they accept a pack before it counts, and `python -m loophole.check_pack my_pack --ledger ledger.json` shows them what it reads into every waiting file.
+A team can also try to take the reward itself. It sends a file that says nothing, `{"preset": 7}`, before anybody has found the move. Later it writes a pack that reads this file as the move somebody else sent. Its file is older, so it is paid. No rule in the round can tell, because the pack decides what a file means. Validators can: they accept a pack before it counts, and `python -m loophole.check_pack my_pack --ledger ledger.json` shows them what it reads into every waiting file. On a private rule those files are sealed at first, so there [the next pack has to wait](#live-rules-the-team-reads-first) until they are open.
 
 ### Live rules: the team reads first
 
 While a rule is live, an open finding tells everybody how to use it. So a pack can carry its team's public key and an embargo, for example `OWNER_KEY` and `EMBARGO = 60` cycles, which is three days. Then a miner does not show its file. It stores two sealed copies, in one commitment.
 
-1. **One copy opens with the team's key.** The team reads the finding minutes after it was made, with `python -m loophole.testnet read`, and sees what it earns.
+1. **One copy opens with the team's key.** The team reads the finding minutes after it was made, with `python -m loophole.testnet read --key my-key.json`, and sees what it earns.
 2. **The other opens for everybody when the embargo ends.** It is locked with [drand](https://docs.drand.love), the public random beacon that Bittensor itself uses to hide weights until a set time. Nobody can open it earlier, and once it is stored, nobody can stop it from opening, not even the miner.
 3. **Then every validator judges the claim as usual,** with the seed, the pack and the listings of the cycle in which it was made. Only the payment comes later. The team cannot stop it.
 
@@ -76,8 +76,11 @@ Nobody has to believe the miner or the team about the first copy. Its one-time k
 | Show the file in the open on a private rule | It does not count |
 | Read a finding as the team and claim it yourself | Commitments of that cycle are already closed, and a later one is behind the finder's |
 | Change the pack or stop paying after reading | The pack and the listings of a cycle are fixed before it opens, and the alpha is burned |
-| List another team's live rule, or swap the key in its pack | The pack of a live subnet counts only once the coldkey that owns the subnet has named its exact hash |
-| Make a validator crash with a broken lock | It rejects that file only. If the beacon cannot be reached, the validator waits and tries again |
+| Stop paying first, and read what still comes in | `submit` looks at the listings of the cycle before it sends anything. Without one that pays it stops |
+| Read a finding, then name a pack that takes an older file of your own for it | The next pack counts one embargo and 20 cycles after it was named. By then all files from before are open, and every validator can see what the pack reads into them. If they refuse it, the pack before it judges on, and the listing keeps paying |
+| List another team's live rule, or swap the key in its pack | A pack that says `SUBNET` counts only once the coldkey that owns that subnet has named its exact hash. One that has a key and does not say `SUBNET` gets a note from `check_pack`, and validators who know the rule from a live subnet refuse it |
+| Make a validator crash with a broken lock | It rejects that file only |
+| Wait for the drand beacon to fail | Nothing is judged until it answers. A running validator still sends a row with what it owes, so the chain pays nobody twice |
 
 The commitment names the rule, so everybody sees that somebody claims a finding. What it is stays closed. [`tests/test_private.py`](../tests/test_private.py) plays every row of this table.
 

@@ -76,6 +76,15 @@ class Watch:
         print(f"\n{self.name} stopped", flush=True)
 
 
+def strange(netuid, payer):
+    """The chain takes a lock without a file next to it, although no command of ours writes one. It may stop nobody."""
+    wallet = dev_wallet("//Loophole//loophole-miners", "//Loophole//copycat")
+    chain = SubtensorChain(ARCHIVE, netuid, payer, [wallet])
+    lock = {"TimelockEncrypted": {"encrypted": b"\xff" * 64, "reveal_round": 2 ** 62}}
+    call = chain.bt.calls.Commitments.set_commitment(netuid=netuid, info={"fields": [lock]})
+    chain.record("a lock and nothing else", wallet.hotkey.ss58_address, chain.sub.submit_call(call, wallet, signer="hotkey"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--json", type=Path, required=True, help="the evidence that `verify` writes")
@@ -103,21 +112,23 @@ def main():
     validators = [Watch("validator-1"), Watch("validator-2")]
     start = cycle().number + 1
     wait(start)                                                               # the listing counts from here
-    run("submit", "strategies/square_video.json", "--as", "finder-1")         # the pack cannot read it
+    run("submit", "strategies/square_video.json", "--as", "finder-1", "--rule", RULE)       # the pack cannot read it
     run("list", "any_frame")                                                  # counts from the next cycle on
     validators[1].stop()                                                      # and misses the payout
     wait(start + 1)
-    run("submit", "strategies/square_video_copy.json", "--as", "copycat")
+    run("submit", "strategies/square_video_copy.json", "--as", "copycat", "--rule", RULE)
     run("list", "with_fix")
     wait(start + 2)
     validators[1].start()
-    run("submit", "strategies/honest.json", "--as", "finder-2")               # nothing gained, nothing paid
+    run("submit", "strategies/honest.json", "--as", "finder-2", "--rule", RULE)             # nothing gained, nothing paid
     wait(start + 3)
     run("submit", "strategies/fee_trim.json", "--as", "finder-2", "--rule", PRIVATE_RULE)
     print("\n$ loophole.testnet read", flush=True)
     told = subprocess.run(command("read"), stdout=subprocess.PIPE, text=True).stdout
     early = bank.time_at(Cycle(start + 3).seed) + CYCLE * bank.block_time - 1000 * time.time()
     print(f"{told}{early / 1000:.0f} seconds before anybody else can", flush=True)
+    wait(start + 4)
+    strange(netuid, alice)
     last = start + 6
     bank.wait_final(Cycle(last).closes + 30)
     for validator in validators:
@@ -146,8 +157,9 @@ def main():
         "two opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS),
         "decisions": decisions == {("finder-1", RULE): "unread", ("copycat", RULE): "pending",
                                    ("finder-2", RULE): "rejected", ("finder-2", PRIVATE_RULE): "accepted"},
-        "both finders got what they were awarded, nobody else got anything":
-            all(paid[name] >= awarded[name] > 0 if name.startswith("finder") else paid[name] == 0 for name in paid),
+        "both finders got what they were awarded and no second time, nobody else got anything":
+            all(0 < awarded[name] <= paid[name] <= awarded[name] * 1.05 if name.startswith("finder") else paid[name] == 0
+                for name in paid),
         "the team read the private finding first": early > 0 and Path("strategies/fee_trim.json").read_text().strip() in told,
         "at most 80% of the burn was awarded": sum(awarded.values()) <= sum(burn["alpha"] for burn in evidence["burns"]) * 0.8,
         "validator-1 sent the right row every cycle": set(rows["validator-1"]) == {"same"},

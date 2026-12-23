@@ -34,10 +34,10 @@ Register a hotkey, find a strategy, submit it. The file must fit on chain, so it
 ```console
 btcli subnets register --netuid NUMBER -n test -w YOUR_WALLET -H YOUR_HOTKEY
 python -m loophole.search bitmind_derived_only_shape_open --out found.json
-python -m loophole.testnet submit found.json --as YOUR_WALLET/YOUR_HOTKEY
+python -m loophole.testnet submit found.json --rule bitmind_derived_only_shape_open --as YOUR_WALLET/YOUR_HOTKEY
 ```
 
-There is a second rule, `taoshi_before_fix`, which plays a rule that is live. Add `--rule taoshi_before_fix` for it. Then the command seals your file: [the team reads it first](incentive-design.md#live-rules-the-team-reads-first), everybody else 20 cycles later, and only then it is judged and paid. Here a file can have 432 bytes.
+There is a second rule, `taoshi_before_fix`, which plays a rule that is live. With `--rule taoshi_before_fix` the command seals your file: [the team reads it first](incentive-design.md#live-rules-the-team-reads-first), everybody else 20 cycles later, and only then it is judged and paid. Here a file can have 432 bytes.
 
 `loophole.search` only tries numbers. To mine with ideas, give the task to a coding agent, or read it yourself:
 
@@ -48,7 +48,7 @@ python -m loophole.ideas taoshi_before_fix --try runs/ideas.jsonl --out found.js
 
 The first command says what to read, what a strategy looks like and what counts. The second tests a file of ideas, one strategy per line, and answers each: a finding, below the bar, lucky in one draw only, or why the pack refuses it.
 
-`submit` commits, waits for the seed block and reveals. If it stops in between, run it again: the salt is on your disk before the digest is on chain, and what is stored already keeps its place in the order. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
+`submit` first looks whether a listing pays for this rule in this cycle, and sends nothing if none does. Then it commits, waits for the seed block and reveals. If it stops in between, run the same command again: the salt is on your disk before the digest is on chain, and what is stored already keeps its place in the order. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
 
 ## Run a validator
 
@@ -56,7 +56,9 @@ The first command says what to read, what a strategy looks like and what counts.
 python -m loophole.testnet validate --as YOUR_WALLET/YOUR_HOTKEY
 ```
 
-It needs a permit, which the chain gives by stake at the end of an epoch. It can be stopped at any time. When it comes back, or when it starts weeks late, it rebuilds the missed cycles from the chain and reaches the same ledger. After an update of this repository it reads all cycles again, because newer code may judge an old claim differently.
+It needs a permit, which the chain gives by stake at the end of an epoch. It also needs an archive node, because it looks back 20 cycles to the findings on the private rule. The public endpoint, which it uses by default, is one. It can be stopped at any time. When it comes back, or when it starts weeks late, it rebuilds the missed cycles from the chain and reaches the same ledger. After an update of this repository it reads all cycles again, because newer code may judge an old claim differently.
+
+While something keeps it from judging, for example a drand beacon that does not answer, it tries again and still sends a row with what it owed after the last finished cycle. Otherwise the chain would pay the old row again at every epoch. `verify` can call such a row `differs`, because it knows the cycles that were judged later.
 
 ## How we run it
 
@@ -69,7 +71,7 @@ python -m loophole.testnet list any_frame
 python -m loophole.testnet read
 ```
 
-`up` also makes the key of our example team. Its public half goes into `testnet.json`, the secret half stays in `runs/`. `read` opens what miners sealed for that team.
+`up` also makes the key of our example team. Its public half goes into `testnet.json`, the secret half stays in `runs/`. `read` opens what miners sealed for that team. Any other team uses `read --key` with [its own key file](add-your-rule.md#if-your-rule-is-already-live).
 
 ## What differs from mainnet
 

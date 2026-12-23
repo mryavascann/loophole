@@ -1,6 +1,6 @@
 # How often do teams have to close a hole in their reward rule?
 
-**At least 24 of the 119 live subnets with public code did it in the last 12 months, and said so in their own commits.** That is one in five. On 17 of them the rule had been live before the fix. Together they are 47 separate holes, listed in [evidence/closed-holes.csv](../evidence/closed-holes.csv) with a link to each change.
+**At least 24 of the 119 live subnets with public code did it in the last 12 months, and said so in their own commits.** That is one in five. On 17 of them the rule had been live before the fix. Together they closed 47 separate holes in 49 changes. [evidence/closed-holes.csv](../evidence/closed-holes.csv) links to each change.
 
 Eight of them, each in one sentence and with the numbers its team published:
 

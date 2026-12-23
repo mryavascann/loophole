@@ -55,20 +55,20 @@ A scan that finds nothing has tried your own list. To pay miners for a move that
 
 ## If your rule is already live
 
-Let your team read every finding first. Make a key, add its public half and an embargo to `pack.py`, and keep the secret half to yourself:
+Let your team read every finding first. Make a key and add its public half, which the command prints, to `pack.py` with an embargo and the number of your subnet. The file holds the secret half, so keep it to yourself:
 
 ```console
 pip install pynacl
-python -c "from loophole.private import new_key; print(*map(bytes.hex, new_key()))"
+python -m loophole.private my-key.json
 ```
 
 ```python
-OWNER_KEY = "the second value"
+OWNER_KEY = "what the command printed"
 EMBARGO = 60  # cycles of 72 minutes, so three days
 SUBNET = 34   # yours. The pack counts once the coldkey that owns this subnet has listed it
 ```
 
-You see a finding minutes after it was made, and everybody else when the embargo ends. The miner is paid then, whether you have fixed it or not. [How it works](incentive-design.md#live-rules-the-team-reads-first).
+Once validators use the pack and you have listed it, `python -m loophole.testnet read --key my-key.json` shows a finding minutes after it was made. Everybody else sees it when the embargo ends. The miner is paid then, whether you have fixed it or not. A later version of the pack counts one embargo and a day after you name it, so that validators can compare it with the files you have read already. [How it works](incentive-design.md#live-rules-the-team-reads-first).
 
 ## When a miner sends something your pack cannot read
 

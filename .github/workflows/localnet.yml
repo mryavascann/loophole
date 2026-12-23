@@ -42,7 +42,9 @@ jobs:
         run: bash scripts/localnet/setup_sdk.sh
       - name: The real drand beacon opens our locks
         if: matrix.case == 'testnet-rehearsal'
-        run: ~/loophole-chain/venv/bin/python -m unittest -v tests.test_private
+        run: |
+          ~/loophole-chain/venv/bin/python -c "import bittensor_core" # without it the test would be left out
+          ~/loophole-chain/venv/bin/python -m unittest -v tests.test_private
       - name: Start four authorities
         run: |
           mkdir -p runs/ci

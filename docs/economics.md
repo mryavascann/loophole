@@ -134,7 +134,7 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 | Miner sits on a flaw | Pays only in the cases above |
 | Minority of validators pays a friend | Moves nothing on our [local node test](localnet.md#three-validators-one-of-them-dishonest): a liar with 32% of the stake lost all its dividends |
 | Majority of validators pays a friend | **Works.** It can take the whole miner slot, listing or not. Anybody can recompute the debts and see it, but the chain follows the stake |
-| Somebody lists another team's live rule as "not launched" to get it attacked | **Not solved by code.** It costs at least 10 TAO, but validators cannot recognise edited code. They read every pack before they accept it, and should refuse an open pack that resembles a live rule. A live rule belongs in a [private pack](incentive-design.md#live-rules-the-team-reads-first) |
+| Somebody lists another team's live rule as "not launched" to get it attacked | **Not solved by code.** It costs at least 10 TAO, but validators cannot recognise edited code. They read every pack before they accept it, and should refuse a pack that resembles a live rule and does not name its subnet. A live rule belongs in a [private pack](incentive-design.md#live-rules-the-team-reads-first) |
 | Somebody fills the queue so that finders wait | The oldest debt is always paid first, so a later listing never delays it. To put 30 days of debt in front of a new finder somebody has to burn 110,700 alpha, more than the starting pool holds |
 
 ## Listings in the round code

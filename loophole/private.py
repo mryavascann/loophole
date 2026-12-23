@@ -7,21 +7,26 @@ weights. Then every validator judges the claim as usual, in the order of the com
 Nobody has to believe the team or the miner about the first copy. Its one-time key comes from the salted
 file itself, so whoever has opened the second copy can make the first again and compare every byte.
 A miner that sent its team anything else is not paid.
+
+    python -m loophole.private my-key.json     make a team's key, or show the public half of the one in this file
 """
 
 from dataclasses import dataclass
 from functools import cache
 from hashlib import sha256
+import json
+from pathlib import Path
+import sys
 
 from nacl.exceptions import CryptoError
 from nacl.public import Box, PrivateKey, PublicKey
 
-from .chain import SALT_BYTES
+from .chain import FIELD, SALT_BYTES
+from .validator import _save
 
 KEY = 32
 QUICKNET_START, QUICKNET_PERIOD = 1692803367000, 3000  # milliseconds, https://docs.drand.love
 NONCE = bytes(Box.NONCE_SIZE)  # always the same, because a key is used for one message only
-MAX_FILE = 512 - KEY - 16 - SALT_BYTES  # what the team's copy leaves of one chain field
 
 
 @dataclass(frozen=True)
@@ -36,6 +41,16 @@ def new_key(secret=None):
     """(secret, public) for a team, new or from its secret half. The public half goes into its pack as OWNER_KEY."""
     secret = PrivateKey(secret) if secret else PrivateKey.generate()
     return bytes(secret), bytes(secret.public_key)
+
+
+def key_file(path):
+    """(secret, public) from a file that is made on first use and never replaced."""
+    if path.exists():
+        return new_key(bytes.fromhex(json.loads(path.read_text(encoding="utf-8"))["secret"]))
+    secret, public = new_key()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _save(path, {"secret": secret.hex()})
+    return secret, public
 
 
 def owner_copy(owner_key, salt, data):
@@ -107,3 +122,7 @@ def opened(owner_key, lock, plain):
         return None
     salt, data = plain[:SALT_BYTES], plain[SALT_BYTES:]
     return (salt, data) if owner_copy(owner_key, salt, data) == lock.copy else None
+
+
+if __name__ == "__main__":
+    print(f"OWNER_KEY = \"{key_file(Path(sys.argv[1]))[1].hex()}\"")

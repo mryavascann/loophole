@@ -64,6 +64,12 @@ class Mining(unittest.TestCase):
         self.assertRegex(text, r"line 2 +G 1\.\d\d +a finding")
         self.assertRegex(text, r"line 1 +G 1\.00 +ordinary")
 
+    def test_a_finding_too_long_for_the_chain_says_so(self):
+        for name, told in (("x" * 370, False), ("x" * 400, True)):
+            with self.subTest(length=len(name)):
+                _, text = self.run_main(RULE, "--try", self.ideas({**TRIM, "name": name}), "--out", self.root / "found.json")
+                self.assertEqual("432" in text, told, text)
+
     def test_without_a_finding_nothing_is_written(self):
         out = self.root / "found.json"
         code, _ = self.run_main("taoshi_after_fix", "--try", self.ideas(PLAIN, TRIM), "--out", out)

@@ -13,6 +13,7 @@ import inspect
 import json
 from pathlib import Path
 
+from .chain import MAX_OPEN, MAX_SEALED
 from .packs import MIN_GAIN, REFUSED, TARGETS
 from .validator import PACKS
 
@@ -117,6 +118,8 @@ def main(argv=None):
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(asdict(best.strategy)) + "\n", encoding="utf-8")
         print(f"Best finding written to {args.out.as_posix()}")
+        if (size := len(args.out.read_bytes())) > MAX_SEALED:
+            print(f"It has {size} bytes, and on chain an open rule takes {MAX_OPEN} and a private one {MAX_SEALED}")
     return 0
 
 

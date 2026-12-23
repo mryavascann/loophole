@@ -126,6 +126,15 @@ class CheckPackTests(unittest.TestCase):
                                                           '"send twice", QUESTIONS, 2')]))
         self.assertIn(("NOTE", "ordinary work"), [(line.status, line.subject) for line in lines])
 
+    def test_a_private_pack_that_does_not_say_whose_rule_it_is_is_pointed_out(self):
+        """Anybody could list a live rule of others with a key of their own, and be the only one to read what comes in."""
+        for subnet, noted in (("", True), ("SUBNET = 34\n", False)):
+            with self.subTest(subnet=subnet):
+                lines = check(self.broken("private" + "_named" * (not noted), [
+                    ("pack.py", "QUESTIONS = 100", f"OWNER_KEY = {'ab' * 32!r}\nEMBARGO = 60\n{subnet}QUESTIONS = 100")]))
+                self.assertNotIn(("FAIL", "rules"), [(line.status, line.subject) for line in lines])
+                self.assertEqual("SUBNET" in " ".join(line.reason for line in lines if line.status == "NOTE"), noted)
+
     def test_a_rule_without_a_known_flaw_is_fine(self):
         lines = check(self.broken("new_rule", [
             ("pack.py", '{"example_before_fix": "example_after_fix", "example_after_fix": None}', '{"new_rule": None}'),

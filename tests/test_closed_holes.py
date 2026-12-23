@@ -18,6 +18,7 @@ class ClosedHoles(unittest.TestCase):
             self.assertIn(f"at least {len(subnets)} of the 119", Path(path).read_text(encoding="utf-8").lower(), path)
         text = Path("docs/closed-holes.md").read_text(encoding="utf-8")
         self.assertIn(f"On {len(live)} of them", text)
+        self.assertIn(f"in {len(rows)} changes", text)
         for line in text.splitlines():
             if line.startswith("| ["):
                 self.assertIn(line.split("](")[1].split(")")[0], {row["source"] for row in rows})

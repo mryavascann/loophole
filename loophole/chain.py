@@ -8,6 +8,9 @@ import re
 import secrets
 
 SALT_BYTES = 32
+FIELD = 512                          # bytes in one field of a commitment on chain
+MAX_OPEN = FIELD - SALT_BYTES        # bytes that leaves for a strategy file
+MAX_SEALED = MAX_OPEN - 32 - 16      # on a private rule: a one-time key and a checksum go with it
 OWNER = "owner"  # subnet owner, UID 0; weight set on it is burned
 
 

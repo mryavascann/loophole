@@ -279,6 +279,15 @@ class Round:
         """The rule that a hotkey's file is for."""
         return self.pack
 
+    @property
+    def award_block(self):
+        """The date of this round's awards. The oldest debt is paid first."""
+        return self.chain.block
+
+    def unpaid(self, ledger):
+        """The debts that the report shows and its row pays."""
+        return owed(self.chain, ledger)
+
     def finish(self, on_report=None, submit=True):
         """Judge the round. A validator that catches up on old rounds passes submit=False."""
         if self.phase != "reveal":
@@ -296,7 +305,7 @@ class Round:
         budget.at(min((block for block, _ in chain.commitments.values()), default=chain.block))
         settled = [{"hotkey": claim["hotkey"], "round_id": claim["round_id"],
                     "paid_for": [name for _, name in claim["holds"]], "awards": awards}
-                   for claim in flaws.claims if (awards := budget.settle(claim, pack_sha256, chain.block))]
+                   for claim in flaws.claims if (awards := budget.settle(claim, pack_sha256, self.award_block))]
         findings = []
 
         def order(item):
@@ -352,19 +361,19 @@ class Round:
                 ledger.append(entry)
             row.update(decision=decision, reason=reason, flaws=[name for _, name in entry["shows"]],
                        paid_for=[name for _, name in entry["holds"]],
-                       awards=budget.settle(entry, pack_sha256, chain.block))
+                       awards=budget.settle(entry, pack_sha256, self.award_block))
 
-        unpaid = owed(chain, ledger)
-        # What no debt claims goes to the subnet owner's UID, which Bittensor burns.
-        row = {OWNER: 0.0, **{row["hotkey"]: 0.0 for row in findings}, **next_weights(chain, unpaid)}
         runner = runners(self.pack)
         rules = covered_by(target, self.pack).union(*(covered_by(target, row["rule"]) for row in findings))
         header = {"round_id": self.round_id, "pack": self.pack, "pack_sha256": pack_sha256,
                   "block": chain.block, "block_hash": chain.block_hash, "seeds": runner.seeds}
         report = {**header, "honest_per_world_g": runner.twin.gains,
                   "honest_median": runner.twin.median, "honest_lower_bound": runner.twin.lower_bound,
-                  "settled": settled, "findings": findings, "listings": budget.summary(rules, pack_sha256, chain.block),
-                  "owed": unpaid, "slot": chain.slot, "weights": row}
+                  "settled": settled, "findings": findings, "listings": budget.summary(rules, pack_sha256, chain.block)}
+        unpaid = self.unpaid(ledger)
+        # What no debt claims goes to the subnet owner's UID, which Bittensor burns.
+        row = {OWNER: 0.0, **{row["hotkey"]: 0.0 for row in findings}, **next_weights(chain, unpaid)}
+        report |= {"owed": unpaid, "slot": chain.slot, "weights": row}
         self.directory.mkdir()
         _save(self.directory / "findings.json", report)
         _save(chain.root / "ledger.json", ledger)

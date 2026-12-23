@@ -10,24 +10,26 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
-from loophole.chain import commitment
+from loophole.chain import FIELD, MAX_SEALED, Chain, commitment
 from loophole.demo import ANY_FRAME, FIRST_DRAFT, WITH_FIX
-from loophole.live import Cycle, Validator, accept, audit, naming
+from loophole.live import Cycle, Validator, accept, audit, in_force, naming, story
 from loophole.packs import variant
 from loophole.subtensor_chain import SubtensorChain
 from loophole.validator import read_ledger
 from targets.bitmind_sn34 import pack as bitmind
+from targets.taoshi_sn8 import pack as taoshi
 from tests.test_live import COPY, FEE, RULE, SALT, SQUARE, History, Live, Stored
 
 try:
-    from loophole.private import MAX_FILE, Lock, envelope, new_key, owner_copy, read_copy, round_at, seal, signature, time_of, unlock
+    from loophole.private import Lock, envelope, new_key, owner_copy, read_copy, round_at, seal, signature, time_of, unlock
 except ModuleNotFoundError as error:
     if error.name != "nacl":
         raise
     raise unittest.SkipTest("needs PyNaCl") from error
 
-EMBARGO = 3
+EMBARGO, NOTICE = 3, 1
 SECRET, PUBLIC = new_key()
+TRIM, TRIM_RULE = Path("strategies/fee_trim.json").read_bytes(), "taoshi_before_fix"
 
 
 class PrivateHistory(History):
@@ -69,9 +71,22 @@ class Private(Live):
             variant(bitmind, self.root / "packs" / name, text + secret) for name, text in
             (("private_first_draft", FIRST_DRAFT), ("private_any_frame", ANY_FRAME), ("private_with_fix", WITH_FIX))]
         self.targets = {"bitmind": [accept(pack) for pack in packs]}
+        self.enterContext(patch("loophole.live.NOTICE", NOTICE))
 
-    def validator(self, name):
-        return Validator(PrivateStored(self.history, self.root / name), self.targets, first=1)
+    def validator(self, name, first=1):
+        return Validator(PrivateStored(self.history, self.root / name), self.targets, first)
+
+    def with_an_open_rule(self):
+        """BitMind's rule in the open, where ann wins 400 alpha, and Taoshi's as a private one, where bob does."""
+        any_frame = story(self.root / "open")["bitmind"][1]
+        private = variant(taoshi, self.root / "packs" / "private_taoshi", f"\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n")
+        self.targets = {"bitmind": [any_frame], "taoshi": [accept(private)]}
+        self.list(50, any_frame.pack)
+        self.list(60, private, rule=TRIM_RULE, lister="another team")
+
+    def paid(self, validator):
+        validator.chain.advance()
+        return {key: sum(paid.get(key, 0) for _, paid in validator.chain.payouts) for key in ("ann", "bob")}
 
     def test_nothing_is_judged_before_the_embargo_ends_and_then_it_is_paid(self):
         self.list(100, self.any_frame)
@@ -128,7 +143,7 @@ class Private(Live):
         self.history.play("copycat", Cycle(2), COPY)
         self.list(3 * 360 + 1, self.fixed, tao=10**7, alpha=1)
         watcher = self.validator("watcher")
-        self.run_until(watcher, Cycle(5 + EMBARGO))
+        self.run_until(watcher, Cycle(5 + EMBARGO + NOTICE + EMBARGO))
         awards = self.awards(watcher)
         self.assertGreater(awards["ann"], 0)
         self.assertFalse(awards.get("copycat"))
@@ -173,11 +188,151 @@ class Private(Live):
         self.run_until(again, Cycle(1 + EMBARGO))
         self.assertGreater(self.awards(again)["ann"], 0)
 
-    def test_versions_of_one_rule_must_share_the_team_key_and_the_embargo(self):
-        other = variant(bitmind, self.root / "packs" / "private_other", ANY_FRAME)
-        self.targets["bitmind"].append(accept(other))
-        with self.assertRaisesRegex(ValueError, "same key and embargo"):
-            self.validator("x")
+    def test_a_silent_beacon_does_not_make_the_chain_pay_twice(self):
+        """The last row on chain pays again at every epoch. So a validator that cannot judge still sends a row."""
+        self.with_an_open_rule()
+        self.history.play("bob", Cycle(1), TRIM, TRIM_RULE)
+        History.play(self.history, "ann", Cycle(1), SQUARE)
+        validator = self.validator("steady")
+        for number in range(19):
+            if 1 + EMBARGO <= number < 14:
+                with patch.object(PrivateStored, "unlock", side_effect=ConnectionError), self.assertRaises(ConnectionError):
+                    self.run_until(validator, Cycle(number))
+                validator = self.validator("steady")
+            else:
+                self.run_until(validator, Cycle(number))
+        self.assertEqual(self.paid(validator), {"ann": 400 * 10**9, "bob": 400 * 10**9})
+        late = self.validator("late")
+        self.run_until(late, Cycle(18))
+        self.assertEqual(read_ledger(validator.chain), read_ledger(late.chain))
+
+    def test_a_validator_that_does_not_know_all_debts_yet_sends_nothing_when_it_fails(self):
+        self.list(100, self.any_frame)
+        self.history.play("ann", Cycle(1), SQUARE)
+        with patch.object(PrivateStored, "unlock", side_effect=ConnectionError), self.assertRaises(ConnectionError):
+            self.run_until(self.validator("new"), Cycle(9))
+        self.assertEqual(self.history.rows, [])
+
+    def test_the_report_says_what_is_still_owed_and_not_what_was_owed_an_embargo_ago(self):
+        self.with_an_open_rule()
+        self.history.play("bob", Cycle(3), TRIM, TRIM_RULE)
+        History.play(self.history, "ann", Cycle(4), SQUARE)
+        validator, reports = self.validator("one"), []
+        for number in range(4 + EMBARGO):
+            reports += self.run_until(validator, Cycle(number))
+        report, = [report for report in reports if report["round_id"] == "taoshi-3"]
+        paid = self.paid(validator)["ann"]
+        self.assertGreater(paid, 0)
+        self.assertEqual({key: rao for key, rao in report["owed"]}.get("ann", 0), 400 * 10**9 - paid)
+
+    def test_an_award_after_an_embargo_does_not_go_before_debts_that_were_there_first(self):
+        self.with_an_open_rule()
+        self.history.play("bob", Cycle(3), TRIM, TRIM_RULE)     # awarded when cycle 6 is over
+        History.play(self.history, "ann", Cycle(5), SQUARE)     # awarded when cycle 5 is over
+        validator = self.validator("one")
+        for number in range(14):
+            self.run_until(validator, Cycle(number))
+        self.assertEqual(self.paid(validator), {"ann": 400 * 10**9, "bob": 400 * 10**9})
+        order = [key for _, paid in validator.chain.payouts for key in ("ann", "bob") if paid.get(key)]
+        self.assertEqual(order, sorted(order))
+
+    def test_a_new_pack_counts_after_everybody_could_see_the_files_it_was_made_for(self):
+        """A team can store a file that says nothing, read a sealed finding, and then name a pack that reads its own
+        file as that finding. So the older pack judges on until every file from before is open, and a bit longer."""
+        vague = b'{"preset": 7}'
+        hook = f"""
+class Strategy(Strategy):
+    @classmethod
+    def parse(cls, data):
+        import json
+        return super().parse({SQUARE!r} if json.loads(data) == {{"preset": 7}} else data)
+"""
+        bad = variant(self.any_frame, self.root / "packs" / "bad", hook)
+        self.targets = {"bitmind": [accept(self.draft), accept(bad)]}
+        self.list(100, self.draft)
+        self.history.play("sock", Cycle(1), vague)
+        self.history.play("ann", Cycle(2), SQUARE)
+        self.list(Cycle(3).opens + 5, bad, tao=10**7, alpha=1)
+        watcher, counts = self.validator("watcher"), 4 + EMBARGO + NOTICE
+        self.run_until(watcher, Cycle(counts - 1))
+        self.assertEqual([bytes(claim["unread"], "ascii") for claim in read_ledger(watcher.chain)], [vague, SQUARE])
+        versions = self.targets["bitmind"]
+        for number, version in ((counts - 1, versions[0]), (counts, versions[1])):
+            judging, burns = in_force(watcher.chain, versions, Cycle(number))
+            self.assertEqual(judging, version)
+            self.assertEqual({burn.pack_sha256 for burn in burns}, {version.digest})  # the listing pays all the time
+        # Validators refuse it, and the finder is paid once a pack reads the move.
+        self.targets = {"bitmind": [accept(self.draft), accept(bad, refused=True), accept(self.any_frame)]}
+        self.list(Cycle(counts).opens + 5, self.any_frame, tao=10**7, alpha=1)
+        watcher = self.validator("watcher")
+        self.run_until(watcher, Cycle(counts + 1 + EMBARGO + NOTICE + EMBARGO))
+        self.assertEqual({key for key, rao in self.awards(watcher).items() if rao}, {"ann"})
+
+    def test_a_refused_pack_costs_no_miner_a_reward(self):
+        """While the pack waited, the listing that names it paid for the one before. That must stay so."""
+        private = variant(taoshi, self.root / "packs" / "good", f"\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n")
+        refused = variant(private, self.root / "packs" / "refused", "# misreads something\n")
+        self.list(60, private, rule=TRIM_RULE)
+        self.list(Cycle(3).opens + 5, refused, tao=10**7, alpha=1, rule=TRIM_RULE)
+        self.history.play("ann", Cycle(5), TRIM, TRIM_RULE)       # while it waits
+        self.history.play("bob", Cycle(12), b'{"name": "t", "orders": [[0, 1000], [239, 1]]}', TRIM_RULE)
+        self.targets = {"taoshi": [accept(private), accept(refused, refused=True)]}
+        validator = self.validator("one")
+        reports = self.run_until(validator, Cycle(12 + EMBARGO))
+        self.assertGreater(self.awards(validator)["ann"], 0)
+        self.assertEqual({report["pack_sha256"] for report in reports}, {accept(private).digest})
+
+    def test_a_team_that_drops_the_pack_after_reading_a_finding_pays_for_it(self):
+        self.list(100, self.any_frame)
+        self.history.play("ann", Cycle(1), SQUARE)
+        chain = Chain(self.root / "burn")
+        chain.burn("team", RULE, "0" * 64, 10**7, 1, Cycle(1).closes + 1)
+        self.history.burns += chain.burns
+        watcher = self.validator("watcher")
+        self.run_until(watcher, Cycle(2 + EMBARGO))
+        self.assertGreater(self.awards(watcher)["ann"], 0)
+
+    def test_claims_from_before_the_subnet_do_not_count(self):
+        self.list(Cycle(2).opens + 5, self.any_frame)
+        self.history.play("ann", Cycle(1), SQUARE)
+        self.history.play("bob", Cycle(3), SQUARE)
+        watcher = self.validator("watcher", Cycle(2).opens)
+        self.run_until(watcher, Cycle(3 + EMBARGO))
+        self.assertEqual(set(self.awards(watcher)), {"bob"})
+
+    def test_versions_of_one_rule_must_share_the_embargo_but_a_team_can_change_its_key(self):
+        secret, public = new_key()
+        text = f"\nOWNER_KEY = {public.hex()!r}\nEMBARGO = "
+        moved = variant(self.any_frame, self.root / "packs" / "moved", f"{text}{EMBARGO}\n")
+        self.targets = {"bitmind": [accept(self.draft), accept(moved)]}
+        self.list(100, moved)
+        self.history.play("ann", Cycle(1), SQUARE, copy=owner_copy(public, SALT, SQUARE))
+        self.history.play("bob", Cycle(1), SQUARE)  # for the old key
+        watcher = self.validator("watcher")
+        self.run_until(watcher, Cycle(1 + EMBARGO))
+        self.assertEqual(set(self.awards(watcher)), {"ann"})
+        for other in (variant(bitmind, self.root / "packs" / "private_other", ANY_FRAME),
+                      variant(self.any_frame, self.root / "packs" / "longer", f"{text}{EMBARGO + 1}\n")):
+            self.targets = {"bitmind": [accept(self.draft), accept(other)]}
+            with self.assertRaisesRegex(ValueError, "same embargo"):
+                self.validator("x")
+
+    def test_a_key_that_seals_nothing_is_refused_at_the_start_and_not_at_the_first_claim(self):
+        weak = variant(self.any_frame, self.root / "packs" / "weak", f"\nOWNER_KEY = {'00' * 32!r}\n")
+        self.targets = {"bitmind": [accept(weak)]}
+        with self.assertRaisesRegex(ValueError, "OWNER_KEY"):
+            self.validator("one")
+
+    def test_a_naming_counts_only_if_the_lister_owned_the_subnet_at_that_moment(self):
+        live = accept(variant(self.any_frame, self.root / "packs" / "early", "\nSUBNET = 34\n"))
+        self.targets = {"bitmind": [live]}
+        with patch.object(PrivateStored, "subnet_owner", lambda self, subnet, block: "seller" if block < 1500 else "bitmind",
+                          create=True):
+            self.list(200, live.pack, lister="bitmind")
+            self.history.play("ann", Cycle(6), SQUARE)
+            validator = self.validator("one")
+            self.run_until(validator, Cycle(6 + EMBARGO))
+        self.assertEqual(self.awards(validator), {})
 
     def test_a_live_subnets_pack_counts_once_its_owner_has_named_it(self):
         """So its owner vouches for the key in the pack, and nobody else can put a live rule up for attack."""
@@ -270,7 +425,7 @@ class Beacon(unittest.TestCase):
             from bittensor import timelock
         except ModuleNotFoundError:
             self.skipTest("needs the Bittensor SDK")
-        largest = seal(PUBLIC, SALT, b"x" * MAX_FILE, timelock.current_round() + 1000)
+        largest = seal(PUBLIC, SALT, b"x" * MAX_SEALED, timelock.current_round() + 1000)
         self.assertLessEqual(len(largest.copy), 512)
         self.assertLessEqual(len(largest.locked), 1024)
         past, _ = core.encrypt_at_round(SALT + SQUARE, 1000)
@@ -279,6 +434,10 @@ class Beacon(unittest.TestCase):
         self.assertEqual(unlock(Lock(b"", inner, 1000)), SALT + SQUARE)
         self.assertIsNone(unlock(Lock(b"", inner[:-1] + b"x", 1000)))
         self.assertIsNone(unlock(Lock(b"", b"x" * 200, 1000)))
+        # A length inside it that no machine has the memory for must not end the process.
+        for at in range(len(inner) - 8):
+            with self.subTest(at=at):
+                self.assertIsNone(unlock(Lock(b"", inner[:at] + b"\xff" * 7 + b"\x7f" + inner[at + 8:], 1000)))
 
 
 class Copies(unittest.TestCase):
@@ -287,6 +446,7 @@ class Copies(unittest.TestCase):
         first, second = owner_copy(PUBLIC, SALT, SQUARE), owner_copy(PUBLIC, b"t" * 32, SQUARE)
         self.assertNotEqual(first[32:48], second[32:48])
         self.assertEqual(len(first), len(SALT + SQUARE) + 48)
+        self.assertEqual(len(owner_copy(PUBLIC, SALT, b"x" * MAX_SEALED)), FIELD)
 
     def test_nothing_a_stranger_stores_stops_the_team(self):
         for blob in (b"", b"x", b"x" * 32, b"\0" * 80, b"\xff" * 512):
