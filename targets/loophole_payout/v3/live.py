@@ -337,6 +337,9 @@ class LiveRound(Round):
     def knows(self, target, pack_sha256):
         return self.order.knowledge(self.chosen)
 
+    def refused(self):
+        return {version.digest for version in self.order.versions if version.is_out(self.order.cycle)}
+
 
 def check_privacy(pack):
     """Refuse a pack whose key, embargo or subnet does not work now, not at the first claim in some later cycle."""

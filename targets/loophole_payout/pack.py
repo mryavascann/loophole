@@ -39,10 +39,10 @@ VENDORED = {
     "v2/chain.py": "a8598b8041868e48bb6cdb7373d4e2d5378b06f6",
     "v2/live.py": "8daf72bd948158a2edc0bb5c7978401914d2ad7b",
     "v2/validator.py": "fc26b49344271d1956285e5ba1d9b1382f9aaaca",
-    "v3/budget.py": "a4b71e512c61ae1935c3936182896e5d29692996",
+    "v3/budget.py": "d7c1aa8a34323f0327d70552062da0827be06af5",
     "v3/chain.py": "a8598b8041868e48bb6cdb7373d4e2d5378b06f6",
-    "v3/live.py": "642a3e7e0aafe7e07a2c3b02750ef13bf7008bf1",
-    "v3/validator.py": "927b68627a83d6ff58d8f88c13e0ee41e1f8ce77",
+    "v3/live.py": "f6ad0eef7dc8913978061a5128bc1fa6ed337136",
+    "v3/validator.py": "19fa8220b474cde5d233f5a86c4852f000ae5dbb",
 }
 UNIT = 10 ** 9                       # rao in one TAO or alpha
 FEE, BURNED = 15, 4000               # TAO that the team pays, and the alpha that this buys
