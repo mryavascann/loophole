@@ -19,10 +19,11 @@ register copycat                             loophole-miners        1.000
 stake 1 TAO on validator-2                   loophole-validator     1.000
 list bitmind_derived_only_shape_open with the pack first_draft loophole-team         55.000
 list taoshi_before_fix with the pack private loophole-team         55.000
+list loophole_v3 with the pack own           loophole-owner        55.000
 
-The wallet loophole-owner pays for everything. It needs 1118 TAO and has 0.
+The wallet loophole-owner pays for everything. It needs 1173 TAO and has 0.
 5GpKZWQwb2C4f2mWeHmzkkwkVMcjgA8aWUC4zctTs9KYicML
-  transfer 1500 TAO                       block 49-2  0xd1b40c43747883aac5ef645f1a3b81ac41b7de4c00cd0329f6d08591a7ff8845
+  transfer 1500 TAO                       block 47-2  0x94cad27b018ae78469aa31a2957fd695ae4b14f539699887e701c9802481aa29
 
 $ loophole.testnet plan --max-cost 1050 --max-burn 1 --embargo 1
 
@@ -44,43 +45,76 @@ register copycat                             loophole-miners        1.000
 stake 1 TAO on validator-2                   loophole-validator     1.000
 list bitmind_derived_only_shape_open with the pack first_draft loophole-team         55.000
 list taoshi_before_fix with the pack private loophole-team         55.000
+list loophole_v3 with the pack own           loophole-owner        55.000
 
-The wallet loophole-owner pays for everything. It needs 1118 TAO and has 1500.
+The wallet loophole-owner pays for everything. It needs 1173 TAO and has 1500.
 5GpKZWQwb2C4f2mWeHmzkkwkVMcjgA8aWUC4zctTs9KYicML
 
 $ loophole.testnet up --max-cost 1050 --max-burn 1 --embargo 1   (killed at: now      set)
 now      register the subnet
-  register_network                        block 67-2  0x54194302a44f15ecf53e70c4361163486dc42534db4b1d4017411dd871498783
+  register_network                        block 66-2  0x53c45c5cb1f276dde9a58ee3920c9e36d8db4f06fa31e9ccea7d382fda3928b7
 done     register the subnet
 now      set tempo to 360
 
 $ loophole.testnet up --max-cost 1050 --max-burn 1 --embargo 1   (killed at: now      register finder-1)
 done     register the subnet
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360: refused, Admin operation is prohibited during the protected weights window
+now      set tempo to 360
+  owner tempo=360                         block 444-2  0x7aa07361c2571457590d28e1475febcc4c8d31cbbfe7bbbe292562623293ecfe
 done     set tempo to 360
 done     set min_allowed_weights to 1
 now      set commit_reveal_weights_enabled to 0
-  owner commit_reveal_weights_enabled=0   block 102-2  0x93357096943f82da487e1741253074c169be456c40a4914a954c089809127a8b
+  owner commit_reveal_weights_enabled=0   block 457-2  0x9c7a782182caffe16af00fd10ac95171022fbc3c33f5854f241e8815e92e519a
 done     set commit_reveal_weights_enabled to 0
 now      start emission
-  start_call                              block 115-2  0xf0bc84eb2976d32273871985784a6b190d337466994180b36fe548f52c0e8943
+  start_call                              block 470-3  0xf6f3f918c1c65a131904eca8779c6e2ebe7c0725bb8e21d45258ae27be73f4e9
 done     start emission
 now      publish name and repository
-  set_subnet_identity                     block 128-2  0xda2589fdf5cda015cade15b9573bf66c38a5999ec9a4054dae06ab3c09eef968
+  set_subnet_identity                     block 483-2  0xdcaf81a5e6bc8daf7cee0a80ff78b2aca629eff80e7eccc4b46667bf8e3ca06d
 done     publish name and repository
 now      stake 1 TAO on validator-1
-  add_stake on validator-1                block 141-2  0x3a17a2c0887cd43d1714688ce9375306feaf08df8b4fc05b651908fc745cfb54
+  add_stake on validator-1                block 496-2  0x7d5b29688adf2d8f58a3e5c42b5ed27120632f98c4bc6edc1a82682c9e8c1eb7
 done     stake 1 TAO on validator-1
 now      send TAO to loophole-validator
-  transfer to loophole-validator          block 154-2  0xea4ce781e5295476e47d199205902bdad3a66e127ae1c39fdc0c5048868ca0bc
+  transfer to loophole-validator          block 509-3  0x5881f85e5c8e86f26abcb81d324fa7553c16e99a81ab40779266cae8d0afbce7
 done     send TAO to loophole-validator
 now      send TAO to loophole-miners
-  transfer to loophole-miners             block 167-2  0x11b2687a10419352094dea01a6073cc0a99b764c0b9125e5556c37195b175dcc
+  transfer to loophole-miners             block 522-2  0x087372c09a14fb232495e9b988e7e683017bebc6b061ebf32cbedf6c8dc182bc
 done     send TAO to loophole-miners
 now      send TAO to loophole-team
-  transfer to loophole-team               block 180-2  0xcb4061cda1f4957064b87af3745fc201d8a5ad62fae2059ee3abb4d6d1312ea6
+  transfer to loophole-team               block 535-2  0xddab6d969f835a789d7c8b008ead9749c63414c70a9bd75a0918ce3adf17af9d
 done     send TAO to loophole-team
 now      register validator-2
-  register validator-2                    block 194-3  0x4e9664a41b7603ca851b9ecd6c2b6ad9cf03bee95a47ffcf13dc9f22d252379e
+  register validator-2                    block 549-3  0xb94ed1ee097b0d70857442ee2f2ee874f9b5a7ed48abeb8cb879067c028f4587
 done     register validator-2
 now      register finder-1
 
@@ -98,28 +132,23 @@ done     send TAO to loophole-team
 done     register validator-2
 done     register finder-1
 now      register finder-2
-  a hotkey costs 1.1871 TAO, waiting for 1
-  a hotkey costs 1.1313 TAO, waiting for 1
-  a hotkey costs 1.0781 TAO, waiting for 1
-  a hotkey costs 1.0275 TAO, waiting for 1
-  register finder-2                       block 320-3  0xe5cb5f15247ab4a7bcf4270aff678b9c31b3122b50fd7893524febf79b4bdf5b
+  register finder-2                       block 580-3  0xa3eb2cfa2650b658323b11df0182b7e93fe94bd36719c6f885850b3b10ca29d2
 done     register finder-2
 now      register copycat
-  a hotkey costs 1.2033 TAO, waiting for 1
-  a hotkey costs 1.1467 TAO, waiting for 1
-  a hotkey costs 1.0928 TAO, waiting for 1
-  a hotkey costs 1.0415 TAO, waiting for 1
-  register copycat                        block 433-3  0xdf8ed64c7adc76823b9d2b8251ee006869d669a694aa9ba832ce6af576f0a100
+  register copycat                        block 592-3  0xa0d8bbe00277b1e5408d01affea1e9f2b785c2ef344a653bcbf78eb746e70c30
 done     register copycat
 now      stake 1 TAO on validator-2
-  add_stake on validator-2                block 445-3  0x6630d9306ce379514e7f5b388c151e71f016e2e39cacdc6c3d79121f71cf2fd5
+  add_stake on validator-2                block 604-2  0xfd5c24ebcd5963cb8847681d479e363b1adffd938b3ece0fa245e0ca603a3325
 done     stake 1 TAO on validator-2
 now      list bitmind_derived_only_shape_open with the pack first_draft
-  batch_all(add_stake_burn, remark)       block 459-2  0x8181b0ac9f01c7b75db91465de01c6f766f5299c55de94eff0d8926068f7aaa2
+  batch_all(add_stake_burn, remark)       block 617-3  0x7b46510d2e081a4552b6aa31230cd6ccd2209a5bd2bb8a9d380f6a7f56348345
 done     list bitmind_derived_only_shape_open with the pack first_draft
 now      list taoshi_before_fix with the pack private
-  batch_all(add_stake_burn, remark)       block 472-2  0x0ed24ae2cb60ac18cb5b8958c93a44db8f4db471ced1c84050a14f8f527178f8
+  batch_all(add_stake_burn, remark)       block 631-2  0x048ab7bf804a81fddd29880eb9d68283d193518ac656b5bba084540c8995c6bb
 done     list taoshi_before_fix with the pack private
+now      list loophole_v3 with the pack own
+  batch_all(add_stake_burn, remark)       block 644-2  0x746bd81da5d9adf9adfcf8088262739e47cd3240955d5baf0ad10bda61e41d20
+done     list loophole_v3 with the pack own
 
 Subnet 2 is running. runs/rehearsal/testnet.json says so to everybody else.
 
@@ -141,21 +170,22 @@ done     register copycat
 done     stake 1 TAO on validator-2
 done     list bitmind_derived_only_shape_open with the pack first_draft
 done     list taoshi_before_fix with the pack private
+done     list loophole_v3 with the pack own
 
 Subnet 2 is running. runs/rehearsal/testnet.json says so to everybody else.
-  transfer 200 TAO                        block 498-2  0x760beaa2c4946ef6416d66c0a5b1c748714fb3535d53645272e2bf4b1a375886
+  transfer 200 TAO                        block 671-2  0xc910670966e9abc351d5583cb36516226d88e0880c5377857a5c1d5ce3ca2cfd
 
 validator-1 started, see runs/ci/rehearsal-validator-1.txt
 
 validator-2 started, see runs/ci/rehearsal-validator-2.txt
 
 $ loophole.testnet submit strategies/square_video.json --as finder-1 --rule bitmind_derived_only_shape_open
-  Commitments.set_commitment              block 729-2  0x7eafaa2e39e8f05c44730682e82c90de1f4931dbcaf63f9b2ce566a79bd12877
+  Commitments.set_commitment              block 730-2  0x2846e8775bb15fad2ea0b84eea9179ebe97927cf483ef1525ca7f8a51c6dd6c2
 cycle 2: the seed is block 960, reveals count up to 1020
-  Commitments.set_commitment              block 967-2  0xe1b8def2b8a73532570b64df919609c69ac68fb257b0c37f5a8309ab01c15c87
+  Commitments.set_commitment              block 969-2  0x6592601f5e2abdb6e474603e06156431d4c9d3e43c8592badeac1a853dad6955
 
 $ loophole.testnet list any_frame
-  batch_all(add_stake_burn, remark)       block 980-2  0xca521824091fdb87b2d445b7ae778646177cd3fda8a2adc2f94c869ca09d8769
+  batch_all(add_stake_burn, remark)       block 983-2  0xe8301f6371a216fb0e30375afd96a94e24d684d33a14359eda2d027bab5720e3
 added to the open listing, pack 7c42fc070a185e494dfe45ea5a2482e96ba0ec18173a6760ab34b092c181c292
 it counts from block 1080
 
@@ -163,16 +193,16 @@ validator-2 stopped
 
 $ loophole.testnet vote --as validator-2
   1. accept packs/customer_1 for customer
-  Commitments.set_commitment              block 993-2  0x2a12a7592988d4d8c215040f2720b0cc183ec907346746080e0016b3836b9d7f
+  Commitments.set_commitment              block 996-2  0xd9172b4530e25ba1195f9010a092a90342cce139b5159eaeba2d36adc633b02d
 approved. A row counts from the first cycle before which validators with more than half of the stake say the same
 
 $ loophole.testnet submit strategies/square_video_copy.json --as copycat --rule bitmind_derived_only_shape_open
-  Commitments.set_commitment              block 1090-2  0x58a10cd467fd1701d667f49ad5cfe6795f911591e60a942f059f510dd22bdedb
+  Commitments.set_commitment              block 1089-2  0xcf56d775e465a9b0abc0b8a2d37f83ad0042b6d287b0fef03eb29507bb4181ee
 cycle 3: the seed is block 1320, reveals count up to 1380
-  Commitments.set_commitment              block 1328-2  0xff86bff7c5328bafd200434e32105aa3bb99e993306077903ca59e55c750a801
+  Commitments.set_commitment              block 1326-2  0xf8c0fb88234b622e846cbe306883c1e6bb40b2bc51d60a39ca79d1b1ffefc882
 
 $ loophole.testnet list with_fix
-  batch_all(add_stake_burn, remark)       block 1341-2  0xd31683c678c5b732d6e91c60606568e1152f77908d6c1b442eddc26fe5672617
+  batch_all(add_stake_burn, remark)       block 1340-2  0xbbdab7c9e45f6749f8f433c10be1260bb0fc48c90692c2e5fe9b71a97bbb3552
 added to the open listing, pack d80857a0b122daa792869ad2631bb73eb5d93fde864de142b01593aeb3b6815f
 it counts from block 1440
 
@@ -181,45 +211,45 @@ validators have not approved this pack, and a burn made now counts from cycle 4.
 
 $ loophole.testnet vote --as validator-1
   1. accept packs/customer_1 for customer
-  Commitments.set_commitment              block 1362-3  0xa35f532ad0e4757a19447de3e30aa16bac7d43475fca479b59769b17347255d2
+  Commitments.set_commitment              block 1361-2  0x555da6a1fe276f63afef2e297c1e4d8daed8a181112aa8c5ebb7962d8c67c53e
 approved. A row counts from the first cycle before which validators with more than half of the stake say the same
 
 validator-2 started, see runs/ci/rehearsal-validator-2.txt
 
 $ loophole.testnet submit strategies/square_video_copy.json --as finder-2 --rule bitmind_derived_only_shape_open
-a pack that closes what strategies/square_video_copy.json does is on chain since block 1341, so it would not be paid, and everybody could read it. Nothing was sent. This is as much as one can tell before the worlds are drawn. --anyway sends it all the same
+a pack that closes what strategies/square_video_copy.json does is on chain since block 1340, so it would not be paid, and everybody could read it. Nothing was sent. This is as much as one can tell before the worlds are drawn. --anyway sends it all the same
 
-$ loophole.testnet submit strategies/as_asked.json --as finder-2 --rule bitmind_after_fix
-  Commitments.set_commitment              block 1459-3  0x8679ff26622c2686d9f3f192ede0ffe9397ef1a48a140bf7ceaaa28e0b34d1ac
+$ loophole.testnet submit strategies/search_first.json --as finder-2 --rule loophole_v3
+  Commitments.set_commitment              block 1459-2  0x1fa1d626eeec2d72539b5accea7fd6face7b6e914aaf7a613387d2a13493a04d
 cycle 4: the seed is block 1680, reveals count up to 1740
-  Commitments.set_commitment              block 1688-2  0xb0e9e416a0fc614c0cb16138ac0cbcf1bdaa91e4dd3eb880e081dfe03cc71bee
+  Commitments.set_commitment              block 1686-2  0x66e80a410f911d51b66d68912abd278b48370a78d5642390671fc8fee5f09952
 
 $ loophole.testnet submit strategies/fee_trim.json --as finder-2 --rule taoshi_before_fix
-  Commitments.set_commitment              block 1811-2  0xedc7fc7b0b76c6f75b22f96b8801b9c903cd1990bc9f176cfe277e0e5ce7c385
+  Commitments.set_commitment              block 1810-2  0xe88ae9af82a89f1a5be8ed402327c6ed287c01fb05c4c55bbf1c829cc93bfdca
 cycle 5: the seed is block 2040, reveals count up to 2100
-  Commitments.set_commitment              block 2049-2  0x191c3fbc30a097551a362bc41210707c538db6bd79d8eac2bf087c8e9a876a9f
+  Commitments.set_commitment              block 2047-2  0x1d9e389afbb19ec5a59503c54cba2a0fcb4c833524d5cc9e7a01208e164c6959
 
 $ loophole.testnet read
-5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  cycle 5  taoshi_before_fix  G 1.44
+5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  cycle 5  taoshi_before_fix  G 1.47
   {"name": "trim to 0.001x, then close", "orders": [[0, 1000], [239, 1]]}
-  everybody else can read it from 2026-12-23 22:17 UTC on
+  everybody else can read it from 2026-12-23 23:36 UTC on
 83 seconds before anybody else can
 
 $ loophole.testnet list runs/rehearsal/packs/customer_1 --rule infinitequant_before_fix
-  batch_all(add_stake_burn, remark)       block 2166-2  0x4183eb5b3a8d1ea0ff27c4603ddecc509e903d94dc331f0ed7ee6bfc02ccb6db
+  batch_all(add_stake_burn, remark)       block 2170-2  0x25596f9f85107844fabe1ff6a39dbf4f027bd7316d79184fb07a45cb92f8e6ce
 opened a listing, pack 041502bc0abc55d797095a7637f6fb9cf2114e110584eaeef183f540f2ee3527
 it counts from block 2520
-  a lock and nothing else                 block 2174-2  0x2bbc86b8805a5ff2cd0fb6f560e9eb41332fee26c74f0831b296eef606cc4998
+  a lock and nothing else                 block 2177-2  0x72d52f6b501dde783921bdbb0052c91db7d808aed6fe45727eeaba128e98ed11
 
 $ loophole.testnet read
-5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  cycle 5  taoshi_before_fix  G 1.44
+5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  cycle 5  taoshi_before_fix  G 1.47
   {"name": "trim to 0.001x, then close", "orders": [[0, 1000], [239, 1]]}
-  everybody else can read it from 2026-12-23 22:17 UTC on
+  everybody else can read it from 2026-12-23 23:36 UTC on
 
 $ loophole.testnet submit runs/rehearsal/copier.json --as finder-1 --rule infinitequant_before_fix
-  Commitments.set_commitment              block 2529-2  0x4e1502e3a8061cbb12ad0123d9ee204cb31524a7d6d02500966795ab1656a74d
+  Commitments.set_commitment              block 2531-2  0x9c8cac7f6a6b3cb95ca342e811840058e166f65f9d3045495725670f84b89667
 cycle 7: the seed is block 2760, reveals count up to 2820
-  Commitments.set_commitment              block 2766-2  0xb63da480d76714bd0c1fac6fb5211162c13fbebb9013a5179f1747b95acab3a9
+  Commitments.set_commitment              block 2769-2  0x2a9ed2d9e0271b8b8471f607d363c03579091bc5dc114f8d5603e6c6efe79b63
 
 validator-1 stopped
 
@@ -228,7 +258,6 @@ validator-2 stopped
 $ loophole.testnet verify --json runs/ci/testnet-rehearsal.json
 
 cycle 0, blocks 0 to 300
-  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
 
 cycle 1, blocks 360 to 660
   weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
@@ -240,13 +269,14 @@ bitmind-2  pack 673be38b354a  seed block 960
 
 cycle 3, blocks 1080 to 1380
 bitmind-3  pack 7c42fc070a18  seed block 1320
-  5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ  settled  22.801 alpha
+  5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ  settled  31.037 alpha
   5DXVrsqAn8g7uNVcKpbfwHNBHyqTtS3X4uKqKoqijB9Hwp8r  pending: recorded, waits for the fix
   weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
   weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
 
 cycle 4, blocks 1440 to 1740
 bitmind-4  pack d80857a0b122  seed block 1680
+loophole-4  pack fc0f80635abd  seed block 1680
   5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  rejected: no real gain: lower bound below 1.2
   weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
   weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
@@ -256,14 +286,14 @@ cycle 5, blocks 1800 to 2100
   weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
 
 cycle 6, blocks 2160 to 2460
-taoshi-5  pack 7a8a2e479a81  seed block 2040
-  5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  accepted: first verified finding  19.241 alpha
+taoshi-5  pack 336964d3a8d0  seed block 2040
+  5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  accepted: first verified finding  25.457 alpha
   weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
   weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
 
 cycle 7, blocks 2520 to 2820
 customer-7  pack 041502bc0abc  seed block 2760
-  5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ  accepted: first verified finding  3.962 alpha
+  5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ  accepted: first verified finding  4.614 alpha
   weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
   weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
 
@@ -279,14 +309,14 @@ cycle 10, blocks 3600 to 3900
   weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
   weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
 
-11 cycles on subnet 2. 5 listing burns took 115.013 alpha, and miners were paid 46.007.
+11 cycles on subnet 2. 6 listing burns took 205.994 alpha, and miners were paid 61.109.
 
-subnet 2, registered at block 67
+subnet 2, registered at block 66
 rows {'validator-1': ['same', 'same', 'same', 'same', 'same', 'same', 'same', 'same'], 'validator-2': [None, 'same', 'same', 'same', 'same', 'same', 'same', 'same']}
-decisions {('finder-1', 'bitmind_derived_only_shape_open'): 'unread', ('copycat', 'bitmind_derived_only_shape_open'): 'pending', ('finder-2', 'bitmind_after_fix'): 'rejected', ('finder-2', 'taoshi_before_fix'): 'accepted', ('finder-1', 'infinitequant_before_fix'): 'accepted'}
-paid in rao {'validator-1': 0, 'validator-2': 0, 'finder-1': 26764887769, 'finder-2': 19241636584, 'copycat': 0}, awarded {'validator-1': 0, 'validator-2': 0, 'finder-1': 26763124515, 'finder-2': 19241282156, 'copycat': 0}
+decisions {('finder-1', 'bitmind_derived_only_shape_open'): 'unread', ('copycat', 'bitmind_derived_only_shape_open'): 'pending', ('finder-2', 'loophole_v3'): 'rejected', ('finder-2', 'taoshi_before_fix'): 'accepted', ('finder-1', 'infinitequant_before_fix'): 'accepted'}
+paid in rao {'validator-1': 0, 'validator-2': 0, 'finder-1': 35651919815, 'finder-2': 25457479750, 'copycat': 0}, awarded {'validator-1': 0, 'validator-2': 0, 'finder-1': 35651416772, 'finder-2': 25457167907, 'copycat': 0}
 PASS  one subnet, although `up` was killed twice
-PASS  three opening burns and two that name a pack
+PASS  four opening burns and two that name a pack
 PASS  decisions
 PASS  the customer's pack counts from the cycle after the second vote
 PASS  both finders got what they were awarded and no second time, nobody else got anything
