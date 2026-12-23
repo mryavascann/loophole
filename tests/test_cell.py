@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from loophole.cell import ROOT, Cell, Lost, NoWalls, move
+from loophole.check_pack import check
 from loophole.live import Cycle, story
 from loophole.packs import find, fingerprint, load, privacy, variant
 from loophole.validator import attempt, closed_by, knowledge, read_ledger
@@ -255,6 +256,7 @@ class Hostile(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, "not part of the pack's hash"):
                         Cell(folder)
+                    self.assertIn("not part of the pack's hash", " ".join(line.reason for line in check(folder)))
 
     def test_a_pack_that_cannot_be_loaded_says_so(self):
         folder = self.root / "broken"
@@ -266,8 +268,7 @@ class Hostile(unittest.TestCase):
         cell, _ = self.cell("pass")
         with open(cell.__file__, "a", encoding="utf-8") as file:
             file.write("\n# changed\n")
-        with self.assertRaisesRegex(Lost, "changed after this validator started"):  # it may have read them just now
-            self.works(cell)
+        cell.stop()
         with self.assertRaisesRegex(Lost, "changed after this validator started"):  # which costs no miner the claim
             attempt(lambda: self.works(cell), lambda: self.works(cell))
 

@@ -760,6 +760,12 @@ class Mining(Base):
         self.assertEqual(len(self.node.published), 2)
         self.assertRegex(self.output.getvalue(), "waits for it, at most until cycle 23")
 
+    def test_a_file_from_before_the_hash_does_not_wait_and_a_second_one_is_sent(self):
+        self.submit(Cycle(3).opens + 20)
+        self.name("0" * 64, block=Cycle(3).opens + 100, tao=TAO // 100)
+        self.submit(Cycle(4).opens + 20, Path("strategies/square_video_copy.json"))
+        self.assertEqual(len(self.node.published), 4)
+
     def test_a_second_file_is_not_shown_to_all_while_the_first_one_waits(self):
         """A hotkey can have one waiting claim per rule. The second would be refused, and by then everybody can read it."""
         self.name("0" * 64, block=Cycle(3).opens - 1, tao=TAO // 100)

@@ -463,7 +463,7 @@ def child(folder, limit, second):
     dice = random.getstate()
     clock = watch_clock(folder, 1000 * 86400 + 4321.5 if second else 0)
     walls = confine(folder, guard=False)  # the kernel blocks what our own guard only sees
-    guard = Guard([folder, SHARED, Path(__file__).parent, sys.base_prefix, sys.prefix])
+    guard = Guard([folder, SHARED, Path(__file__).parent, sys.base_prefix, sys.prefix], pack=folder)
 
     def run(subject, action, private=False):
         guard.on = not private

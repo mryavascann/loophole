@@ -187,6 +187,18 @@ class Private(Live):
         self.assertEqual(read_ledger(steady.chain), read_ledger(late.chain))
         self.assertEqual(read_ledger(steady.chain), read_ledger(self.validator(stopped).chain))
 
+    def test_a_new_pack_starts_nothing_over_that_is_still_locked(self):
+        """All targets would be read again from the first cycle, for a pack that changes no cycle judged so far."""
+        self.list(100, self.any_frame)
+        self.history.play("ann", Cycle(1), SQUARE)
+        *known, new = self.targets["bitmind"]
+        self.targets["bitmind"] = known
+        self.run_until(self.validator("v1"), Cycle(1 + EMBARGO))
+        for since, goes_on_with in ((2, 2 + EMBARGO), (1, 0)):
+            with self.subTest(since=since):
+                self.targets["bitmind"] = [*known, replace(new, since=since)]
+                self.assertEqual(self.validator("v1").next.number, goes_on_with)
+
     def test_a_crash_after_the_judging_is_repeated_from_the_last_saved_state(self):
         self.list(100, self.any_frame)
         self.history.play("ann", Cycle(1), SQUARE)

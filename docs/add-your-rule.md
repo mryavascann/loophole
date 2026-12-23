@@ -71,7 +71,7 @@ This burns a little on your open listing. Publish the pack right after it, and o
 python -m loophole.accept packs/my_rule_1 --target my_rule --since 1300
 ```
 
-Send the folder and the list in one pull request. GitHub checks every listed pack again, and we read its code: whether it is fair, and whether it does anything but compute. Each validator gets both with its next update and [runs the pack apart](incentive-design.md#a-pack-runs-apart) from its key. It refuses to start if a folder does not match its hash. A later version of your rule goes into a folder of its own, under the same `--target`. If a pack turns out wrong, `--refuse --since 1450` stops it from that cycle on, and the one before it judges again. What it had judged earlier stands, because the chain has paid for it. That keeps every listing within what it burned.
+Send the folder and the list in one pull request. GitHub checks every listed pack again, and we read its code: whether it is fair, and whether it does anything but compute. Each validator gets both with its next update and [runs the pack apart](incentive-design.md#a-pack-runs-apart) from its key. It refuses to start if a folder does not match its hash. A later version of your rule goes into a folder of its own, under the same `--target`. If a pack turns out wrong, `--refuse --since 1450` stops it from that cycle on, and the one before it judges again. Name a cycle that is still to come, so that every validator has the new list by then. What the pack had judged earlier stands, because the chain has paid for it, and no listing pays more than it burned. A file that it had turned down does not come back: whoever sent it has to send it again.
 
 ## If your rule is already live
 

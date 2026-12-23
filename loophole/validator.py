@@ -188,8 +188,9 @@ class Attribution:
         claim["holds"] = self._first(data, worlds, gains)[:1 if settled else None] if gains and not claim["waits"] else []
         claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN] or claim["holds"]
         claim.pop("unread", None)
-        if claim["awards"] and not claim["shows"]:
-            # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw.
+        if claim["awards"] and not claim["shows"] and self._earns(data, worlds, claim["pack"]) > 1:
+            # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw. A file that
+            # gains nothing holds none: a pack that was refused since then paid for it by mistake.
             claim["holds"] = [max(gains, key=gains.get)]
 
     def _record(self, claim):
@@ -478,6 +479,7 @@ class Round:
         # What no debt claims goes to the subnet owner's UID, which Bittensor burns.
         row = {OWNER: 0.0, **{row["hotkey"]: 0.0 for row in findings}, **next_weights(chain, unpaid)}
         report |= {"owed": unpaid, "slot": chain.slot, "weights": row}
+        self.version()  # A pack may read its files until now. If they changed on the way, nothing of this is saved.
         self.directory.mkdir()
         _save(self.directory / "findings.json", report)
         _save(chain.root / "ledger.json", ledger)

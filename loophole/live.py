@@ -115,6 +115,11 @@ def accept(pack, since=0, refused=None):
     return Version(pack, fingerprint(Path(pack.__file__).parent), since, refused)
 
 
+def embargo_of(versions):
+    """Cycles that the findings on a target stay with its team. All its packs have the same."""
+    return next((privacy(version.pack)[1] for version in versions if version.runs), 0)
+
+
 def story(folder, team_key=None, embargo=0, run=load):
     """What our own subnet accepts, by target and oldest first: the three versions of the demo and, once the example
     team has a key, a rule whose findings that team reads first. Built anew on every start. `run` is how packs run."""
@@ -157,7 +162,7 @@ class Order:
         self.holds = []  # (block of a hash, the first cycle that can judge what was committed after it), both rising
         known = {version.digest: version for version in self.versions}
         packs = [version.pack for version in self.versions if version.runs]  # all with the same subnet and embargo
-        subnet, embargo = (live_subnet(packs[0]), privacy(packs[0])[1]) if packs else (None, 0)
+        subnet, embargo = live_subnet(packs[0]) if packs else None, embargo_of(self.versions)
         since = {rule: version.since for version in reversed(self.versions) if version.runs for rule in version.pack.RULES}
         budget = Budget([burn for burn in chain.burns if burn.block < cycle.seed], floor=chain.floor)
         budget.at(cycle.seed)
@@ -338,7 +343,7 @@ def check_privacy(pack):
 
 
 def first_change(before, now):
-    """The first cycle that two lists of accepted packs judge differently."""
+    """The first cycle that validators with these two lists of accepted packs finish differently."""
     before, now = ({tuple(entry[:3]): entry[3] for entry in entries} for entries in (before, now))
     changes = [since for name, digest, since in before.keys() ^ now.keys()]
     for entry in before.keys() & now.keys():
@@ -360,10 +365,10 @@ class Validator:
         self.chain, self.targets = chain, targets
         check_targets(targets)
         # By target. All its cycles wait equally long, so an older claim is never judged later.
-        self.embargo = {name: next((privacy(version.pack)[1] for version in versions if version.runs), 0)
-                        for name, versions in targets.items()}
+        self.embargo = {name: embargo_of(versions) for name, versions in targets.items()}
         self.first = Cycle.at(first).number
-        self.accepted = [[name, version.digest, version.since, version.refused] for name in sorted(targets) for version in targets[name]]
+        self.accepted = [[name, version.digest, version.since + embargo, version.refused if version.refused is None else version.refused + embargo]
+                         for name, embargo in sorted(self.embargo.items()) for version in targets[name]]  # when it first judges
         self.path = chain.root / STATE
         self.start = first
         self.load()

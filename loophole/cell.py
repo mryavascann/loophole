@@ -73,13 +73,9 @@ class Cell:
             lambda data: move(self.ask("parse", data=base64.b64encode(data).decode())))})
         self.Runner = lambda round_id, block_hash, rule: Runner(self, [round_id, block_hash, rule])
 
-    def unchanged(self):
-        if fingerprint(self.folder) != self.digest:
-            self.stop()
-            raise Lost(f"the files of {self.folder} changed after this validator started, restart it")
-
     def start(self):
-        self.unchanged()
+        if fingerprint(self.folder) != self.digest:
+            raise Lost(f"the files of {self.folder} changed after this validator started, restart it")
         for idle in Cell.running[:1 - MOST or None]:
             idle.stop()
         # Windows needs the first of these to start Python at all, and a set has the same order everywhere with the second.
@@ -143,7 +139,6 @@ class Runner:
     def __init__(self, cell, world):
         self.cell, self.world = cell, world
         answer = cell.ask("world", world=world)
-        cell.unchanged()  # a pack may read its files as late as now
         self.seeds, self.twin = [str(seed) for seed in answer["seeds"]], result(answer["twin"])
 
     def evaluate(self, strategy):

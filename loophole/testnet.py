@@ -30,7 +30,7 @@ from .budget import ALPHA, MIN_FEE, TAO, Budget, minimum_fee
 from .cell import KERNEL, Cell, NoWalls
 from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
-from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, has_sent, in_force, named, naming,
+from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, embargo_of, has_sent, in_force, named, naming,
                    on_offer, opening, story)
 from .localnet_demo import dev_wallet
 from .packs import fingerprint, load, privacy
@@ -373,7 +373,7 @@ def submit(chain, args, wallet):
     rules = {rule: versions for versions in args.targets.values() for version in versions if version.runs for rule in version.pack.RULES}
     if (versions := rules.get(args.rule)) is None:
         raise SystemExit(f"validators accept no rule {args.rule!r}. There are {', '.join(rules)}")
-    embargo = next(privacy(version.pack)[1] for version in versions if version.runs)  # all have the same
+    embargo = embargo_of(versions)
     most = MAX_SEALED if embargo else MAX_OPEN
     if len(data) > most:
         raise SystemExit(f"{args.file} has {len(data)} bytes, and {most} fit on chain")
@@ -407,8 +407,8 @@ def submit(chain, args, wallet):
                                  "would not be paid. Nothing was sent")
         for number in range(cycle.number):  # a second file would be open for all to read, and refused
             before = chain.root / f"{key}-{number}.json"
-            if (order.judged_from(Cycle(number).seed) > cycle.number and before.exists()
-                    and json.loads(before.read_text(encoding="utf-8"))["rule"] == args.rule):
+            sent = json.loads(before.read_text(encoding="utf-8")) if before.exists() else {"rule": None}
+            if sent["rule"] == args.rule and order.judged_from(sent.get("block", Cycle(number).seed)) > cycle.number:
                 raise SystemExit(f"what this hotkey sent in cycle {number} still waits, and a hotkey can have one such claim per rule. "
                                  "Nothing was sent. Use another hotkey, or come back later")
         if (first := order.judged_from(cycle.seed)) > cycle.number:
@@ -424,6 +424,7 @@ def submit(chain, args, wallet):
     stored = chain.read_commitment(key, cycle.seed - 1)
     if not stored or stored[0] < cycle.opens or stored[1] != digest.hex():
         raise SystemExit("the commitment did not land in time. Nothing was revealed, so try the next cycle")
+    _save(path, {"rule": args.rule, "salt": salt.hex(), "data": data.hex(), "block": stored[0]})
     if chain.read_commitment(key, chain.sub.block)[0] >= cycle.seed:
         return print("it is revealed already")
     if chain.sub.block > cycle.closes - 5:  # what lands too late is public or read by the team, and not paid
@@ -444,7 +445,7 @@ def read(chain, args, since):
         raise SystemExit(f"{args.team_key} does not exist")
     head = chain.advance()
     for name, versions in args.targets.items():
-        embargo = max((privacy(version.pack)[1] for version in versions if version.runs), default=0)
+        embargo = embargo_of(versions)
         for cycle in map(Cycle, range(max(Cycle.at(since).number, Cycle.at(head).number - embargo), Cycle.at(head).number + 1)):
             if not embargo or cycle.seed > head:
                 continue

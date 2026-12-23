@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from loophole.accept import LIST, add, entries, example, main, read_list, refuse
+from loophole.accept import LIST, add, approve, entries, example, main, read_list, refuse
 from loophole.cell import Cell
 from loophole.check_pack import check
 from loophole.live import Cycle, story
@@ -39,10 +39,13 @@ class Accept(unittest.TestCase):
 
     def test_our_own_list_names_sound_packs_that_are_here(self):
         """GitHub runs this for every pull request that adds one."""
+        with patch("loophole.accept.example", example):
+            approve(LIST, entries(LIST))
         for name, versions in read_list().items():
             for version in versions:
-                with self.subTest(name, pack=version.pack.__file__):
-                    self.assertEqual([line for line in check(version.pack.folder) if line.status == "FAIL"], [])
+                if version.runs:
+                    with self.subTest(name, pack=version.pack.__file__):
+                        self.assertEqual([line for line in check(version.pack.folder) if line.status == "FAIL"], [])
         self.assertEqual({key for entry in entries(LIST) for key in entry} - {"target", "pack", "sha256", "since", "refused"}, set())
 
     def test_accept_then_read(self):
@@ -128,6 +131,29 @@ class Accept(unittest.TestCase):
                 ran = []
                 (version,), = read_list(self.path, run=lambda one: ran.append(one) or taoshi).values()
                 self.assertEqual((version.pack, version.refused, len(ran)), (taoshi if runs else None, since, runs))
+
+    def test_no_refusal_leaves_a_list_that_stops_every_validator(self):
+        first, second = self.pack("trading_1"), self.pack("other_rules", no_fix("taoshi_after_fix"))
+        add(self.path, first, "trading", 40)
+        for since, target, reason in ((45, "trading", "every rule of the one before"), (30, "other", "both have a rule")):
+            with self.subTest(target):
+                refuse(self.path, first, since)
+                again = second if target == "trading" else self.pack("same_rule", no_fix(RULE) + "# another team\n")
+                add(self.path, again, target, 50)
+                before = self.path.read_text(encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, reason):
+                    refuse(self.path, first, 60)
+                self.assertEqual(self.path.read_text(encoding="utf-8"), before)
+                self.path.write_text(json.dumps(entries(self.path)[:1]), encoding="utf-8")
+
+    def test_a_cycle_is_a_number(self):
+        add(self.path, self.pack("trading_1"), "trading", 40)
+        entry, = entries(self.path)
+        for wrong in ({"refused": False}, {"refused": "45"}, {"since": True}, {"since": None}):
+            with self.subTest(wrong):
+                self.path.write_text(json.dumps([entry | wrong]), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "number of a cycle"):
+                    read_list(self.path)
 
     def copy_of_template(self):
         folder = self.root / "packs" / "unfinished"

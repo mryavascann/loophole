@@ -582,15 +582,23 @@ class Machine(Live):
         self.assertIsNone(find("broken", "round", "hash"))
         self.assertEqual(find(RULE, "round", "hash"), ("round", "hash"))
 
-    def test_an_earlier_pack_that_changed_on_disk_stops_the_validator_too(self):
+    def test_a_file_that_the_wrong_pack_paid_for_nothing_holds_no_flaw(self):
+        """Once the right pack is there, the flaw belongs to whoever showed it."""
+        ordinary = json.dumps({"name": "friend", "deliver": {"480p": [854, 480], "720p": [1280, 720], "1080p": [1920, 1080]}}).encode()
+        wrong = variant(self.any_frame, self.root / "packs" / "wrong", "class Runner(Runner):\n    def evaluate(self, strategy):\n"
+                        "        return Result([5.0] * 20) if strategy.name == 'friend' else super().evaluate(strategy)\n")
+        self.history = History()
+        self.targets = {"bitmind": [accept(self.any_frame), accept(wrong, refused=6), accept(self.fixed)]}
         self.list(100, self.any_frame)
-        self.list(Cycle(1).opens + 5, self.fixed, tao=1, alpha=1)
-        self.history.play("ann", Cycle(3), SQUARE)
+        self.list(Cycle(1).opens + 5, wrong, tao=1, alpha=1)
+        self.history.play("friend", Cycle(3), ordinary)
+        self.history.play("ann", Cycle(7), SQUARE)
+        self.list(Cycle(8).opens + 5, self.fixed, tao=1, alpha=1)
+        self.history.play("copycat", Cycle(9), COPY)
         validator = self.validator("v1")
-        path = Path(self.any_frame.__file__)
-        path.write_text(path.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8", newline="\n")
-        with self.assertRaisesRegex(SystemExit, "changed"):
-            self.run_until(validator, Cycle(3))
+        self.run_until(validator, Cycle(11))
+        awards, burned = self.awards(validator), self.history.burns[0].alpha
+        self.assertEqual({key: round(rao / burned, 2) for key, rao in awards.items() if rao}, {"friend": .4, "ann": .2})
 
     def test_a_pack_that_counts_can_be_refused_from_some_cycle_on(self):
         """The way out if a pack turns out wrong, or hangs. What the chain has paid stays paid, so the limit of the
@@ -630,12 +638,31 @@ class Machine(Live):
             with self.subTest(before=before, now=now):
                 self.assertEqual(live.first_change(before, now), first)
 
-    def test_a_pack_that_changed_on_disk_stops_the_validator(self):
-        validator = self.validator("v1")
-        path = Path(self.any_frame.__file__)
-        path.write_text(path.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8", newline="\n")
-        with self.assertRaisesRegex(SystemExit, "changed"):
-            self.run_until(validator, Cycle(1))
+    def test_a_pack_that_changed_on_disk_stops_the_validator_before_it_saves_anything(self):
+        """Also an earlier one, which has a say too, and also while a round is judged. A pack may read its files as late as then."""
+        edit = "open(__file__, 'a', encoding='utf-8').write('# edited\\n')\n"
+        late = "class Runner(Runner):\n    def {}\n        " + edit
+        for name, text, change in (("the one in force", "", self.fixed), ("an earlier one", "", self.any_frame),
+                                   ("while it builds worlds", late.format("__init__(self, *world):") + "        raise ValueError('gone')\n", None),
+                                   ("while it replays", late.format("evaluate(self, strategy):") + "        return super().evaluate(strategy)\n", None)):
+            with self.subTest(name):
+                self.history = History()
+                pack = variant(self.fixed, self.root / "packs" / f"late_{uuid4().hex}", text) if text else self.fixed
+                self.targets = {"bitmind": [accept(self.any_frame), accept(pack)]}
+                self.list(100, self.any_frame)
+                self.list(Cycle(1).opens + 5, pack, tao=1, alpha=1)
+                self.history.play("ann", Cycle(3), SQUARE)
+                validator = self.validator(uuid4().hex)
+                self.run_until(validator, Cycle(1))
+                if change:
+                    path = Path(change.__file__)
+                    before = path.read_bytes()
+                    path.write_bytes(before + b"# edited\n")
+                with self.assertRaisesRegex(SystemExit, "changed"):
+                    self.run_until(validator, Cycle(3))
+                self.assertEqual((read_ledger(validator.chain), (validator.chain.root / "bitmind-3").exists()), ([], False))
+                if change:
+                    path.write_bytes(before)
 
 
 class Checking(Live):
