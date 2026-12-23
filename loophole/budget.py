@@ -19,11 +19,11 @@ MIN_FEE = 10 * TAO
 LAUNCH_SHARE = (5, 100)   # of the current subnet registration cost, for a rule not live yet
 
 
-def minimum_fee(registration_cost, target_miner_pay_per_day=None):
+def minimum_fee(registration_cost, target_miner_pay_per_day=None, floor=MIN_FEE):
     """Smallest burn that opens a listing, from chain values. A live rule also gives its daily miner pay."""
     if target_miner_pay_per_day is None:
-        return max(MIN_FEE, registration_cost * LAUNCH_SHARE[0] // LAUNCH_SHARE[1])
-    return max(MIN_FEE, target_miner_pay_per_day)
+        return max(floor, registration_cost * LAUNCH_SHARE[0] // LAUNCH_SHARE[1])
+    return max(floor, target_miner_pay_per_day)
 
 
 @dataclass
@@ -60,7 +60,8 @@ class Listing:
 class Budget:
     """Every listing, rebuilt from the burns on chain and the awards in the ledger."""
 
-    def __init__(self, burns, ledger=()):
+    def __init__(self, burns, ledger=(), floor=MIN_FEE):
+        self.floor = floor
         self.unread = sorted(burns, key=lambda burn: (burn.block, burn.index), reverse=True)
         self.spent = Counter()
         for entry in ledger:
@@ -83,7 +84,7 @@ class Budget:
             listing = self.latest.get((burn.lister, burn.rule))
             if listing and listing.open_at(burn.block):
                 listing.burned += burn.alpha
-            elif burn.tao >= minimum_fee(burn.registration_cost):
+            elif burn.tao >= minimum_fee(burn.registration_cost, floor=self.floor):
                 name = f"{burn.block}-{burn.index}"
                 self.listings[name] = self.latest[burn.lister, burn.rule] = Listing(
                     burn.alpha, burn.block, name, burn.lister, burn.rule, burn.pack_sha256, self.spent[name])

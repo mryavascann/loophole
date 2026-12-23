@@ -82,7 +82,8 @@ def changes(counter, low, high):
 
 
 def story(folder):
-    """The packs our own subnet accepts, oldest first: the three versions of the demo."""
+    """The packs our own subnet accepts, oldest first: the three versions of the demo. Built anew on every start."""
+    shutil.rmtree(folder, ignore_errors=True)
     return [variant(bitmind, Path(folder) / name, text) for name, text in
             (("live_first_draft", FIRST_DRAFT), ("live_any_frame", ANY_FRAME), ("live_with_fix", WITH_FIX))]
 
@@ -160,7 +161,7 @@ class Validator:
             stored = chain.read_commitment(key, cycle.seed - 1)
             if stored and stored[0] >= cycle.opens and (entry := named(bytes.fromhex(stored[1]))):
                 by_rule.setdefault(entry[1], {})[key] = stored[0], entry[0]
-        budget = Budget([burn for burn in chain.burns if burn.block < cycle.opens])
+        budget = Budget([burn for burn in chain.burns if burn.block < cycle.opens], floor=chain.floor)
         budget.at(cycle.opens)
         listings = list(budget.listings.values())
         reports = []

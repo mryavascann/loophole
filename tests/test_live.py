@@ -223,6 +223,16 @@ class Rounds(Live):
         report, = self.run_until(validator, Cycle(2))  # now the pack with the fix looks at it again
         self.assertEqual((report["findings"], report["settled"], self.awards(validator)), ([], [], {"finder": 400_000_000_000}))
 
+    def test_a_network_can_set_a_lower_floor(self):
+        """Test TAO is handed out by hand, so the test network asks for less than mainnet."""
+        self.history.play("finder", Cycle(1), SQUARE)
+        with patch.object(Chain, "registration_cost", 10**9):
+            self.list(100, self.any_frame, tao=10**9)
+        self.assertEqual(self.run_until(self.validator("mainnet"), Cycle(1)), [])
+        with patch.object(Stored, "floor", 10**9):
+            report, = self.run_until(self.validator("test"), Cycle(1))
+        self.assertEqual(report["findings"][0]["decision"], "accepted")
+
     def test_a_listing_for_an_unknown_pack_starts_nothing(self):
         chain = Chain(self.root / "burner")
         chain.burn("team", RULE, "0" * 64, FEE, POOL, 100)

@@ -10,6 +10,7 @@ from math import ceil, floor
 from pathlib import Path
 import re
 
+from .budget import MIN_FEE
 from .burns import has_burn, listings, message, miner_pay
 from .chain import OWNER
 from .validator import Round
@@ -31,6 +32,8 @@ class SubtensorChain:
     A round reads `block` and `block_hash` several times; pinning keeps them consistent.
     `burns` and `payouts` hold what the chain's events said in every block from `since` on.
     """
+
+    floor = MIN_FEE  # rao, no listing costs less
 
     def __init__(self, endpoint, netuid, validator, miners, root=Path("runs"), since=None):
         """Wallets sign for one validator and its miners. Miners are keyed by hotkey address.
@@ -63,10 +66,15 @@ class SubtensorChain:
         self.block = head if to is None else to
         if self.netuid is not None:
             self.unread = self.unread or self.block
-            while self.unread <= self.block:
-                self.read_events(self.unread)
-                self.unread += 1
+            for block in self.eventful(self.unread, self.block):
+                self.read_events(block)
+                self.unread = block + 1
+            self.unread = max(self.unread, self.block + 1)
         return self.block
+
+    def eventful(self, first, last):
+        """The blocks to read events from. Here all of them."""
+        return range(first, last + 1)
 
     def wait_final(self, block):
         """Wait until a block is final, so that its number means the same block to everybody. Returns the newest one."""

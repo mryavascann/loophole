@@ -252,7 +252,7 @@ class Round:
             raise ValueError("unknown target pack")
         runner = target.Runner(self.round_id, chain.block_hash, self.pack)
         ledger = read_ledger(chain)
-        budget, rules, uids = Budget(self.burns(), ledger), covered_by(target, self.pack), chain.uids
+        budget, rules, uids = Budget(self.burns(), ledger, chain.floor), covered_by(target, self.pack), chain.uids
         flaws = Attribution(target, (self.round_id, chain.block_hash), ledger, knowledge(target, pack_sha256))
 
         # Older claims first, so that nobody can be paid now for a flaw that an earlier claim showed.
