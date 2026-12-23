@@ -1,0 +1,106 @@
+No hole. Ordinary work earns at least as much. Try 640 × 640
+
+BitMind's rule, 21 July 2026
+0.80x
+After BitMind's fix, 23 July 2026
+0.69x
+
+Reward per dollar. The line is ordinary work: sending what was asked. This is the fourth-lowest of 20 test worlds from Bittensor block 9,786,968.
+You broke it. You earn 3.2 times what ordinary work earns.
+
+BitMind's rule, 21 July 2026
+3.22x
+After BitMind's fix, 23 July 2026
+1.12x
+
+The fix closed this: square frame priced as a higher tier, and cheapest tier pays best.
+
+Reward per dollar. The line is ordinary work: sending what was asked. This is the fourth-lowest of 20 test worlds from Bittensor block 9,786,968.
+
+$ clear
+$ python -m loophole.demo
+G = reward per dollar, compared with a miner that sends what was asked. That miner is 1.
+
+SELF-CHECK  A team tries our free scan on its own rule, BitMind's video rewards of July 2026
+  Its list of what a miner can send: the three sizes the rule names, in 16:9
+  27 plans tried, best G 1.99: 480p: 854x480, 720p: 854x480, 1080p: 854x480. That is above 1.2, a hole
+  The team closes that hole and scans again
+  27 plans tried, best G 1.14: 480p: 854x480, 720p: 854x480, 1080p: 854x480. That is below 1.2, looks clean
+  A team that trusts its own list ships now. BitMind's rule had a second hole, and it is still open
+
+SEARCH  A miner reads the rule and also tries square and tall frames. They are not on the team's list
+  729 plans tried, best G 2.93: 480p: 854x480, 720p: 640x640, 1080p: 640x640. That is above 1.2, a hole
+
+ROUND 1  The team burns 3,637 alpha, worth 14.30 TAO. At most 2,909 can be paid out
+  Its pack knows three sizes and cannot read the miner's file. The claim still gets its place in line
+  miner-1   unread: the pack cannot read this move yet, kept until the pack changes
+  weights   nobody is paid, the share is burned
+
+ROUND 2  The team lets its pack read any frame. A copycat commits a tweaked version first
+  miner-1   settled from round-1: paid 1,561 alpha for: a flaw without a known fix
+  copycat   G 2.97  pending: recorded, waits for the fix
+  weights   all to miner-1, for 11 tempos (13 hours)
+
+ROUND 3  BitMind's own fix arrives. The miner tries its plan again
+  miner-1   G 1.16  rejected: no real gain: lower bound below 1.2
+  weights   nobody is paid, the share is burned
+
+  1,774 alpha stays on offer for the rest of the 90 days, to anyone who breaks the fixed rule.
+  Everybody can see that on chain. A team's own scan cannot show it
+
+ROUND 4  Another rule, and a claim that looks great on paper: three REAX identities share one GPU
+  on paper G 2.70, if you forget that REAX measures each identity's speed
+  claimant  G 0.90  rejected: no real gain: lower bound below 1.2
+  weights   nobody is paid, the share is burned
+
+Every world, decision and weight is saved in runs/demo-1/
+$ 
+bash-5.2$ python -m loophole.testnet --dev --endpoint ws://127.0.0.1:9948 verify; exit
+
+cycle 0, blocks 0 to 300
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+
+cycle 1, blocks 360 to 660
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+  weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
+
+cycle 2, blocks 720 to 1020
+bitmind-2  pack 673be38b354a  seed block 960
+  5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ  unread: the pack cannot read this move yet, kept until the pack changes
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+  weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: sent nothing
+
+cycle 3, blocks 1080 to 1380
+bitmind-3  pack 7c42fc070a18  seed block 1320
+  5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ  settled  29.899 alpha
+  5DXVrsqAn8g7uNVcKpbfwHNBHyqTtS3X4uKqKoqijB9Hwp8r  pending: recorded, waits for the fix
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+  weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
+
+cycle 4, blocks 1440 to 1740
+bitmind-4  pack d80857a0b122  seed block 1680
+loophole-4  pack 190756527fa4  seed block 1680
+  5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  rejected: no real gain: lower bound below 1.2
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+  weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
+
+cycle 5, blocks 1800 to 2100
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+  weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
+
+cycle 6, blocks 2160 to 2460
+taoshi-5  pack 0309d1fe79b3  seed block 2040
+  5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs  accepted: first verified finding  24.645 alpha
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+  weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
+
+cycle 7, blocks 2520 to 2820
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+  weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
+
+cycle 8, blocks 2880 to 3180
+  weights of 5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C: same
+  weights of 5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv: same
+
+9 cycles on subnet 2. 5 listing burns took 188.023 alpha, and miners were paid 54.545.
+exit

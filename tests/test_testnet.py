@@ -191,8 +191,7 @@ class Base(unittest.TestCase):
     def setup(self, netuid=None):
         args = SimpleNamespace(max_cost=3, max_burn=TAO // 50, record=self.root / "testnet.json", embargo=20,
                                team_key=self.root / "team-key.json", accept=lambda record: None,
-                               listed={name: (PRIVATE_RULE if name == PRIVATE else RULE, letter * 64)
-                                       for name, letter in zip(VERSIONS, "abcd")})
+                               listed={name: (testnet.RULES.get(name, RULE), letter * 64) for name, letter in zip(VERSIONS, "abcde")})
         chain = TestChain(self.node, netuid, self.root, since=netuid and 1)
         return Setup(chain, args, WALLETS)
 
@@ -238,7 +237,7 @@ class Refusing(unittest.TestCase):
                 patch.object(testnet, "dev_wallet", lambda *_: WALLETS[TEAM]), \
                 patch.object(testnet, "refusal", lambda *_: None), redirect_stdout(io.StringIO()) as self.output, \
                 patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a"), Version(None, "b"), Version(None, "c", since)],
-                                                         "taoshi": [Version(None, "d")]}):
+                                                         "loophole": [Version(None, "e")], "taoshi": [Version(None, "d")]}):
             main(["--dev", "--record", str(record), *command])
         return node
 
@@ -255,6 +254,25 @@ class Refusing(unittest.TestCase):
         self.assertEqual([burn.tao for burn in node.burns], [2 * TAO, testnet.RENAME])
         self.with_packs(["a", "b"], ["plan"], burns=[first])
         self.assertRegex(self.output.getvalue(), "first_draft.*done")
+
+    def test_the_owner_lists_our_own_rule_and_the_example_team_lists_the_others(self):
+        folder = Path(f"test-{uuid4().hex}")
+        self.addCleanup(shutil.rmtree, folder)
+        folder.mkdir()
+        record = folder / "testnet.json"
+        record.write_text(json.dumps({"genesis": TESTNET, "netuid": 6, "since": 1}), encoding="utf-8")
+
+        def wallet(coldkey, _):
+            address = account(coldkey.rpartition("/")[2])
+            return SimpleNamespace(coldkey=address, coldkeypub=address)
+
+        for pack, rule, payer in ((testnet.OWN, testnet.OWN_RULE, "loophole-owner"), ("first_draft", RULE, TEAM)):
+            with self.subTest(pack), patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder)), \
+                    patch.object(testnet, "dev_wallet", wallet), patch.object(testnet, "refusal", lambda *_: None), \
+                    redirect_stdout(io.StringIO()):
+                node = Node()
+                main(["--dev", "--record", str(record), "list", pack])
+                self.assertEqual([(burn.lister, burn.rule) for burn in node.burns], [(payer, rule)])
 
     def test_a_listing_cannot_open_with_a_pack_that_validators_do_not_use_yet(self):
         """It would pay for nothing until then. The node is at block 1000, so a burn counts from cycle 3."""
@@ -283,10 +301,10 @@ class Refusing(unittest.TestCase):
 
 class Apart(unittest.TestCase):
     def test_no_pack_of_another_team_is_loaded_next_to_the_key(self):
-        """Not even one in targets/. Our own three are in this repository and make the example packs."""
+        """Not even one in targets/. Four of ours are, because the packs of our own subnet are made from them."""
         said = subprocess.run([sys.executable, "-c", "import loophole.testnet, sys\nprint(*sorted(name for name in sys.modules "
                                "if name.startswith('targets.') and name.endswith('.pack')))"], capture_output=True, text=True)
-        self.assertEqual(said.stdout.split(), ["targets.bitmind_sn34.pack", "targets.reax_s1.pack", "targets.taoshi_sn8.pack"],
+        self.assertEqual(said.stdout.split(), [f"targets.{name}.pack" for name in ("bitmind_sn34", "loophole_payout", "reax_s1", "taoshi_sn8")],
                          said.stderr[-300:])
 
     def test_no_command_runs_them_where_the_kernel_cannot_hold_them(self):
@@ -395,7 +413,7 @@ class SettingUp(Base):
                 ("SetSubnetIdentity", "validator-1"), ("AddStake", "validator-1"), ("Transfer", "loophole-validator"),
                 ("Transfer", "loophole-miners"), ("Transfer", "loophole-team"), ("BurnedRegister", "validator-2"),
                 ("BurnedRegister", "finder-1"), ("BurnedRegister", "finder-2"), ("BurnedRegister", "copycat"),
-                ("AddStake", "validator-2"), ("list_rule", "a" * 64), ("list_rule", "d" * 64)]
+                ("AddStake", "validator-2"), ("list_rule", "a" * 64), ("list_rule", "e" * 64), ("list_rule", "d" * 64)]
 
     def test_up_does_everything_once_and_then_nothing(self):
         first = self.setup()
@@ -519,16 +537,16 @@ class SettingUp(Base):
         first = self.setup()
         with patch.object(TestChain, "read_events", lambda *_: None), self.assertRaisesRegex(SystemExit, "does not show"):
             up(first.chain, first)
-        self.assertEqual(self.node.calls, self.EXPECTED[:-1])
+        self.assertEqual(self.node.calls, self.EXPECTED[:-2])
 
     def test_a_rule_whose_pack_changed_is_named_again(self):
         """Without its record `up` may build another private pack. The listing is still open, so this costs little."""
         first = self.setup()
         up(first.chain, first)
         again = self.setup(6)
-        again.args.listed[PRIVATE] = PRIVATE_RULE, "e" * 64
+        again.args.listed[PRIVATE] = PRIVATE_RULE, "f" * 64
         up(again.chain, again)
-        self.assertEqual(self.node.calls, [*self.EXPECTED, ("list_rule", "e" * 64)])
+        self.assertEqual(self.node.calls, [*self.EXPECTED, ("list_rule", "f" * 64)])
         self.assertEqual(self.node.burns[-1].tao, testnet.RENAME)
 
     def test_an_embargo_has_at_least_one_cycle(self):
@@ -551,13 +569,13 @@ class SettingUp(Base):
         self.assertEqual(self.node.store["Burn", 6], TAO // 100)
 
     def test_the_plan_sends_nothing_and_says_how_much_to_ask_for(self):
-        """1 for the subnet, 1 for each stake, 1.1 for each of two listings, 0.02 for each of four hotkeys, 0.5 to
+        """1 for the subnet, 1 for each stake, 1.1 for each of three listings, 0.02 for each of four hotkeys, 0.5 to
         each wallet for fees."""
         first = self.setup()
         self.assertTrue(plan(first.chain, first))
         self.node.money["loophole-owner"] = 5 * TAO
         self.assertFalse(plan(first.chain, first))
-        self.assertIn("needs 7.28 TAO and has 5", self.output.getvalue())
+        self.assertIn("needs 8.38 TAO and has 5", self.output.getvalue())
         self.assertEqual(self.node.calls, [])
 
     def test_the_team_key_is_made_once_and_its_secret_half_stays_out_of_the_record(self):
@@ -567,7 +585,7 @@ class SettingUp(Base):
         self.assertEqual(new_key(bytes.fromhex(json.loads(secret)["secret"]))[1].hex(), record["team_key"])
         self.assertNotIn(json.loads(secret)["secret"], json.dumps(record))
         self.assertEqual(record["embargo"], 20)
-        self.assertEqual(record["packs"], [letter * 64 for letter in "abcd"])
+        self.assertEqual(record["packs"], [letter * 64 for letter in "abcde"])
         (self.root / "testnet.json").unlink()
         self.setup().adopt(6)
         self.assertEqual(json.loads((self.root / "testnet.json").read_text(encoding="utf-8")), record)
@@ -642,6 +660,7 @@ class Mining(Base):
         self.private, = self.targets["taoshi"]
         self.name(self.targets["bitmind"][0].digest)
         self.name(self.private.digest, rule=PRIVATE_RULE)
+        self.name(self.targets["loophole"][0].digest, rule=testnet.OWN_RULE)
 
     def name(self, digest, rule=RULE, block=500, tao=TAO):
         self.node.burns.append(Burn(block, len(self.node.burns), "team", rule, digest, tao, 10**12, TAO))

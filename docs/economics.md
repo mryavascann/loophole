@@ -46,7 +46,7 @@ A live rule can only be listed by the coldkey that owns that subnet on chain. It
 
 Bittensor pays miners only in newly issued alpha. Loophole's miner emission is therefore the payment rail for listings, not a subsidy. A burn takes alpha out, and a finding puts a smaller amount back.
 
-By default the chain gives [41% to miners, 41% to validators and their stakers, 18% to the owner](https://www.bittensor.com/docs/concepts/emissions). Validators earn by agreeing with the others on who is owed what, and a replay of every claim is how each of them finds out. The owner share pays for building target packs. Weight that no finding earns goes to the owner's UID, where the chain burns it. The same page says that burning miner emission does not lower a subnet's share of network emission.
+By default the chain gives [41% to miners, 41% to validators and their stakers, 18% to the owner](https://www.bittensor.com/docs/concepts/emissions). Validators earn by agreeing with the others on who is owed what, and a replay of every claim is how each of them finds out. The owner share pays for building target packs, and for one listing that never ends: [our own payout rule](../targets/loophole_payout/SOURCE.md). The smallest listing burns 3,637 alpha, as much as that share brings in 2.8 days (at most 1,296 alpha a day), and it stays open for 90. So whoever finds a way to be paid without finding a flaw can sell it to us. Weight that no finding earns goes to the owner's UID, where the chain burns it. The same page says that burning miner emission does not lower a subnet's share of network emission.
 
 **From fees to demand for alpha.** Every listing is a purchase on the open pool followed by a burn. If one in four newly registered teams listed at the minimum (our assumption), that is about 4 listings a month. They would burn 11% of the alpha that validators and the owner receive in the same month. Matching all of it would take about 35 minimum listings a month. So the plan has two steps: launches first, then rule changes on live subnets, which come back: [11 of the 24 teams](closed-holes.md) that closed a hole in the last 12 months did it more than once.
 
@@ -69,7 +69,7 @@ If a search costs 1 TAO, the 30% row supports fewer than 2 miners at the minimum
 
 **Why not pay the closest attempts?** A miner that submits ordinary work scores G = 1.0 without searching. Any reward for "closest" pays that miner, and pays it again for every extra hotkey. We also looked at paying for better scores on old, already fixed rules. Our own search on the Taoshi rule stops improving after about 300 tries ([table](../targets/taoshi_sn8/SOURCE.md)), so that would pay almost nobody for real progress. What keeps miners watching is the open budget: an unfound hole still pays up to 90 days after listing.
 
-**A second finder can wait a long time.** If the team never ships a fix, or closes two flaws with one fix and does not separate them in its pack, the second finder is not paid. The team gets no alpha back for that, because the burn is final. But a miner should know it before it reveals.
+**A second finder may wait forever,** if the team never ships a fix or does not separate two flaws in its pack. [How claims wait](incentive-design.md#claims-that-wait-for-a-fix).
 
 ## Can an owner plant a hole and collect?
 

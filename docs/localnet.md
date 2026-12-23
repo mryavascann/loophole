@@ -51,7 +51,7 @@ It takes the node from the image that subtensor's own workflow
 moved to on 22 December 2026, pinned by digest and with the same features as above.
 `scripts/localnet/fetch_node.sh` unpacks the binary and checks the commit written in it, and `start_node.sh`
 starts the four authorities. With Docker it also replaces `build_node.sh` on your own machine, and it names the
-image for `v601`. All seven passed in [this run](https://github.com/mryavascann/loophole/actions/runs/51388024377) on 23 December 2026: the six in under four minutes each, the rehearsal in 18.
+image for `v601`. All seven passed in [this run](https://github.com/mryavascann/loophole/actions/runs/51396456437) on 23 December 2026: the six in under four minutes each, the rehearsal in 18.
 
 ## What one run does
 

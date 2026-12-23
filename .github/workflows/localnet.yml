@@ -70,6 +70,14 @@ jobs:
           fi
       - name: Run ${{ matrix.case }}
         run: ~/loophole-chain/venv/bin/python ${{ matrix.run }} --json "runs/ci/$CASE.json" 2>&1 | tee "runs/ci/$CASE.txt"
+      - name: Record the check that anybody can run, for the video
+        if: matrix.case == 'testnet-rehearsal'
+        run: |
+          cp runs/rehearsal/testnet.json testnet.json
+          # The shell has to be at its prompt first, or the terminal shows the command twice.
+          (sleep 3; echo 'python -m loophole.testnet --dev --endpoint ws://127.0.0.1:9948 verify; exit') |
+            PATH="$HOME/loophole-chain/venv/bin:$PATH" PS1='$ ' script -q -e -O "runs/ci/$CASE-verify.tty" -T "runs/ci/$CASE-verify.time" \
+              -c 'stty cols 112 rows 20; exec bash --norc --noprofile -i'
       - name: Stop the node
         if: always()
         run: bash scripts/localnet/stop_node.sh

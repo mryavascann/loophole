@@ -123,7 +123,7 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 ### Limits of this rule
 
 - **A broad strategy takes every flaw it shows.** If square video for everything arrives first, it is paid for both flaws, because it still earns 1.98 after the square fix. A later 480p finder then gets nothing. The flaw was already on the table, but that miner did find it alone.
-- **A gain that no single flaw explains takes one flaw.** Two flaws worth 1.15 each can reach 1.2 together. The first such plan holds the one it earns most from, and the other can still be sold. Once one of the flaws is paid, a plan that needs it to reach 1.2 is refused, or the same flaws could be sold again as a mix. It is the same whether the fixes were known before the plan or came later, so knowing more flaws never lowers a payment.
+- **A gain that no single flaw explains takes one flaw.** Two flaws worth 1.15 each can reach 1.2 together. The first such plan holds the one it earns most from, and the other can still be sold. The same goes for a plan that was paid for both, if a later pack measures less and neither reaches 1.2 alone any more. Once one of the flaws is paid, a plan that needs it to reach 1.2 is refused, or the same flaws could be sold again as a mix. It is the same whether the fixes were known before the plan or came later, so knowing more flaws never lowers a payment.
 - **It depends on the list.** The target's owner decides what counts as one flaw. If only one combined fix is registered, everything it closes is one finding, and the claims that waited for it get nothing more. If the pack separates the flaws later, they are judged again. If one flaw is listed twice, with two fixes that each close it, its finder is refused.
 - **Results near 1.2 depend on the block.** The same plan can show a second flaw on one block and miss it on the next. A copy of a paid plan still earns nothing, because a claim must earn more from the flaw than every paid strategy does on the same block.
 
@@ -152,6 +152,7 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Copy a move the pack cannot read yet, and commit first once it can | Unread files are settled first, in their old order | self-audit |
 | Reserve a place with vague files before anybody knows the move | A file is judged as it was sent, and one the pack never reads earns nothing. Only the team that writes the pack could [give it a meaning](#moves-the-pack-cannot-read-yet) | self-audit |
 | Name hashes that stand for no pack, to hold up everybody's claims | Only an open listing can, for a day per hash, and the claim is paid afterwards | first-on-chain tests |
+| Fill the window with commitments | [On a public chain](testnet.md#one-cycle) the block number opens and closes it, and the chain keeps one commitment per registered hotkey. So spam costs registrations | the chain |
 | Fill the ledger with unread files | One per hotkey and target, so each costs a registration. Junk that is not a JSON object is not kept | open-move tests |
 | Send a slightly better copy of a waiting claim | The score does not decide, the commit order does | waiting-claim tests |
 | Resubmit a borderline plan until a lucky block shows a second flaw | The paid original is replayed on the same block and must be beaten | root-cause tests |
@@ -184,12 +185,3 @@ Every validator derives the same worlds from the same block, and each report nam
 So a minority cannot redirect rewards, and lying costs it income but not its stake. Against a majority the protection is visibility: commitments, reveals and the seed are public, so anyone can rerun the round and point to the wrong row.
 
 **When a validator is lazy.** It can copy another validator's row and skip the replays. Every honest row is the same, so the copy still pays miners what they are owed, and only a second check is lost. Bittensor can hide rows for a while against this, and our rounds [work with it](localnet.md#three-validators-one-of-them-dishonest). We leave it off: a row changes only when a finding is paid or a debt is settled, so a late copy would mostly be right too, and anybody can compute the right one from public data.
-
-## Four questions this design had to answer
-
-All four are decided and in the code, with burns that are real on our local node.
-
-- **Planted holes.** Decided: a listing burns alpha and at most 80% of it can ever be paid out, so an owner who plants a hole and wins everything still loses. This fails if payouts reach 100% of the burn or somebody else pays the fee. [Numbers and limits](economics.md#can-an-owner-plant-a-hole-and-collect).
-- **Slot spam.** Decided: [on a public chain](testnet.md#one-cycle) the block number opens and closes the window, and the chain keeps one commitment per registered hotkey. So nobody can fill it, and spam costs registrations.
-- **Disclosure.** Decided: on a live rule [the team reads a finding first](#live-rules-the-team-reads-first), and everybody else when the embargo ends.
-- **Keeping miners when nothing is found.** Decided: nobody is paid for a close attempt, because ordinary work would collect it. Searching needs no registration, and an unfound hole keeps its reward for 90 days. [What a miner earns](economics.md#what-a-miner-earns).

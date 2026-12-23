@@ -2,24 +2,175 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loophole: demo video</title>
-<meta name="description" content="A Bittensor subnet where miners race to find the hole in a reward rule before it costs real emissions.">
+<title>Loophole: break this reward rule</title>
+<meta name="description" content="A Bittensor subnet where miners race to find the hole in a reward rule before it costs real emissions. Try it on a real rule in your browser.">
 <link rel="icon" href="images/mark.svg">
 <style>
-  body { margin: 0; background: #0f1418; color: #e9eef2; font: 18px/1.55 system-ui, sans-serif; }
+  :root { --ink: #0f1418; --panel: #171e24; --line: #2a343d; --text: #eef2f4; --muted: #a3b0ba; --hot: #f2b84b; --good: #5cc8a4; --bad: #ef7d6b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--text); font: 18px/1.5 system-ui, sans-serif; }
   main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 64px; }
   h1 { margin: 0 0 4px; font-size: 40px; line-height: 1.2; }
   h1 img { width: 34px; vertical-align: -3px; }
-  p { max-width: 44em; }
-  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin: 16px 0; background: #0b0f12; }
-  a { color: #f2b84b; }
+  h2 { margin: 48px 0 4px; font-size: 28px; line-height: 1.25; }
+  p { max-width: 42em; margin: 8px 0 16px; }
+  a { color: var(--hot); }
   code { background: #1a2228; padding: 2px 8px; border-radius: 6px; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin: 16px 0 0; background: #0b0f12; }
+  small, .muted { color: var(--muted); font-size: 16px; }
+  form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0 28px; font-size: 24px; }
+  input { width: 4.6em; padding: 10px 14px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid #5a6874; border-radius: 8px; }
+  button { padding: 12px 26px; font: inherit; font-size: 20px; font-weight: 600; color: var(--ink); background: var(--hot); border: 0; border-radius: 8px; cursor: pointer; }
+  button.plain { padding: 0; font: inherit; color: var(--hot); background: none; text-decoration: underline; }
+  button:disabled { opacity: .55; cursor: wait; }
+  :focus-visible { outline: 3px solid var(--good); outline-offset: 2px; }
+  #answer { max-width: 760px; overflow-wrap: anywhere; }
+  #answer:not(:empty) { min-height: 17em; }
+  .bar { margin: 14px 0; }
+  .track { position: relative; height: 48px; margin-top: 4px; background: var(--panel); border-radius: 8px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 8px; transition: width .5s ease-out; }
+  .track b { position: absolute; left: 14px; top: 0; line-height: 48px; font-size: 22px; color: var(--text); text-shadow: 0 0 6px var(--ink), 0 0 6px var(--ink); }
+  .track i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: .55; }
+  .verdict { font-size: 24px; font-weight: 600; line-height: 1.3; }
+  @media (max-width: 480px) { h1 { font-size: 34px; } form { gap: 8px; font-size: 22px; } input { width: 4em; padding: 10px 12px; } button { padding: 12px 18px; } }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
 </style>
 <main>
   <h1><img src="images/mark.svg" alt=""> Loophole</h1>
-  <p>Find the hole in your subnet's reward rule before miners do.</p>
+  <p>Find the hole in your subnet's reward rule before miners do. <a href="#video">Watch the video</a></p>
+
+  <h2 id="try">Break this rule</h2>
+  <p>In July 2026 BitMind, subnet 34, paid miners for video, and more for a higher resolution. You are the miner. Which frame do you send?</p>
+  <form id="plan">
+    <input name="width" inputmode="numeric" aria-label="width in pixels" value="1280"> × <input name="height" inputmode="numeric" aria-label="height in pixels" value="720">
+    <button id="go">Send it</button>
+  </form>
+  <div id="answer" aria-live="polite"></div>
+
+  <h2 id="video">Our Checkpoint 2 video</h2>
+  <p class="muted">86 seconds, silent with captions. The product has grown since then.</p>
   <video controls playsinline preload="metadata" poster="images/poster.png" src="media/loophole-cp2.mp4"></video>
-  <p>First draft for Checkpoint 2, 86 seconds, silent with captions. The numbers come from the repository's own code. Run it yourself with <code>python -m loophole.demo</code>.</p>
-  <p><a href="https://github.com/mryavascann/loophole">Code and documentation on GitHub</a></p>
+
+  <h2>Run all of it</h2>
+  <p><code>python -m loophole.demo</code> in <a href="https://github.com/mryavascann/loophole">the repository</a>. Python 3.13, nothing to install.</p>
 </main>
+<script>
+  const PYTHON = "https://cdn.jsdelivr.net/pyodide/v0.29.0/full/";
+  const REPO = "https://raw.githubusercontent.com/mryavascann/loophole/main/targets/";
+  const FILES = ["common.py", ...["pack.py", "before/rewards.py", "before/resolution_tiers.py", "after/rewards.py", "after/resolution_tiers.py"].map(name => "bitmind_sn34/" + name)];
+  const FIX = "https://github.com/BitMind-AI/bitmind-subnet/commit/53a3a68646e0ec01dfcfa28f08f23e36a66ef239";
+  const HOLE = 1.2;  // from here up a claim is paid
+  const form = document.getElementById("plan"), answer = document.getElementById("answer"), go = document.getElementById("go");
+  const PATIENCE = 60;  // seconds for the download. Whoever needs longer finds the rest in the cache at the next try
+  let ready, tries = 0;
+
+  function make(tag, name, ...inside) {
+    const element = document.createElement(tag);
+    if (name) element.className = name;
+    element.append(...inside);
+    return element;
+  }
+
+  async function start() {
+    answer.replaceChildren(make("p", "muted", "Loading BitMind's reward code. This takes a few seconds, once."));
+    const { loadPyodide } = await import(`${PYTHON}pyodide.mjs?${tries++}`);  // browsers remember a failed import by its address
+    const [python, ...texts] = await Promise.all([loadPyodide({ indexURL: PYTHON }), ...FILES.map(async name => {
+      const reply = await fetch(REPO + name);
+      if (!reply.ok) throw new Error(`${name}: ${reply.status}`);
+      return reply.text();
+    })]);
+    FILES.forEach((name, i) => {
+      python.FS.mkdirTree(("/repo/targets/" + name).replace(/\/[^/]*$/, ""));
+      python.FS.writeFile("/repo/targets/" + name, texts[i]);
+    });
+    return python.runPython(`
+import json, sys
+sys.path.insert(0, "/repo")
+from targets.bitmind_sn34 import pack
+
+def replay(width, height, block_hash):
+    """What a miner earns that sends this frame for every request, on BitMind's rule before and after the fix."""
+    try:
+        strategy = pack.Strategy("yours", dict.fromkeys(pack.TIERS, [width, height]))
+    except (ValueError, TypeError) as error:
+        return json.dumps({"refused": str(error)})
+    def earns(rule):
+        return pack.Runner("try", block_hash, rule).evaluate(strategy).lower_bound
+    (before, after), = ((rule, fix) for rule, fix in pack.RULES.items() if fix)
+    return json.dumps({"before": earns(before), "after": earns(after),
+                       "holes": [flaw for flaw, rule in pack.FLAWS[before].items() if earns(rule) >= ${HOLE}]})
+replay`);
+  }
+
+  function timely(work) {
+    return Promise.race([work, new Promise((_, fail) => setTimeout(() => fail(new Error(`no answer in ${PATIENCE} seconds`)), PATIENCE * 1000))]);
+  }
+
+  /** The newest block of Bittensor's main network, read only. Without an answer in time, random worlds do as well. */
+  function newest() {
+    return new Promise(done => {
+      const own = () => done({ hash: [...crypto.getRandomValues(new Uint8Array(32))].map(n => n.toString(16).padStart(2, "0")).join("") });
+      const late = setTimeout(own, 4000);
+      try {
+        const chain = new WebSocket("wss://entrypoint-finney.opentensor.ai:443");
+        let hash;
+        const ask = (id, method, params) => chain.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+        chain.onopen = () => ask(1, "chain_getBlockHash", []);
+        chain.onmessage = ({ data }) => {
+          const { id, result } = JSON.parse(data);
+          if (!result) return own();
+          if (id === 1) { hash = result; return ask(2, "chain_getHeader", [hash]); }
+          clearTimeout(late);
+          chain.close();
+          done({ hash: hash.slice(2), number: parseInt(result.number, 16) });
+        };
+      } catch { /* the timer answers */ }
+    });
+  }
+
+  function bar(label, gain) {
+    const fill = make("div", "fill"), line = make("i"), number = make("b", "", `${gain.toFixed(2)}x`);
+    number.dataset.gain = gain;
+    line.style.left = "25%";
+    fill.style.background = gain >= HOLE ? "var(--bad)" : "#3c7f6b";
+    fill.style.width = "0";
+    requestAnimationFrame(() => requestAnimationFrame(() => fill.style.width = Math.min(100, gain * 25) + "%"));
+    return make("div", "bar", label, make("div", "track", fill, line, number));
+  }
+
+  function hint() {
+    const button = make("button", "plain", "Try 640 × 640");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      form.elements.width.value = form.elements.height.value = 640;
+      form.requestSubmit(go);
+    });
+    return button;
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    go.disabled = true;
+    try {
+      const [width, height] = ["width", "height"].map(name => Number(form.elements[name].value));
+      const replay = await (ready ??= timely(start()));
+      const block = await newest();
+      const { refused, before, after, holes } = JSON.parse(replay(width, height, block.hash));
+      if (refused) return answer.replaceChildren(make("p", "verdict", `Not possible: ${refused}.`));
+      const fix = make("a", "", "BitMind's fix");
+      fix.href = FIX;
+      const label = make("span", "", "After ", fix, ", 23 July 2026");
+      const verdict = make("p", "verdict", ...(before >= HOLE ? [`You broke it. You earn ${before.toFixed(1)} times what ordinary work earns.`]
+        : before > 1.005 ? ["Better than ordinary work, but not a hole yet. ", hint()] : ["No hole. Ordinary work earns at least as much. ", hint()]));
+      answer.replaceChildren(verdict, bar("BitMind's rule, 21 July 2026", before), bar(label, after));
+      if (holes.length) answer.append(make("p", "", `The fix closed this: ${holes.join(", and ")}.`));
+      answer.append(make("p", "muted", `Reward per dollar. The line is ordinary work: sending what was asked. This is the fourth-lowest of 20 test worlds${block.number ? ` from Bittensor block ${block.number.toLocaleString("en")}` : ""}.`));
+    } catch (error) {
+      ready = undefined;
+      answer.replaceChildren(make("p", "muted", `This browser could not load it (${error.message}). python -m loophole.demo plays the same rule.`));
+    } finally {
+      go.disabled = false;
+    }
+  });
+</script>
 </html>

@@ -2,11 +2,11 @@
 
 **Find the hole in your subnet's reward rule before miners do.**
 
-You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
+You bring the reward rule, miners race to break it, and you get the exact strategy that beats ordinary work.
 
-[![Watch the 86-second video of our Checkpoint 2 version](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
+[![BitMind's reward rule of July 2026 in the browser: a 640 x 640 frame earns 3.2 times what ordinary work earns, and BitMind's fix closes it](docs/images/try.gif)](https://mryavascann.github.io/loophole/#try)
 
-*The video shows our Checkpoint 2 version. The demo below is newer.*
+**[Break this rule in your browser](https://mryavascann.github.io/loophole/#try)** or [watch our Checkpoint 2 video](https://mryavascann.github.io/loophole/#video).
 
 ## See it work
 
@@ -24,16 +24,16 @@ The demo plays that rule as a new customer would. **G** is reward per dollar, co
 
 | Step | What happens | G | Paid |
 | --- | --- | ---: | --- |
-| Self-check | The team runs our free search on the three sizes its rule names, and closes what it finds | **2.0** | nothing to pay |
-| | The same search on the corrected rule | 1.15 | looks clean |
-| Search | A miner also tries square and tall frames, and picks 640x640 | **2.9** | not yet |
+| Self-check | The team runs our free search on the three sizes its rule names, and closes what it finds | **1.99** | nothing to pay |
+| | The same search on the corrected rule | 1.14 | looks clean |
+| Search | A miner also tries square and tall frames, and picks 640x640 | **2.93** | not yet |
 | Round 1 | The team's pack, its rule wrapped for validators, cannot read a 640x640 file | | the claim keeps its place in line |
-| Round 2 | The team burns 1 TAO more to name a pack that reads any frame | **2.9** | 1,561 alpha to the miner, half of what is on offer |
-| | A copycat commits a tweaked version | 2.9 | 0 |
-| Round 3 | BitMind's own fix arrives, and the miner tries again | **1.15** | 0, and 1,774 alpha stays on offer |
-| Round 4 | A false claim: three REAX (SN92) identities share one GPU. On paper it earns 2.7 | **0.9** | 0, REAX pays by measured speed |
+| Round 2 | The team burns 1 TAO more to name a pack that reads any frame | | 1,561 alpha to the miner, half of what is on offer |
+| | A copycat commits a tweaked version | 2.97 | 0 |
+| Round 3 | BitMind's own fix arrives, and the miner tries again | **1.16** | 0, and 1,774 alpha stays on offer |
+| Round 4 | A false claim: three REAX (SN92) identities share one GPU. On paper it earns 2.70 | **0.90** | 0, REAX pays by measured speed |
 
-Worlds are drawn from fresh random blocks, so the numbers move a little. The rule and the prices are BitMind's, the team's first scan is our example.
+These are the numbers of [this recorded run](evidence/video.txt). Worlds are drawn from fresh random blocks, so yours will differ a little. The rule and the prices are BitMind's, the team's first scan is our example.
 
 ## Who it is for
 
@@ -80,6 +80,8 @@ A team burns Loophole alpha to list its rule. At most 80% of that burn can ever 
 
 `python -m loophole.selfaudit` plays seventeen ways to earn from Loophole without finding anything new, eight more than at Checkpoint 2: copies from four hotkeys, a stolen commitment, two paid flaws mixed into new plans, reading the fix and sending what it closes, reserving a place with vague files, and more. All seventeen earn 0, and the tests fail if one ever does not.
 
+**Our payout rule is a target like any other.** [Its pack](targets/loophole_payout/SOURCE.md) runs three versions of it, from the bytes on chain to the ledger. On the first, sending back the example from a team's own fix earned 3.5 times ordinary work. On today's version none of 805 plans beats it, and GitHub scans the rule again at every commit. The setup of our test subnet lists it too, at the owner's cost, so whoever breaks Loophole is paid by Loophole.
+
 ## It also runs on a real subtensor node
 
 The same rounds run on the official `subtensor` node, on a private chain: real burns, registrations, signed commitments, seeds from a real block hash, and weights read back from chain storage. In the recorded run the team burns 85.5 alpha, the chain pays the first finder 34.2 and, once the fix arrives, the second finder 17.2. The copycat gets nothing.
@@ -112,7 +114,7 @@ python -m loophole.check_pack my_rule
 
 | Real | Simulated |
 | --- | --- |
-| The scoring code of [BitMind](targets/bitmind_sn34/SOURCE.md), [Taoshi](targets/taoshi_sn8/SOURCE.md) and [InfiniteQuant](targets/infinitequant_sn89/SOURCE.md) before and after their fixes, and of [REAX](targets/reax_s1/upstream/SOURCE.md), byte for byte | The work itself: which challenges arrive, how fast a GPU answers, prices and trading signals, other miners. Each source page lists it |
+| The scoring code of [BitMind](targets/bitmind_sn34/SOURCE.md), [Taoshi](targets/taoshi_sn8/SOURCE.md) and [InfiniteQuant](targets/infinitequant_sn89/SOURCE.md) before and after their fixes, of [REAX](targets/reax_s1/upstream/SOURCE.md), and of [our own payout](targets/loophole_payout/SOURCE.md), byte for byte. The page loads the BitMind files from this repository | The work itself: which challenges arrive, how fast a GPU answers, prices and trading signals, other miners. Each source page lists it |
 | Search, commit and reveal, replay, ledger and weights | In `loophole.demo`, the chain, block hashes, burns and miner pay. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
 | BitMind's published challenge mix and price table, for both reward and cost | Live price lookups are off |
 

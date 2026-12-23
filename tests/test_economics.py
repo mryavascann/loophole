@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from loophole import economics as e
-from loophole.budget import ALPHA, LIFE, OWNER, Listing, weights
+from loophole.budget import ALPHA, LIFE, OWNER, TAO, Listing, weights
 from loophole.chain import Chain
 from loophole.economics import minimum_fee
 from loophole.selfaudit import FINDING, OTHER_FLAW, RULE, plan, play, same
@@ -65,6 +65,11 @@ class PlantedHoles(unittest.TestCase):
         self.assertGreater(back / fee, 0.8)
         self.assertLess(e.planter_profit(fee, own_share=back / fee + 0.001), 0)
         self.assertGreater(e.planter_profit(fee, own_share=back / fee - 0.001), 0)
+
+    def test_the_owner_share_pays_for_a_listing_of_our_own_rule(self):
+        burned, a_day = e.Pool().buy(minimum_fee(286 * TAO) / TAO), e.BLOCKS_PER_DAY * .18
+        self.assertIn(f"{burned:,.0f} alpha, as much as that share brings in {burned / a_day:.1f} days (at most {a_day:,.0f} alpha a day)", DOC)
+        self.assertLess(burned / a_day, LIFE / e.BLOCKS_PER_DAY / 30)
 
     def test_a_listing_never_pays_more_than_four_fifths_of_its_burn(self):
         rng = Random(1)

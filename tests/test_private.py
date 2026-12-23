@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from loophole.chain import FIELD, MAX_SEALED, Chain, commitment
 from loophole.demo import ANY_FRAME, FIRST_DRAFT, WITH_FIX
-from loophole.live import Cycle, Validator, accept, audit, in_force, naming, story
+from loophole.live import OWN_RULE, Cycle, Validator, accept, audit, in_force, naming, story
 from loophole.packs import no_fix, variant
 from loophole.subtensor_chain import SubtensorChain
 from loophole.validator import read_ledger
@@ -108,6 +108,7 @@ class Private(Live):
         packs = dict(zip(("first_draft", "any_frame", "with_fix"), (version.pack for version in self.targets["bitmind"])))
         self.list(Cycle(1).opens - 20, packs["first_draft"])
         self.list(Cycle(1).opens - 10, self.targets["taoshi"][0].pack, rule=TRIM_RULE)
+        self.list(Cycle(1).opens - 5, self.targets["loophole"][0].pack, rule=OWN_RULE)
         for number, (key, rule, file, _) in enumerate(script.SENT):
             history = PrivateHistory if rule == TRIM_RULE else History
             history.play(self.history, key, Cycle(1 + number), Path(f"strategies/{file}.json").read_bytes(), rule)
