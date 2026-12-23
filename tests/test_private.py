@@ -22,13 +22,13 @@ from tests.test_live import COPY, FEE, RULE, SALT, SQUARE, History, Live, Stored
 
 try:
     from loophole.private import Lock, envelope, new_key, owner_copy, read_copy, round_at, seal, signature, time_of, unlock
+    SECRET, PUBLIC = new_key()
 except ModuleNotFoundError as error:
     if error.name != "nacl":
         raise
     raise unittest.SkipTest("needs PyNaCl") from error
 
 EMBARGO, NOTICE = 3, 1
-SECRET, PUBLIC = new_key()
 TRIM, TRIM_RULE = Path("strategies/fee_trim.json").read_bytes(), "taoshi_before_fix"
 
 
@@ -466,12 +466,14 @@ class Beacon(unittest.TestCase):
         inner = bytes(core.inner_ciphertext(past))
         self.assertEqual(envelope(inner, 1000), past)
         self.assertEqual(unlock(Lock(b"", inner, 1000)), SALT + SQUARE)
-        self.assertIsNone(unlock(Lock(b"", inner[:-1] + b"x", 1000)))
         self.assertIsNone(unlock(Lock(b"", b"x" * 200, 1000)))
-        # A length inside it that no machine has the memory for must not end the process.
-        for at in range(len(inner) - 8):
-            with self.subTest(at=at):
-                self.assertIsNone(unlock(Lock(b"", inner[:at] + b"\xff" * 7 + b"\x7f" + inner[at + 8:], 1000)))
+        # Its last 8 bytes only name the cipher, and the library does not look at them. Whatever else is changed
+        # opens nothing. A length that no machine has the memory for must not end the process.
+        for at in range(len(inner)):
+            for changed in (bytes([inner[at] ^ 1]), b"\xff" * 7 + b"\x7f"):
+                broken = (inner[:at] + changed + inner[at + len(changed):])[:len(inner)]
+                with self.subTest(at=at - len(inner), changed=changed):
+                    self.assertEqual(unlock(Lock(b"", broken, 1000)), SALT + SQUARE if at >= len(inner) - 8 else None)
 
 
 class Copies(unittest.TestCase):

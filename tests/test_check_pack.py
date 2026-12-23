@@ -128,6 +128,10 @@ class CheckPackTests(unittest.TestCase):
 
     def test_a_private_pack_that_does_not_say_whose_rule_it_is_is_pointed_out(self):
         """Anybody could list a live rule of others with a key of their own, and be the only one to read what comes in."""
+        try:
+            import nacl.public  # noqa: F401
+        except ModuleNotFoundError:
+            self.skipTest("needs PyNaCl")
         for subnet, noted in (("", True), ("SUBNET = 34\n", False)):
             with self.subTest(subnet=subnet):
                 lines = check(self.broken("private" + "_named" * (not noted), [

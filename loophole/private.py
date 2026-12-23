@@ -9,6 +9,8 @@ file itself, so whoever has opened the second copy can make the first again and 
 A miner that sent its team anything else is not paid.
 
     python -m loophole.private my-key.json     make a team's key, or show the public half of the one in this file
+
+It needs `pip install pynacl`, imported only where it is used, because open rules do without.
 """
 
 from dataclasses import dataclass
@@ -18,15 +20,12 @@ import json
 from pathlib import Path
 import sys
 
-from nacl.exceptions import CryptoError
-from nacl.public import Box, PrivateKey, PublicKey
-
 from .chain import FIELD, SALT_BYTES
 from .validator import _save
 
 KEY = 32
 QUICKNET_START, QUICKNET_PERIOD = 1692803367000, 3000  # milliseconds, https://docs.drand.love
-NONCE = bytes(Box.NONCE_SIZE)  # always the same, because a key is used for one message only
+NONCE = bytes(24)  # always the same, because a key is used for one message only
 
 
 @dataclass(frozen=True)
@@ -39,6 +38,7 @@ class Lock:
 
 def new_key(secret=None):
     """(secret, public) for a team, new or from its secret half. The public half goes into its pack as OWNER_KEY."""
+    from nacl.public import PrivateKey
     secret = PrivateKey(secret) if secret else PrivateKey.generate()
     return bytes(secret), bytes(secret.public_key)
 
@@ -55,12 +55,15 @@ def key_file(path):
 
 def owner_copy(owner_key, salt, data):
     """The team's copy. The same file and salt always give the same bytes."""
+    from nacl.public import Box, PrivateKey, PublicKey
     once = PrivateKey(sha256(b"loophole:owner-copy:" + salt + data).digest())
     return bytes(once.public_key) + Box(once, PublicKey(owner_key)).encrypt(salt + data, NONCE).ciphertext
 
 
 def read_copy(secret, copy):
     """(salt, file) for the team, or None if this copy is not for its key."""
+    from nacl.exceptions import CryptoError
+    from nacl.public import Box, PrivateKey, PublicKey
     try:
         opened = Box(PrivateKey(secret), PublicKey(copy[:KEY])).decrypt(copy[KEY:], NONCE)
     except (CryptoError, ValueError, TypeError):
