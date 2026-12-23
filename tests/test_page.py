@@ -133,8 +133,9 @@ class InTheBrowser(unittest.TestCase):
 
     def test_the_button_works_again_after_a_failed_download(self):
         self.chain({"chain_getBlockHash": {"result": f"0x{BLOCK}"}, "chain_getHeader": {"result": {"number": "0x7b"}}})
-        python = "https://cdn.jsdelivr.net/**"
-        for name, fail in (("no connection", lambda route: route.abort()), ("no answer", lambda route: None)):
+        python, held = "https://cdn.jsdelivr.net/**", []
+        self.addCleanup(lambda: [route.abort() for route in held])
+        for name, fail in (("no connection", lambda route: route.abort()), ("no answer", lambda route: held.append(route))):
             with self.subTest(name):
                 self.page.clock.install()
                 self.page.route(python, fail)
