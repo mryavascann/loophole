@@ -39,7 +39,16 @@ python -m loophole.testnet submit found.json --as YOUR_WALLET/YOUR_HOTKEY
 
 There is a second rule, `taoshi_before_fix`, which plays a rule that is live. Add `--rule taoshi_before_fix` for it. Then the command seals your file: [the team reads it first](incentive-design.md#live-rules-the-team-reads-first), everybody else 20 cycles later, and only then it is judged and paid. Here a file can have 432 bytes.
 
-The command commits, waits for the seed block and reveals. If it stops in between, run it again: the salt is on your disk before the digest is on chain. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
+`loophole.search` only tries numbers. To mine with ideas, give the task to a coding agent, or read it yourself:
+
+```console
+python -m loophole.miner taoshi_before_fix
+python -m loophole.miner taoshi_before_fix --try runs/ideas.jsonl --out found.json
+```
+
+The first command says what to read, what a strategy looks like and what counts. The second tests a file of ideas, one strategy per line, and answers each: a finding, below the bar, lucky in one draw only, or why the pack refuses it.
+
+`submit` commits, waits for the seed block and reveals. If it stops in between, run it again: the salt is on your disk before the digest is on chain. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
 
 ## Run a validator
 
