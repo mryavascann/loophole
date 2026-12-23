@@ -53,11 +53,14 @@ def minimum_fee(registration_cost):
     return budget.minimum_fee(round(registration_cost * TAO)) / TAO
 
 
-def first_finding(fee, **pool):
-    """(alpha burned, alpha for the first finder, TAO it sells for)."""
+def first_finding(fee, taken=0, **pool):
+    """(alpha burned, alpha for the first finder, TAO it sells for). `taken` findings were paid before it."""
     pool = Pool(**pool)
     burned = pool.buy(fee)
-    reward = Listing(int(burned * ALPHA), 0).offer(0) / ALPHA
+    listing = Listing(int(burned * ALPHA), 0)
+    for _ in range(taken):
+        listing.pay(0)
+    reward = listing.offer(0) / ALPHA
     return burned, reward, pool.quote(reward)
 
 
@@ -76,15 +79,15 @@ def planter_profit(fee, captured=1.0, payable=PAYABLE[0] / PAYABLE[1], own_share
     return market.quote(holdings + captured * (payable + topup) * burned) - before - own_share * fee
 
 
-def miner_income(rivals, hole=HOLE, search=SEARCH_COST, register=MINER_REGISTRATION, fee=None):
+def miner_income(rivals, hole=HOLE, search=SEARCH_COST, register=MINER_REGISTRATION, fee=None, taken=0):
     """Expected TAO per listing for one of `rivals` equally good miners. A miner searches
     first and registers only when it holds a finding, so an empty search costs no TAO burn."""
-    reward = first_finding(fee or minimum_fee(REGISTRATION))[2]
+    reward = first_finding(fee or minimum_fee(REGISTRATION), taken)[2]
     return hole * (reward / rivals - register) - search
 
 
-def break_even_rivals(hole=HOLE, search=SEARCH_COST, register=MINER_REGISTRATION, fee=None):
-    reward = first_finding(fee or minimum_fee(REGISTRATION))[2]
+def break_even_rivals(hole=HOLE, search=SEARCH_COST, register=MINER_REGISTRATION, fee=None, taken=0):
+    reward = first_finding(fee or minimum_fee(REGISTRATION), taken)[2]
     return hole * reward / (search + hole * register)
 
 

@@ -144,6 +144,17 @@ class MinersAndDisclosure(unittest.TestCase):
                 rivals = e.break_even_rivals(hole, search)
                 self.assertAlmostEqual(e.miner_income(rivals, hole, search), 0)
 
+    def test_a_team_that_takes_the_first_finding_itself_leaves_half_as_much(self):
+        fee = minimum_fee(e.REGISTRATION)
+        burned, first, _ = e.first_finding(fee)
+        _, second, tao = e.first_finding(fee, taken=1)
+        self.assertAlmostEqual(second, first / 2, places=6)
+        self.assertLess(e.break_even_rivals(taken=1), e.break_even_rivals())
+        self.assertIn(f"{-e.planter_profit(fee, 0.5):.2f} TAO instead of {fee:.2f}", DOC)
+        self.assertIn(f"{second:,.0f} alpha, or {tao:.2f} TAO", DOC)
+        self.assertIn("| 30%, and the team takes the first finding itself | " + " | ".join(
+            f"{e.miner_income(rivals, taken=1):+.2f}" for rivals in (3, 5, 10, 20)) + f" | {e.break_even_rivals(taken=1):.0f} equal miners |", DOC)
+
     def test_patience_is_where_waiting_starts_to_pay(self):
         pay = e.MINER_DAY["median"]
         reward = e.first_finding(minimum_fee(e.REGISTRATION))[2]

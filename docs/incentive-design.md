@@ -28,6 +28,7 @@ A validator can list the 729 delivery plans of the BitMind target. It cannot lis
 
 - **First verified finder.** Commit block order decides, across all rules of a target, and inside one block a hash that includes the later seed block. Reveal order does not matter.
 - **One root cause, one reward.** A target lists its known flaws. For each one there is a version of the rule in which all other known flaws are fixed and only that one is open. A strategy shows a flaw if it still scores 1.2 there. Each flaw is paid once, to the first strategy that shows it.
+- **One flaw is paid once, in however many steps a team closes them.** A strategy also shows the flaws that earlier fixes closed. If it still works after such a fix, only what the fix took from it counts. That is close to what it earns with only this flaw open, but not the same number, so for a file within a few hundredths of 1.2 the steps can decide whether it holds the flaw or the next file does. A payment stands, and the flaw it was for is not paid again.
 - **Paid per flaw.** Each flaw takes half of what is left in the listing, so 40% of the burn, then 20%. A strategy that is first to show two flaws is paid for two. Splitting it over two hotkeys, or merging two strategies into one, never changes the total.
 - **No fix yet?** Then nobody can tell two flaws apart. The first verified claim is paid and later ones wait, as described next.
 - **The ledger belongs to the rule, not to one version or one listing.** A plan that still works on the next version is the same open flaw, and nobody is paid for it again.
@@ -144,6 +145,7 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Copy a waiting claim and commit first after the fix | Recorded claims are settled first, in their old order | self-audit |
 | Read the fix in the team's next pack, and send the flaw it closes | The hash of that pack was on chain [before the commitment](#a-fix-goes-on-chain-first-and-is-shown-second) | self-audit, and [its own tests](../tests/test_first_on_chain.py) |
 | Sell a paid plan again on a half-fixed version | It still works there, so it is the same open flaw | self-audit |
+| Send a stronger use of a flaw that somebody was paid for, and wait until the team closes its flaws one at a time | The paid file is judged against every fix, not only against the last one | [random stories](../tests/test_first_on_chain.py) with one to three fixes in any order |
 | Open a listing below the minimum fee and claim from it | It opens nothing | self-audit |
 | Commit first, then open or raise the listing | Only burns in an earlier block than the commitment count | self-audit |
 | List a rule again to be paid for an old flaw | The ledger does not start over with a new listing | self-audit |

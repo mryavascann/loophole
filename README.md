@@ -28,7 +28,7 @@ The demo plays that rule as a new customer would. **G** is reward per dollar, co
 | | The same search on the corrected rule | 1.15 | looks clean |
 | Search | A miner also tries square and tall frames, and picks 640x640 | **2.9** | not yet |
 | Round 1 | The team's pack, its rule wrapped for validators, cannot read a 640x640 file | | the claim keeps its place in line |
-| Round 2 | The team lets its pack read any frame | **2.9** | 1,561 alpha to the miner |
+| Round 2 | The team burns 1 TAO more to name a pack that reads any frame | **2.9** | 1,561 alpha to the miner, half of what is on offer |
 | | A copycat commits a tweaked version | 2.9 | 0 |
 | Round 3 | BitMind's own fix arrives, and the miner tries again | **1.15** | 0, and 1,774 alpha stays on offer |
 | Round 4 | A false claim: three REAX (SN92) identities share one GPU. On paper it earns 2.7 | **0.9** | 0, REAX pays by measured speed |
@@ -49,7 +49,7 @@ Do, it is free and runs on your machine. In the demo it finds a 2.0x hole in sec
 - **A price on every hole that is left.** The rest of the budget stays on offer for 90 days, to anyone.
 - **Evidence for other people.** Your burn and its date are on chain, and anyone can recompute how much of it nobody has claimed. For your own scan, miners and stakers only have your word.
 
-[Bitsec](https://docs.bitsec.ai/incentive-mechanism/) (SN60) pays for code vulnerabilities and has published reports on subnet incentives. There an answer is a finding in words. Here it is a strategy that every validator replays on your scoring code, with a number and a payment that follow from it. [RedTeam](https://github.com/RedTeamSubnet/RedTeam) (SN61) pays for security challenges such as bot detection, not for a subnet's own reward rule.
+[Bitsec](https://docs.bitsec.ai/incentive-mechanism/) (SN60) runs a contest for the best AI auditor and [reviews subnets](https://github.com/Bitsec-AI/subnet-reports) with such agents. There an answer is a finding in words. Here it is a strategy that every validator replays on your scoring code, with a number and a payment that follow from it. [RedTeam](https://github.com/RedTeamSubnet/RedTeam) (SN61) pays for security challenges such as bot detection, not for a subnet's own reward rule.
 
 ## Who pays, and what miners earn
 
@@ -100,12 +100,13 @@ A majority wins, because Yuma follows the stake, but anyone can rerun the round 
 ```console
 python -m loophole.search bitmind_before_fix --out runs/found.json
 python -m loophole.ideas bitmind_before_fix
+cp -r targets/TEMPLATE targets/my_rule
 python -m loophole.check_pack my_rule
 ```
 
 - **Search** finds square frames for everything at about 3.6 on BitMind's released rule, and 480p for everything at 2.0. On `bitmind_after_fix` it finds nothing above 1.2.
 - **Ideas** prints the whole job for a coding agent or for you, and with `--try ideas.jsonl` it tests your ideas. It matters where a list ends: on [Taoshi's (SN8) trading rule](targets/taoshi_sn8/SOURCE.md) there are 2.5 × 10^29 strategies. After 100 tries, random picks found its fee loophole in none of 10 runs and our reference search in 7.
-- **Check** tells you whether validators would agree on your rule. Copy `targets/TEMPLATE` and drop in your scoring code. [Add your rule](docs/add-your-rule.md).
+- **Check** tells you whether validators would agree on your rule. Drop your scoring code into the copied folder first. [Add your rule](docs/add-your-rule.md).
 
 ## What is real and what is simulated
 

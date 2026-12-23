@@ -61,6 +61,9 @@ By default the chain gives [41% to miners, 41% to validators and their stakers, 
 | 10% of rules have a hole | +0.09 | +0.01 | -0.05 | -0.08 | 5 equal miners |
 | 30% | +0.46 | +0.22 | +0.05 | -0.04 | 14 equal miners |
 | 50% | +0.83 | +0.44 | +0.14 | 0.00 | 20 equal miners |
+| 30%, and the team takes the first finding itself | +0.17 | +0.05 | -0.04 | -0.09 | 7 equal miners |
+
+The last row is a team that knows a flaw in its own rule and claims it with a hotkey of its own. That is a discount: the listing costs it 8.41 TAO instead of 14.30. The next finder gets 727 alpha, or 2.97 TAO. What a listing has left is public, and a commitment names its rule, so a miner sees both before it registers.
 
 If a search costs 1 TAO, the 30% row supports fewer than 2 miners at the minimum fee. Harder rules need larger burns. At the start this is a bounty, not a salary.
 
@@ -114,6 +117,8 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 
 **Where reporting loses.** A large miner with a strong flaw that nobody else is close to finding earns more by staying quiet. If the flaw lasts 30 days on average, the miner above makes more by waiting. The owner can move the line: a burn of 30 TAO instead of 14.3 stretches 7.5 days to 16.2. And if the rule is not listed, reporting pays nothing at all. This is why the first customers are teams that have not launched, where there is nothing to exploit yet.
 
+**Before the launch, waiting is a bet.** Why show a hole in a rule that is not live yet, and not keep it for the day it is? Because until then nobody can use it, and the reward is on offer now. Who waits gets nothing if another miner shows the hole first, or if the team changes the rule. After that the hole still has to last: in the example above more than 7.5 days, with 10% of the miner pay in hand from the first day.
+
 ## What we tried against it
 
 | Attack | Result |
@@ -121,7 +126,7 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 | Owner plants a hole, with one hotkey or many | Loses at least the unpayable fifth of its burn in alpha |
 | Owner holds a large part of our alpha first | Still loses, by less |
 | Owner lists, gets the finding, and ships a fix to avoid paying | A debt is booked in the round that judges the claim, and nothing the owner does after the commitment stops the payment |
-| Owner knows a flaw and claims it first | **Works.** It takes the 40%, and the next finder gets 20% instead of 40%. The owner still loses at least a fifth of its burn |
+| Owner knows a flaw and claims it first | **Works.** It takes the 40%, and the next finder gets 20% instead of 40%, [half as much](#what-a-miner-earns). The owner still loses at least a fifth of its burn |
 | Owner plants a hole in a rule that a second lister also funds | **Works.** Every listing pays the finding. With 1,000 alpha of its own and 4,000 of a sponsor, three planted flaws return 3,500 |
 | Owner never ships the fix, or merges two flaws into one | **Works against the second finder**, who is not paid. The owner gets nothing back. If it is also a miner, more of the budget is left for its next claim, still at most 80% in total |
 | Owner sends a vague file early, then writes a pack that reads it as the move a miner found | **Works if validators accept that pack.** It gets back at most what the finding is worth, and [the pack shows it](incentive-design.md#moves-the-pack-cannot-read-yet) |

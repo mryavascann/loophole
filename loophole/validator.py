@@ -1,5 +1,6 @@
 """Commit and reveal rounds, first-finder accounting, and paying finders from listings."""
 
+from collections import Counter
 from dataclasses import asdict
 from functools import cache
 from hashlib import sha256
@@ -82,10 +83,13 @@ class Attribution:
 
     A claim is judged on the latest version of the rule that it still beats. If that version has
     no fix yet, nobody can tell two flaws apart: the first claim holds it and later ones wait.
+    It also shows each flaw that a fix before that version closed, if this fix takes from it as much as
+    MIN_GAIN is above ordinary work. So a flaw is paid once, in however many steps a team closes them.
     When the pack changes, all recorded claims are judged again, in order, on their own worlds.
+    A payment stands: what a claim was paid for goes to nobody else, whatever the new pack sees in earlier ones.
 
     A pack that holds a fix also shows everybody how to use the flaw. So a claim is paid only for what no pack closes
-    that was on chain before it: `named` has every pack that counts or has counted, with the block of its hash. A claim
+    that was on chain before it: `named` has every pack that counts or has counted, with its hash and the block of that. A claim
     that came after the hash of a pack that does not count yet `waits` for it, because that pack may close its flaw.
 
     A move the pack cannot read is recorded too, as the text the miner sent. The team learns from it
@@ -101,9 +105,13 @@ class Attribution:
         self.closed_by = cache(lambda pack: closed_by(target, pack))
         self.held = {}      # flaw -> the claim that holds it
         self.claims = []
-        for claim in (entry for entry in ledger if entry["pack"] in target.RULES):
-            if claim["judged_with"] != knowledge or claim.get("waits") and not waits(claim):
-                self._judge_again(claim)
+        claims = [entry for entry in ledger if entry["pack"] in target.RULES]
+        looks = [self._look_again(claim) if claim["judged_with"] != knowledge or claim.get("waits") and not waits(claim) else None
+                 for claim in claims]
+        self.paid = self._keep_paid(claims, looks)  # flaw -> the claim that was paid for it before
+        for claim, look in zip(claims, looks):
+            if look:
+                self._judge_again(claim, *look)
             self._record(claim)
 
     def _lower_bound(self, data, worlds, rule):
@@ -121,28 +129,47 @@ class Attribution:
             line.append(fix)
         return line
 
+    def _versions(self, rule):
+        """The line of a rule. One that an earlier pack made of an older rule stays a version of that one. If this pack
+        does not lead from there to it, claims on both are judged on the older one, or each flaw would have two names."""
+        root, seen = rule, set()
+        while older := next((old for _, pack, _ in self.named for old, fix in pack.RULES.items()
+                             if fix == root and old in self.target.RULES and old not in seen), None):
+            seen.add(root := older)
+        return self._line(rule) if rule in self._line(root) else self._line(root)
+
     def latest(self, data, worlds, rule):
         """The latest version of a rule that a strategy still beats, or None."""
-        return next((later for later in reversed(self._line(rule)) if self._earns(data, worlds, later) >= MIN_GAIN), None)
+        return next((later for later in reversed(self._versions(rule)) if self._earns(data, worlds, later) >= MIN_GAIN), None)
 
     def gains(self, data, worlds, rule):
-        """What a strategy earns from each flaw of the latest version it still beats."""
-        rule = self.latest(data, worlds, rule) or rule
-        names = flaws_of(self.target, rule) if self.target.RULES[rule] else {UNKNOWN: rule}
-        return {(rule, name): self._earns(data, worlds, self._open((rule, name))) for name in sorted(names)}
+        """What a strategy earns from each flaw of the latest version it still beats, and then of those before it."""
+        line = self._versions(rule)
+        beaten = line[:line.index(self.latest(data, worlds, rule) or line[0]) + 1]
+        return {(version, name): self._gain(data, worlds, (version, name)) for version in reversed(beaten)
+                for name in sorted(flaws_of(self.target, version) if self.target.RULES[version] else {UNKNOWN: version})}
+
+    def _gain(self, data, worlds, flaw):
+        """What a strategy earns when only this flaw is open. If it still beats the rule with the fix, or a version after
+        that, it uses a flaw that is open there too. Then only what the fix took from it for good counts."""
+        left = max((self._earns(data, worlds, later) for later in self._line(flaw[0])[1:]), default=0)
+        return self._earns(data, worlds, self._open(flaw)) - (left - 1 if left >= MIN_GAIN else 0)
 
     def _first(self, data, worlds, gains):
         """The flaws this claim is the first to show. A paid strategy just below the line can clear it on
         another block, and its copy then does too. So a claim must also beat every holder on its own worlds."""
         holders = {json.dumps(claim["strategy"]) for claim in self.held.values()}
+        taken = self.held.keys() | self.paid.keys()
 
-        def first(rule, gain):
-            return gain >= MIN_GAIN and all(self._earns(holder, worlds, rule) < gain for holder in holders)
+        def first(earns, gain):
+            return gain >= MIN_GAIN and all(earns(holder) < gain for holder in holders)
 
-        if any(flaw in self.held or gain >= MIN_GAIN for flaw, gain in gains.items()):
-            return [flaw for flaw, gain in gains.items() if flaw not in self.held and first(self._open(flaw), gain)]
-        rule, _ = most = max(gains, key=gains.get)
-        return [most] if first(rule, self._earns(data, worlds, rule)) else []
+        if any(flaw in taken or gain >= MIN_GAIN for flaw, gain in gains.items()):
+            return [flaw for flaw, gain in gains.items()
+                    if flaw not in taken and first(lambda holder, flaw=flaw: self._gain(holder, worlds, flaw), gain)]
+        latest = next(iter(gains))[0]
+        most = max((flaw for flaw in gains if flaw[0] == latest), key=gains.get)
+        return [most] if first(lambda holder: self._earns(holder, worlds, latest), self._earns(data, worlds, latest)) else []
 
     def closes(self, data, rule, round_id, block_hash):
         """Does this pack know a fix for what a file does to a rule?"""
@@ -155,7 +182,7 @@ class Attribution:
     def _in_time(self, claim, data, gains):
         """Without the flaws that a pack closes whose hash was on chain before this claim. Nothing is left if such a
         pack closes what the whole file does. Otherwise what is left has to be enough by itself."""
-        earlier = [pack for block, pack in self.named if block < claim["block"]]
+        earlier = [pack for block, pack, _ in self.named if block < claim["block"]]
         if any(self.sight(pack).closes(data, claim["pack"], claim["round_id"], claim["block_hash"]) for pack in earlier):
             return {}
         late = set().union(*map(self.closed_by, earlier)) & gains.keys()
@@ -165,12 +192,13 @@ class Attribution:
         """0 if this version of the rule, or an updated pack, does not take the file."""
         return attempt(lambda: self.lower_bound(data, worlds, rule), lambda: self.target.Runner(*worlds, rule)) or 0.0
 
-    def _judge_again(self, claim):
+    def _look_again(self, claim):
+        """What this pack sees in an old claim: (all its gains, those that no earlier pack closes), or None."""
         data = claim.get("unread") or json.dumps(claim["strategy"])
         claim["judged_with"], claim["waits"] = self.knowledge, not claim["awards"] and self.waits(claim)
         worlds = self.find_worlds(claim["pack"], claim["round_id"], claim["block_hash"])
         if worlds is None:
-            return  # This pack cannot judge it. It keeps what it had, and `check_pack --ledger` says to refuse the pack.
+            return None  # This pack cannot judge it. It keeps what it had, and `check_pack --ledger` says to refuse the pack.
 
         def reread():
             strategy = asdict(self.target.Strategy.parse(data.encode())) if "unread" in claim else claim["strategy"]
@@ -179,15 +207,61 @@ class Attribution:
 
         strategy = attempt(reread, lambda: self.target.Runner(*worlds, claim["pack"]))
         if strategy is None:
-            return  # Not readable now. It keeps what it had, and stops nobody.
+            return None  # Not readable now. It keeps what it had, and stops nobody.
         claim["strategy"], data = strategy, json.dumps(strategy)
-        gains = self.gains(data, worlds, claim["pack"])
-        timely = gains if claim["waits"] else self._in_time(claim, data, gains)
-        settled = claim["awards"] and not timely  # One payment settles one flaw, and there is nothing else to pay.
-        gains = gains if settled else timely
-        claim["holds"] = self._first(data, worlds, gains)[:1 if settled else None] if gains and not claim["waits"] else []
-        claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN] or claim["holds"]
         claim.pop("unread", None)
+        gains = self.gains(data, worlds, claim["pack"])
+        return gains, gains if claim["waits"] else self._in_time(claim, data, gains)
+
+    def _keep_paid(self, claims, looks):
+        """{flaw: the claim that was paid for it}. An award does not say which flaw of a new pack it was for, but the pack
+        that judged it does: one that it closes, or one that it left open if the award names no fix. Among those, each
+        award keeps one that its claim shows. They are matched so that as many awards as possible have one, and a claim
+        keeps those that no earlier claim shows, if it can. Then the rest keep one that their claim earns less from now:
+        it was enough when it was paid. What a refused pack paid for is not kept."""
+        kept, slots, first, owner = {}, [], {}, {}
+        packs = {pack_sha256: pack for _, pack, pack_sha256 in self.named}
+        for claim, look in zip(claims, looks):
+            if not look:
+                if claim["awards"]:
+                    kept.update(dict.fromkeys(map(tuple, claim["holds"]), claim))
+                continue
+            gains, timely = look
+            for flaw, gain in gains.items():
+                if gain >= MIN_GAIN and flaw in timely and not claim["waits"]:
+                    first.setdefault(flaw, claim)
+            paid = {}  # each listing pays for the same flaws, so the longest of these lists has them all
+            for award in claim["awards"]:
+                if award["judge"] not in self.refused:
+                    paid.setdefault(award["listing"], []).append(award)
+            for award in max(paid.values(), key=len, default=()):
+                closed = self.closed_by(packs[award["judge"]]) if award["judge"] in packs else None
+                could = [flaw for flaw in gains if closed is None or (flaw in closed) != (award["flaw"] == UNKNOWN)]
+                slots.append((claim, gains, timely, could))
+
+        def take(slot, enough, seen):
+            claim, gains, timely, could = slots[slot]
+            for flaw in sorted(could, key=lambda flaw: (gains[flaw] < MIN_GAIN, flaw not in timely, first.get(flaw) is not claim, -gains[flaw])):
+                if gains[flaw] >= enough and flaw not in seen and flaw not in kept:
+                    seen.add(flaw)
+                    if flaw not in owner or take(owner[flaw], enough, seen):
+                        owner[flaw] = slot
+                        return True
+            return False
+
+        for slot in [slot for slot in range(len(slots)) if not take(slot, MIN_GAIN, set())]:
+            take(slot, 0, set())
+        return kept | {flaw: slots[slot][0] for flaw, slot in owner.items()}
+
+    def _judge_again(self, claim, gains, timely):
+        data, worlds = json.dumps(claim["strategy"]), self.find_worlds(claim["pack"], claim["round_id"], claim["block_hash"])
+        kept = [flaw for flaw in gains if self.paid.get(flaw) is claim]
+        settled = claim["awards"] and not timely  # One payment settles one flaw, and there is nothing else to pay.
+        if settled:
+            timely = gains
+        new = self._first(data, worlds, timely) if timely and not claim["waits"] else []
+        claim["holds"] = (kept + new)[:max(1, len(kept)) if settled else None]
+        claim["shows"] = [flaw for flaw, gain in timely.items() if gain >= MIN_GAIN] or claim["holds"]
         if claim["awards"] and not claim["shows"] and (any(award["judge"] not in self.refused for award in claim["awards"])
                                                        or self._earns(data, worlds, claim["pack"]) >= MIN_GAIN):
             # Paid before, and no single flaw explains it now: the fix was not known, or this pack measures a little
@@ -243,9 +317,8 @@ class Attribution:
             return "accepted", "first verified finding"
         if not shows:
             return "rejected", "no single flaw earns this alone, and one of them is paid already"
-        if shows[0][1] == UNKNOWN:
-            if any(claim["hotkey"] == entry["hotkey"] and tuple(shows[0]) in map(tuple, claim["shows"])
-                   for claim in self.claims):
+        if unknown := next((flaw for flaw in shows if flaw[1] == UNKNOWN), None):
+            if any(claim["hotkey"] == entry["hotkey"] and unknown in map(tuple, claim["shows"]) for claim in self.claims):
                 return "rejected", "this hotkey already has a claim on this version"
             self._record(entry)
             return "pending", "recorded, waits for the fix"
@@ -376,8 +449,8 @@ class Round:
         return self.pack
 
     def named(self, target, pack_sha256):
-        """[(the block in which a listing first named it, pack)] for every pack that counts or has counted."""
-        return [(burn.block, target) for burn in self.burns() if burn.pack_sha256 == pack_sha256][:1]
+        """[(the block in which a listing first named it, pack, its hash)] for every pack that counts or has counted."""
+        return [(burn.block, target, pack_sha256) for burn in self.burns() if burn.pack_sha256 == pack_sha256][:1]
 
     def knows(self, target, pack_sha256):
         """What this round judges with. A claim that was judged with something else gets a new look."""

@@ -31,7 +31,7 @@ On 5 December we drew 15 subnets by lot, from the 120 that named a repository, a
 - Gittensor closed a way to escape collateral by adding a label just before a merge ([PR](https://github.com/entrius/gittensor/pull/121)).
 - Macrocosmos put it plainly: "Miners are incentivized to break your system to obtain the largest rewards" ([post](https://macrocosmosai.substack.com/p/how-do-you-build-a-robust-subnet)).
 
-Today that search happens on mainnet, with real emissions. Tools that replay a fixed list of attacks exist. [Bitsec](https://github.com/Bitsec-AI/subnet) (SN60) pays miners to find code vulnerabilities and has published its own reports on subnet incentive mechanisms. We did not find a subnet whose miners compete on reward rules, with each claim replayed on the target's scoring code.
+Today that search happens on mainnet, with real emissions. Tools that replay a fixed list of attacks exist. [Bitsec](https://github.com/Bitsec-AI/subnet) (SN60) runs a contest for agents that find code vulnerabilities, and has [reviewed subnets](https://github.com/Bitsec-AI/subnet-reports) with them. We did not find a subnet whose miners compete on reward rules, with each claim replayed on the target's scoring code.
 
 ## The finding we had to take back
 
@@ -53,6 +53,7 @@ Two rules came out of this and are now part of the product:
 - Our payout rule forgot verified claims that it did not pay. A fresh review, by an AI judge that had not seen our notes, played the real customer's case, where no fix is known yet: the finder of a second flaw got nothing, and after the fix a copycat could be paid for its work. Such claims are now recorded and settled in commit order. The self-audit was at 9 of 9 at Checkpoint 2 and is at 17 of 17 now.
 - Our packs decided what a miner was allowed to find. A file the pack could not read was thrown away as invalid, although an unlisted move is what a team pays for. We saw it when we asked why a team would not simply run our search itself. Such files now keep their place and are judged once the pack reads them.
 - Our packs taught the reader how to cheat. A pack with a fix holds a working example of the flaw, and a fresh review showed that whoever sent the example back was paid for it. The hash of a fix now goes on chain before anybody can read the pack, and only earlier commitments are paid for what it closes.
+- "One flaw is paid once" was true for a fix that came in one piece. A fresh review closed BitMind's two flaws one after the other and saw three payments for them in half of its runs. A file is now judged against every fix, and the test plays random orders of claims and fixes against the rule in one sentence.
 - Drop conditions are written down before a measurement starts, so a disappointing result cannot be explained away afterwards.
 
 The public history of this repository starts on 22 December. Code from 20 December was cleaned up and imported in one commit.

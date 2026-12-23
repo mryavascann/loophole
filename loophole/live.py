@@ -332,7 +332,7 @@ class LiveRound(Round):
         return self.rules[key]
 
     def named(self, target, pack_sha256):
-        return [(block, version.pack) for block, version in self.earlier]
+        return [(block, version.pack, version.digest) for block, version in self.earlier]
 
     def knows(self, target, pack_sha256):
         return self.order.knowledge(self.chosen)
