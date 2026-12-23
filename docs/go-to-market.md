@@ -4,7 +4,7 @@
 
 Teams about to switch on a reward rule: a new subnet, a new reward track, or a change to live scoring. Fixing a rule costs least before emissions depend on it.
 
-On 22 December 2026, 27 of the 142 live subnets had been registered in the last 60 days ([chain snapshot](../evidence/chain-snapshot.json)). Live subnets also change their rules, sometimes to close a way to game them ([examples](how-we-got-here.md#why-loophole-stayed)).
+On 22 December 2026, 27 of the 142 live subnets had been registered in the last 60 days ([chain snapshot](../evidence/chain-snapshot.json)). Live subnets have the problem too: at least 24 of the 119 with public code closed a way to be paid without the work in the last 12 months, 17 of them while the rule was live ([the list](closed-holes.md)).
 
 ## Three steps, each useful on its own
 

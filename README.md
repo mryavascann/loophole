@@ -42,7 +42,11 @@ Round 4 matters as much as round 1. REAX pays each identity in proportion to its
 
 ## Who it is for
 
-Subnet teams about to launch or change a reward rule. In July BitMind had to change a new reward rule two days after releasing it, because its top two miner groups were already sending only square video, with real emissions at stake. We opened the scoring code of 15 random subnets, and 10 already carried their own anti-gaming measures.
+Subnet teams about to launch or change a reward rule, and teams whose rule is live.
+
+**One in five has been there.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. On Hippius (SN75), 90 accounts that stored about 15 GiB each took 38.7% of the storage emission between them. On Almanac (SN41), one group of 24 near-identical agents took 74.8% of the forecasting share. [The list, with a link to every change](docs/closed-holes.md).
+
+In July BitMind had to change a new reward rule two days after releasing it, because its top two miner groups were already sending only square video, with real emissions at stake. We opened the scoring code of 15 random subnets, and 10 already carried their own anti-gaming measures.
 
 ## Why not just run the tool yourself?
 
