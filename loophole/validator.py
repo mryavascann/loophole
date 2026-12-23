@@ -146,13 +146,13 @@ class Attribution:
     def _flaws(self, version):
         return [(version, name) for name in sorted(flaws_of(self.target, version) if self.target.RULES[version] else {UNKNOWN: version})]
 
-    def _opened(self, rule):
+    def _opened(self, oldest):
         """The flaws that half a fix opened: the line of the oldest rule never had them. A flaw is new if one of the
-        examples shows it and none that came before."""
-        line, start = self._versions(rule), ("check", "check-block-0")  # any fixed worlds do, and `check_pack` has tried these
+        examples shows it and none that came before. All versions of a rule share this list."""
+        line, start = self._line(oldest), ("check", "check-block-0")  # any fixed worlds do, and `check_pack` has tried these
         known, new = [flaw for version in line for flaw in self._flaws(version)], []
-        for version in dict.fromkeys([*self._history(rule), *self._line(rule)]):
-            if version in line or not self.target.RULES[version]:
+        for version, fix in self.target.RULES.items():
+            if version in line or not fix or self._history(version)[0] != oldest:
                 continue
             files = [json.dumps(asdict(strategy)) for strategy in getattr(self.target, "EXAMPLES", {}).get(version, ())]
             worlds = self.find_worlds(version, *start) or start
@@ -175,7 +175,7 @@ class Attribution:
         line = self._versions(rule)
         last = max(map(line.index, self._beaten(data, worlds, line)), default=0)
         flaws = [flaw for version in reversed(line[:last + 1]) for flaw in self._flaws(version)]
-        return {flaw: self._gain(data, worlds, flaw) for flaw in [*flaws, *self.opened(rule)]}
+        return {flaw: self._gain(data, worlds, flaw) for flaw in [*flaws, *self.opened(line[0])]}
 
     def _gain(self, data, worlds, flaw):
         """What a strategy earns when only this flaw is open. If it still beats the rule with the fix, or a version after

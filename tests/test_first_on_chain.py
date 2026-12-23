@@ -654,6 +654,21 @@ class Named(Base):
                 self.assertEqual({key: got for key, got in paid.items() if got},
                                  {f"m{number}": got for number, got in enumerate(expected) if got})
 
+    def test_a_flaw_that_half_a_fix_opened_has_one_name_under_every_version(self):
+        """Whoever sends a file under another version is judged by the same list of flaws, whatever the order of RULES."""
+        plain, half = self.opening("plain_d", abc=None), self.opening("half_d", abc="acd", acd=None)
+        more, every = self.opening("more_d", abc="ad", acd="ad", ad=None), self.opening("every_d", **{"abc": "0", "acd": "0", "ad": "0", "": None})
+        once = self.opening("once_d", **{"abc": "0", "acd": "0", "": None})
+        stories = [([plain, half, more, every], dict(m0="acd", m1="ad"), [(2, half), (4, "m0", move(d=.5)), (6, more), (8, "m1", move(d=.9)), (10, every)],
+                    {"m0": [.4]}),
+                   ([plain, half, once], dict(m0="abc", m1="acd", m2="acd"),
+                    [(2, half), (4, "m0", move(b=.5, d=.5)), (5, "m1", move(d=.9)), (6, "m2", move(a=.5)), (8, once)], {"m0": [.4], "m2": [.2]})]
+        for packs, names, story, expected in stories:
+            with self.subTest(expected=expected):
+                self.names = {key: rule(letters) for key, letters in names.items()}
+                paid = self.paid([*map(accept, packs)], story, last=18)
+                self.assertEqual({key: got for key, got in paid.items() if got}, expected)
+
     def test_random_stories_with_a_fix_that_opens_a_flaw(self):
         """The same rule in one line, for d as well."""
         plain, half = self.opening("plain_d", abc=None), self.opening("half_d", abc="acd", acd=None)
@@ -676,7 +691,8 @@ class Named(Base):
                     cycle += rng.randint(1, 3)
                     continue
                 file = {letter: rng.choice((.05, .3, .5, 1.0, 2.0)) for letter in rng.sample("abcd" if "d" in now else "abc", rng.randint(1, 3))}
-                self.names[event] = rule(now or "acd")
+                # The oldest name is still there, for a file that beats that version
+                self.names[event] = rule(rng.choice(["abc"] * any(file.get(x, 0) >= .2 for x in "abc") + [now or "acd"]))
                 story.append((cycle, event, move(**file)))
                 for letter in set(file) - set(closed):
                     if file[letter] >= .2:

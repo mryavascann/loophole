@@ -346,7 +346,7 @@ class Checks:
         return f"{len(BLOCKS)} blocks gave {len(BLOCKS)} different sets of worlds"
 
     def flaws(self):
-        pack, found = self.pack, []
+        pack, found, shown = self.pack, [], []
         examples = [(rule, strategy.name) for rule, group in pack.EXAMPLES.items() for strategy in group]
         for rule, fix in pack.RULES.items():
             if not fix:
@@ -377,8 +377,20 @@ class Checks:
                                   f"{min(self.lows[open_rule, lost]):.2f} in {open_rule}, the version for {flaw!r}",
                                   f"That version is {fix} with only this one flaw put back. Leave open in it what {fix} leaves open")
                 best = max(alone, key=lambda number: min(self.lows[open_rule, number]))
+                shown.append((rule, flaw, open_rule, best))
                 found.append(f"{flaw!r}: {examples[best][1]!r} scores {min(self.lows[open_rule, best]):.2f}, "
                              f"and {max(self.lows[fix, best]):.2f} after the fix")
+        for rule, flaw, open_rule, best in shown:
+            line = [rule]
+            while pack.RULES[line[-1]]:
+                line.append(pack.RULES[line[-1]])
+            for number, (owner, name) in enumerate(examples):
+                if owner in line or max(self.lows[owner, best]) >= MIN_GAIN:
+                    continue  # the flaw is still open there
+                later = [max(lows) for lows in zip(*(self.lows[version, number] for version in line[1:]))]
+                if all(low - (left - 1 if left >= MIN_GAIN else 0) >= MIN_GAIN for low, left in zip(self.lows[open_rule, number], later)):
+                    self.say(Line("NOTE", "flaws", f"the example {name!r} of {owner} also uses {flaw!r} of {rule}, which {owner} does "
+                                  "not have", f"Leave only what works on {owner}. Else its flaw does not count as a new one")._asdict())
         return "; ".join(found) or "no fixed flaw listed, so nothing to show"
 
     def try_file(self, runner, what, data):

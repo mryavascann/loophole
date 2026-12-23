@@ -144,6 +144,22 @@ EXAMPLES = {"open_abc": [Strategy("b", {"b": 0.5})], "open_acd": [Strategy("d", 
         line = next(line for line in check(Path(pack.__file__).parent) if line.subject == "flaws")
         self.assertEqual(line.status, "PASS", line)
 
+    def test_an_example_that_also_uses_a_flaw_of_another_version_is_pointed_out(self):
+        """Half a fix closed b and opened d, and this pack fixes both versions at once. If the example for d uses b as
+        well, d looks like nothing new, and whoever found it is not paid for it."""
+        for moves, noted in (("{'b': 0.5, 'd': 0.5}", True), ("{'d': 0.5}", False)):
+            with self.subTest(moves=moves):
+                pack = letters(self.root / f"example_{noted}", "ab", reads="abcd", tail=f"""
+RULES = {{"open_ab": "open_", "open_ad": "open_", "open_": None}}
+FLAWS = {{"open_ab": {{"flaw a": "open_a", "flaw b": "open_b"}}, "open_ad": {{"flaw a": "open_a", "flaw d": "open_d"}}}}
+EXAMPLES = {{"open_ab": [Strategy("a", {{"a": 0.5}}), Strategy("b", {{"b": 0.5}})],
+            "open_ad": [Strategy("a again", {{"a": 0.5}}), Strategy("d", {moves})]}}
+""")
+                lines = [line for line in check(Path(pack.__file__).parent) if line.subject == "flaws"]
+                self.assertEqual([line.reason for line in lines if line.status == "NOTE"],
+                                 ["the example 'd' of open_ad also uses 'flaw b' of open_ab, which open_ad does not have"] * noted)
+                self.assertEqual([line.status for line in lines if line.status != "NOTE"], ["PASS"])
+
     def test_each_broken_pack_is_refused_for_the_right_reason(self):
         folders = {name: self.broken(name, edits) for name, (edits, _, _) in BROKEN.items()}
         with ThreadPoolExecutor(8) as pool:
