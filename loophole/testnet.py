@@ -30,7 +30,7 @@ from .budget import ALPHA, MIN_FEE, TAO, Budget, minimum_fee
 from .cell import KERNEL, Cell, NoWalls
 from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
-from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, embargo_of, has_sent, in_force, named, naming,
+from .live import (CYCLE, NOTICE, OWN_RULE, Cycle, Validator, audit, changes, embargo_of, has_sent, in_force, named, naming,
                    on_offer, opening, story)
 from .localnet_demo import dev_wallet
 from .packs import fingerprint, load, privacy
@@ -47,7 +47,10 @@ HOTKEYS = {"validator-1": "loophole-owner", "validator-2": "loophole-validator",
 TEAM = "loophole-team"  # the example customer
 PRIVATE = "private"
 PRIVATE_RULE = "taoshi_before_fix"  # plays a rule that is live, so its team reads every finding first
-VERSIONS = ("first_draft", "any_frame", "with_fix", PRIVATE)
+OWN = "own"  # the rule by which this subnet pays its miners. We list it ourselves, so there is always one to search
+NAMES = {"bitmind": ("first_draft", "any_frame", "with_fix"), "loophole": (OWN,), "taoshi": (PRIVATE,)}  # by target
+VERSIONS = [name for names in NAMES.values() for name in names]
+RULES = {PRIVATE: PRIVATE_RULE, OWN: OWN_RULE}  # the others are versions of RULE
 TEAM_KEY = Path("runs/testnet-team-key.json")  # the secret half, for `read`
 SETTINGS = {"tempo": ("Tempo", CYCLE), "min_allowed_weights": ("MinAllowedWeights", 1),
             # A row follows from public data, so there is nothing to hide, and hidden rows would pay a tempo late.
@@ -186,6 +189,7 @@ class Setup:
         for payer in dict.fromkeys(step.payer for step in later):
             yield self.funding(payer, [step for step in later if step.payer == payer])
         yield from later
+        yield self.listing(OWN)
 
     def on_subnet(self, read):
         return lambda: self.chain.netuid is not None and read()
@@ -210,14 +214,13 @@ class Setup:
                     self.on_subnet(lambda: self.chain.uid(key) is not None), lambda: self.register_hotkey(name))
 
     def listing(self, name):
-        team = self.wallets[TEAM]
-        rule = PRIVATE_RULE if name == PRIVATE else RULE
-        lister = team.coldkeypub.ss58_address
-        return Step(f"list {rule} with the pack {name}", TEAM, lambda: burn_for(self.chain, lister, rule)[0],
+        wallet, payer = (self.owner, HOTKEYS["validator-1"]) if name == OWN else (self.wallets[TEAM], TEAM)
+        rule, lister = RULES.get(name, RULE), wallet.coldkeypub.ss58_address
+        return Step(f"list {rule} with the pack {name}", payer, lambda: burn_for(self.chain, lister, rule)[0],
                     # The hash too: without its record `up` may have built another pack, which no listing names yet.
                     self.on_subnet(lambda: any((burn.lister, burn.rule, burn.pack_sha256) == (lister, *self.args.listed[name])
                                                for burn in self.chain.burns)),
-                    lambda: self.chain.list_rule(team, *self.args.listed[name], burn_for(self.chain, lister, rule)[0]))
+                    lambda: self.chain.list_rule(wallet, *self.args.listed[name], burn_for(self.chain, lister, rule)[0]))
 
     def stake(self, name):
         wallet, chain = self.wallets[name], self.chain
@@ -657,9 +660,8 @@ def main(argv=None):
     def accept(record):
         # Each command has its own copies, or `submit` would replace the files of a running validator.
         args.targets = story((root / f"packs-{args.command}").resolve(), record.get("team_key"), record.get("embargo"), Cell)
-        private = args.targets.get("taoshi", [])
-        args.listed = {name: (PRIVATE_RULE if name == PRIVATE else RULE, version.digest)
-                       for name, version in zip(VERSIONS, args.targets["bitmind"] + private)}
+        args.listed = {name: (RULES.get(name, RULE), version.digest) for target, names in NAMES.items()
+                        for name, version in zip(names, args.targets.get(target, ()))}
         try:
             others = read_list(args.accepted, partial(Cell, needs=() if args.without_walls else KERNEL))
         except NoWalls as error:
@@ -698,7 +700,7 @@ def main(argv=None):
     if args.command == "submit":
         return submit(chain, args, wallet(*args.signer))
     if args.command == "list":
-        return list_rule(chain, args, wallet(TEAM))
+        return list_rule(chain, args, wallet(HOTKEYS["validator-1"] if args.pack == OWN else TEAM))
     setup = Setup(chain, args, {**{key: wallet(coldkey, key) for key, coldkey in HOTKEYS.items()}, TEAM: wallet(TEAM)})
     if args.command == "up":
         return up(chain, setup)

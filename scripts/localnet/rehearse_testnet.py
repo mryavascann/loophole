@@ -18,11 +18,10 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from loophole.demo import FIXED  # noqa: E402
 from loophole.live import CYCLE, Cycle  # noqa: E402
 from loophole.localnet_demo import dev_wallet, fund  # noqa: E402
 from loophole.subtensor_chain import SubtensorChain  # noqa: E402
-from loophole.testnet import HOTKEYS, PRIVATE_RULE, RULE, VERSIONS  # noqa: E402
+from loophole.testnet import HOTKEYS, OWN_RULE, PRIVATE_RULE, RULE, VERSIONS  # noqa: E402
 
 NODE, ARCHIVE = "ws://127.0.0.1:9944", "ws://127.0.0.1:9948"
 RECORD = Path("runs/rehearsal/testnet.json")
@@ -31,7 +30,7 @@ PRICE = ("--max-cost", "1050", "--max-burn", "1", "--embargo", "1")
 # One file for each of the first four cycles, and what the validators have to say about it in that cycle.
 SENT = [("finder-1", RULE, "square_video", "unread"),          # the first pack cannot read it
         ("copycat", RULE, "square_video_copy", "pending"),     # the second one can, and knows no fix
-        ("finder-2", FIXED, "as_asked", "rejected"),           # nothing gained, nothing paid
+        ("finder-2", OWN_RULE, "search_first", "rejected"),    # our own rule: ordinary work gains nothing
         ("finder-2", PRIVATE_RULE, "fee_trim", "accepted")]
 NAMED = ["any_frame", "with_fix"]  # the pack that the team names right after the first file, and after the second
 
@@ -162,7 +161,7 @@ def main():
              if names.get(key) == "validator-1"]
     checks = {
         "one subnet, although `up` was killed twice": owned == [netuid],
-        "two opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS),
+        "three opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS),
         "decisions": decisions == {(key, rule): decision for key, rule, _, decision in SENT},
         "both finders got what they were awarded and no second time, nobody else got anything":
             all(0 < awarded[name] <= paid[name] <= awarded[name] * 1.05 if name.startswith("finder") else paid[name] == 0
