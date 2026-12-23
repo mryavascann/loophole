@@ -75,8 +75,8 @@ def record_page(folder, site="docs"):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with browser(folder) as (page, film, mark):
         page.goto(f"http://127.0.0.1:{server.server_port}/")
-        # Larger letters, and room below so that the form can stand at the top of the picture.
-        page.evaluate("document.documentElement.style.zoom = 1.45; document.body.style.paddingBottom = '100vh'; "
+        # Larger letters, and room below the answer, so that the form stands at the top and nothing else is in the picture.
+        page.evaluate("document.documentElement.style.zoom = 1.3; document.getElementById('video').style.marginTop = '100vh'; "
                       "document.getElementById('try').scrollIntoView()")
         film()
 

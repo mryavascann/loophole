@@ -4,7 +4,7 @@
 
 You bring the reward rule, miners race to break it, and you get the exact strategy that beats ordinary work.
 
-[![BitMind's reward rule of July 2026 in the browser: a 640 x 640 frame earns 3.3 times what ordinary work earns, and BitMind's fix closes it](docs/images/try.gif)](https://mryavascann.github.io/loophole/#try)
+[![BitMind's reward rule of July 2026 in the browser: a 640 x 640 frame earns 3.2 times what ordinary work earns, and BitMind's fix closes it](docs/images/try.gif)](https://mryavascann.github.io/loophole/#try)
 
 **[Break this rule in your browser](https://mryavascann.github.io/loophole/#try)** or [watch our Checkpoint 2 video](https://mryavascann.github.io/loophole/#video).
 
