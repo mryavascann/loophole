@@ -155,8 +155,15 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Guess a pending strategy by hashing candidates | Every commitment is salted | protocol tests |
 | Send junk in another miner's name | A reveal that does not match is refused | protocol tests |
 | Stall the validator with an absurd file | Size and value limits, and an error rejects one file, not the round | protocol tests |
+| Put code into a pack that steals a validator's key or stops it | The pack runs [apart from it](#a-pack-runs-apart), and can only answer with numbers | [isolation tests](../tests/test_cell.py) |
 
-**A target pack is code that every validator runs.** There is no sandbox yet. So a person has to read a pack before validators accept it, and again whenever it changes. Strategies are data and carry no such risk.
+## A pack runs apart
+
+A target pack is code from another team, and every validator runs it. So the commands for the test network start each pack in [a process of its own](../loophole/cell.py). It gets a strategy and a block hash, and it answers with numbers. It has no key and none of the validator's environment.
+
+On Linux the kernel holds it there. A seccomp filter refuses connections, new files, other programs and signals to other processes. Landlock lets it read Python, this repository's code and its own folder, and nothing else. Memory is limited to 2 GB. A crash or an answer that takes two minutes ends that process and not the validator, and the file that caused it is refused. On other systems only a guard inside Python does this, which a determined pack can get around. So validators belong on Linux, and `validate` prints which walls are up.
+
+No wall can tell whether the numbers are fair. So a person still reads a pack before it is [accepted](add-your-rule.md#how-validators-accept-it), and again whenever it changes. Strategies are data and carry no such risk.
 
 ## When a validator lies
 

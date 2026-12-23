@@ -56,6 +56,8 @@ The first command says what to read, what a strategy looks like and what counts.
 python -m loophole.testnet validate --as YOUR_WALLET/YOUR_HOTKEY
 ```
 
+Every pack runs [in a process of its own](incentive-design.md#a-pack-runs-apart), away from your key. The packs of other teams are in [`accepted.json`](add-your-rule.md#how-validators-accept-it).
+
 It needs a permit, which the chain gives by stake at the end of an epoch. It also needs an archive node, because it looks back 20 cycles to the findings on the private rule. The public endpoint, which it uses by default, is one. It can be stopped at any time. When it comes back, or when it starts weeks late, it rebuilds the missed cycles from the chain and reaches the same ledger. After an update of this repository it reads all cycles again, because newer code may judge an old claim differently.
 
 While something keeps it from judging, for example a drand beacon that does not answer, it tries again and still sends a row with what it owed after the last finished cycle. Otherwise the chain would pay the old row again at every epoch. `verify` can call such a row `differs`, because it knows the cycles that were judged later. A validator that has to read all cycles again, for example after an update, sends nothing until it has finished, and the chain keeps paying its old row. So do not update while the beacon is silent.

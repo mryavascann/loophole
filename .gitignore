@@ -4,3 +4,4 @@ __pycache__/
 runs/
 .pytest_cache/
 *-key.json
+/test-*/

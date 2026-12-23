@@ -13,7 +13,7 @@ CREATE_RULESET, ADD_RULE, RESTRICT_SELF = 444, 445, 446  # Landlock's system cal
 READ = 1 << 2 | 1 << 3  # read files, list folders
 RIGHTS = {1: 13, 2: 14, 3: 15}  # how many kinds of access each version of Landlock knows. Later ones add no file access
 
-EPERM, ENOTTY, SIGKILL = 1, 25, 9
+EPERM, ENOTTY, ENOSYS, SIGKILL = 1, 25, 38, 9
 X86_64 = 0xC000003E
 
 # What Python needs to compute and to read its own files, by number on x86_64. Everything else is refused.
@@ -25,9 +25,11 @@ ALLOWED = {
     "getrusage": 98, "sysinfo": 99, "getuid": 102, "getgid": 104, "geteuid": 107, "getegid": 108, "sigaltstack": 131,
     "gettid": 186, "time": 201, "futex": 202, "sched_getaffinity": 204, "getdents64": 217, "clock_gettime": 228,
     "clock_getres": 229, "clock_nanosleep": 230, "exit_group": 231, "newfstatat": 262, "readlinkat": 267,
-    "faccessat": 269, "getrandom": 318, "statx": 332, "rseq": 334, "faccessat2": 439,
+    "faccessat": 269, "set_robust_list": 273, "getrandom": 318, "statx": 332, "rseq": 334, "faccessat2": 439,
 }
-OPEN, OPENAT, IOCTL = 2, 257, 16  # allowed with a condition: to read, and never on a terminal
+OPEN, OPENAT = 2, 257  # allowed to read
+CLONE, THREAD = 56, 0x10000  # allowed for a thread, which lives behind the same walls. A new process is not
+INSTEAD = {16: ENOTTY, 435: ENOSYS}  # ioctl: this is no terminal. clone3: too old a kernel, so that clone is used
 WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND | getattr(os, "O_TMPFILE", 0) & ~os.O_DIRECTORY
 
 # The filter is a small program for the kernel: load a word, compare, jump, return.
@@ -50,8 +52,11 @@ def program():
     for number, argument in ((OPEN, 1), (OPENAT, 2)):
         steps += [(EQUAL, number, 0, 4), (LOAD, 16 + 8 * argument, 0, 0), (ANY_BIT, WRITES, 0, 1),
                   (RETURN, ERROR | EPERM, 0, 0), (RETURN, ALLOW, 0, 0)]
-    steps += [(EQUAL, IOCTL, 0, 1), (RETURN, ERROR | ENOTTY, 0, 0), (RETURN, ERROR | EPERM, 0, 0)]
-    return steps
+    steps += [(EQUAL, CLONE, 0, 4), (LOAD, 16, 0, 0), (ANY_BIT, THREAD, 0, 1), (RETURN, ALLOW, 0, 0),
+              (RETURN, ERROR | EPERM, 0, 0)]
+    for number, error in INSTEAD.items():
+        steps += [(EQUAL, number, 0, 1), (RETURN, ERROR | error, 0, 0)]
+    return [*steps, (RETURN, ERROR | EPERM, 0, 0)]
 
 
 def system_calls():

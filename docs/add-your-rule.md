@@ -63,6 +63,16 @@ python -m loophole.testnet list path/to/my_rule --rule my_rule
 
 This burns a little on your open listing. Publish the pack right after it, and only then the fix in your own repository, which shows the flaw just as well. Miners who had committed before your burn are paid for what they found. Who commits later gets nothing for what the pack closes. Validators have a day to accept it, and if they need longer, name the hash again. [The rule](incentive-design.md#a-fix-goes-on-chain-first-and-is-shown-second).
 
+## How validators accept it
+
+[`accepted.json`](../accepted.json) lists the packs of other teams that count on our subnet, each with its hash and its first cycle. So a new customer is one new entry, and no code changes. This command checks the pack, refuses it if a check fails, and writes the entry:
+
+```console
+python -m loophole.accept packs/my_rule_1 --target my_rule --since 1300
+```
+
+Send the folder and the list in one pull request. GitHub checks every listed pack again, and we read whether it is fair. Each validator gets both with its next update and [runs the pack apart](incentive-design.md#a-pack-runs-apart) from its key. It refuses to start if a folder does not match its hash. A later version of your rule goes into a folder of its own, under the same `--target`. If a pack turns out wrong before its first cycle, `--refuse` takes it back.
+
 ## If your rule is already live
 
 Let your team read every finding first. Make a key and add its public half, which the command prints, to `pack.py` with an embargo and the number of your subnet. The file holds the secret half, so keep it to yourself:
@@ -100,7 +110,7 @@ A `NOTE` is not a failure. It marks something to look at, for example an ordinar
 - **Whether the pack is fair.** Costs, the ordinary miner and the simulated part need a person who knows the subnet.
 - **Whether the files are the real ones.** Compare the ids with GitHub: `gh api "repos/ORG/REPO/contents/PATH?ref=COMMIT" --jq .sha`
 - **Whether another machine agrees.** Both processes run on yours. Use the same Python version everywhere.
-- **Whether the code is safe.** The check runs it and is not a sandbox. Read a stranger's pack first.
+- **Whether the code is safe outside Linux.** There [the kernel](incentive-design.md#a-pack-runs-apart) keeps it away from the network and your files. On other systems read a stranger's pack before you check it.
 
 ## Did two validators run the same pack?
 

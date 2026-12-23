@@ -200,23 +200,27 @@ class Walls(unittest.TestCase):
                 "a copy of itself": "os.fork()",
                 "another program": "os.execv('/bin/true', ['true'])",
                 "a signal": "os.kill(os.getppid(), 0)",
-                "a second thread": "import _thread; _thread.start_new_thread(print, ())",
-                "reading another process": "open(f'/proc/{os.getppid()}/environ', 'rb').read()",
+                "reading another process": f"open('/proc/{os.getpid()}/environ', 'rb').read()",
                 "looser limits": "import resource; resource.setrlimit(resource.RLIMIT_NOFILE, (999, 999))",
             }.items():
                 with self.subTest(name):
                     status, said, error = self.run_inside(code)
                     self.assertEqual((status, said), (1, ""), error)
-                    self.assertRegex(error[0], "PermissionError|not permitted|can't start new thread|not allowed")
+                    self.assertRegex(error[0], "PermissionError|not permitted|not allowed")
             self.assertEqual(secret.read_text(encoding="utf-8"), "our key")
             self.assertEqual(os.listdir(folder), ["hotkey"])
 
     def test_a_raw_system_call_is_refused_too(self):
         """A pack that gets around Python meets the kernel."""
-        for number in (41, 42, 56, 57, 59, 62, 101, 157, 272, 317, 321, 425, 435, 437):  # socket ... clone3, openat2
-            with self.subTest(number):
+        for number, error in {**dict.fromkeys((41, 42, 56, 57, 58, 59, 62, 101, 157, 272, 317, 321, 425, 437), 1), 435: 38}.items():
+            with self.subTest(number):  # socket, connect, clone, fork ... openat2, and clone3
                 self.assertEqual(self.run_inside(f"print(libc.syscall({number}, 0, 0, 0, 0), ctypes.get_errno())"),
-                                 (0, "-1 1", []))
+                                 (0, f"-1 {error}", []))
+
+    def test_a_thread_is_behind_the_same_walls(self):
+        code = ("import threading\ndef work():\n    try: socket.socket()\n    except OSError as error: print(error.errno)\n"
+                "one = threading.Thread(target=work); one.start(); one.join()")
+        self.assertEqual(self.run_inside(code), (0, "1", []))
 
     def test_too_much_memory_is_an_error_in_the_pack(self):
         status, _, error = self.run_inside("x = bytearray(3 << 30)")
