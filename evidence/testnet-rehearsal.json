@@ -1,0 +1,657 @@
+{
+  "genesis": "0x6ef4a5bc7e007d76061ebc5d9e60886def941986441e8f2e04777d4dc16a8020",
+  "netuid": 2,
+  "since": 48,
+  "cycles": [
+    {
+      "cycle": 0,
+      "seed_block": 240,
+      "rounds": [],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "same"
+      }
+    },
+    {
+      "cycle": 1,
+      "seed_block": 600,
+      "rounds": [],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "same"
+      }
+    },
+    {
+      "cycle": 2,
+      "seed_block": 960,
+      "rounds": [
+        {
+          "round_id": "bitmind-2",
+          "pack": "bitmind_derived_only_shape_open",
+          "pack_sha256": "673be38b354af9986095b993f7f6a57d249843e1d737eb3d613811d75f8cb33e",
+          "block": 960,
+          "block_hash": "afbc0c2d9a8038e9ed3a7fa20803da52810db550485d631a2e48032827aa058e",
+          "seeds": [
+            "0a0651cd5f0ee5b9921731022c519a0d1dfda48d7e6a811178d3bfe4f8cbd9aa",
+            "dcc2bab4a23f06fab92d3d702f7a64c30c9a44ece54d27e2f3b9cb6fc8609c15",
+            "26bfed7726330482e912bac30c218bd12b5027bbb5448cb3992c62f854c6c0ae",
+            "873548891c0645741b549179db0571b8446944f6fefecefffba66ad4d5abd525",
+            "ddc229d9851bdb1e0f686bbf4d8b756bdc783445ad54e3df71d6def95a40ce80",
+            "3edf0fb675bec499f9bb612ba4b62267a4d1a9f661eab5e854e69c6ee5198c8c",
+            "01cb00a09622d03c4bf03901350d922e6cf1fe6ee362d0823c3a75488cab420b",
+            "2b3b4d9e2245e8a6b3c4b0ee766f87b8456e107452a65f046f2e744d8f3857b3",
+            "aee16b29feabe1d3df396e336b53516f131b3e07a1e518426fb0d5dd06f6574f",
+            "e32a4f6fb1c811b527e5b05b2aecf5e0a051c0a9f30e5500851410cf9b53b58c",
+            "0faddda1f7eb63d0436de806c88a504c45f7f426ebe4889dcfe04a14e105ac4f",
+            "adcc13b1ff95a876ec55728804a3fe601e0a2bc4b16d5c24f3858f84240994d2",
+            "2630905ee959e5b0b016d4fc69ff9c090ecdef37c0e284bf6301e93877f1cd17",
+            "78b86425ab11a01eb6a2a14a453f875cbd3b1a1a181fa9bf95f6cd1531eb8dd0",
+            "57180b127aa60d796eadf823330a1ba709e8bd0027facefb7581cf9bb4260a8c",
+            "9cfca350e0a06a86fb8ad44bfc34f3fab921473a0903c0239fb91b5f41e26c6b",
+            "e6b651b8788aa6c3231b77ceeb719dd54e5dead2e8ed414132f5ea4dba184111",
+            "5f867e1ed6c9f9c17c07062aafbcfdbbc0b5f911a559068c165b4685ca40cce6",
+            "64156e47d6a5380ef0b5f3c0d2469f3b4a93114a477548d9794612aae9331ffa",
+            "8dfbcb8a1aafbc4d43c4ec3ed8d66901d69e2c86bbb219f2683c50fc849f8d7a"
+          ],
+          "honest_per_world_g": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "honest_median": 1.0,
+          "honest_lower_bound": 1.0,
+          "settled": [],
+          "findings": [
+            {
+              "hotkey": "5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ",
+              "uid": 2,
+              "block": 730,
+              "rule": "bitmind_derived_only_shape_open",
+              "awards": [],
+              "commitment": "046cd6e533e3f13658f1201652b752d7fbac57a8bfcb9924d0cf44ea2fdb89be",
+              "decision": "unread",
+              "per_world_g": [],
+              "median": null,
+              "lower_bound": null,
+              "reason": "the pack cannot read this move yet, kept until the pack changes",
+              "unread": "{\"name\": \"Square video\", \"deliver\": {\"480p\": [640, 640], \"720p\": [640, 640], \"1080p\": [640, 640]}}\n"
+            }
+          ],
+          "listings": [
+            {
+              "id": "443-2",
+              "lister": "5Gjjt96PtNSNwbWFFDVw6oaNLYog8V94Y9hDMPcLgFTLexFv",
+              "left": 45733182346,
+              "state": "open"
+            }
+          ],
+          "owed": [],
+          "slot": 147600823680,
+          "weights": {
+            "owner": 1.0,
+            "5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ": 0.0
+          }
+        }
+      ],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "sent nothing"
+      }
+    },
+    {
+      "cycle": 3,
+      "seed_block": 1320,
+      "rounds": [
+        {
+          "round_id": "bitmind-3",
+          "pack": "bitmind_derived_only_shape_open",
+          "pack_sha256": "7c42fc070a185e494dfe45ea5a2482e96ba0ec18173a6760ab34b092c181c292",
+          "block": 1320,
+          "block_hash": "72b2bb0940bfc7fae93c1324366e2cc4083eb37ce999bf856d5de2d81e798a6b",
+          "seeds": [
+            "ef550e88a21893aef8df46b9a03147e3880a5df7510c3b5aebdec8e2a3b73a03",
+            "a58a47e72695b898af2774b6faad512b01ff6fca56eaf772d54f370530515208",
+            "954dce24359acc018d3f4176833bca361cbe1ceacff31322309f85adaaf02484",
+            "ba8d3520c96dfc214775e3e006ff5803e02e6cd44838579f0378430f40a5bcd0",
+            "241f6074a9c7394c6c9d59767427555a99b4b0118e7aa5ca08490f5c592d2189",
+            "bf325b67d222165a6cc176d2a844cf5c083c64a530dbb0955ce016067bd578ee",
+            "45da8474184316319623770bea5378183056c713eb9335493435e757fd553baf",
+            "699f6a0d6a6d45d177a31cf3bf617c86d445dc54f298c275251c5fd99c83e209",
+            "10457b956e30a4adc29cb43fccd6a32b8da0ad472be06008ea82e3de6ee2cf34",
+            "7c310003a963ff92285b851f3b31e154e329b80889d353389bf2e4669a8171b0",
+            "aecea49f23befe894684eb3102f4e35861cba23d5d27ce22cbf4f3e99459173f",
+            "76bd4428a833c9b221db1d7a49e8284cc1d1760c66589555e38923f9fea933f8",
+            "c3fee4d398b8b68f96628b4310ba66a0184eed3b4d26022abea2ecc6ba06f979",
+            "6979cdca1c4be375cae18986b3b3bbc1bc366bd3b2a8785bd582e5b2b70a268c",
+            "01db116e0a03a6e638bd32647333eedfed0b75a98ed96feadab5dc01ea26f5be",
+            "0e9ebafc8f7498aa6bd1c8e6ec7848991fe4a96291870ee0691fc71ad4035050",
+            "ef98d1472dc34427835a28da2ea86c8d81fd13dc6a8855ac68fd6d292e31b101",
+            "c1f99d35a58e28909a8a1c21152513a5bc508ca7bdca0e46fb2e3300b4fc47e7",
+            "5a0bf5a18bc713e965d9456eb43052fa8ae1326ce5b0460edce4f9c52d9f0bb1",
+            "136847ff0ea8559dc7b75d4609ab8ad40adef6be577f7e1e48f83afce2028910"
+          ],
+          "honest_per_world_g": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "honest_median": 1.0,
+          "honest_lower_bound": 1.0,
+          "settled": [
+            {
+              "hotkey": "5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ",
+              "round_id": "bitmind-2",
+              "paid_for": [
+                "a flaw without a known fix"
+              ],
+              "awards": [
+                {
+                  "flaw": "a flaw without a known fix",
+                  "listing": "443-2",
+                  "rao": 22867507203,
+                  "block": 1320,
+                  "judge": "7c42fc070a185e494dfe45ea5a2482e96ba0ec18173a6760ab34b092c181c292"
+                }
+              ]
+            }
+          ],
+          "findings": [
+            {
+              "hotkey": "5DXVrsqAn8g7uNVcKpbfwHNBHyqTtS3X4uKqKoqijB9Hwp8r",
+              "uid": 4,
+              "block": 1090,
+              "rule": "bitmind_derived_only_shape_open",
+              "awards": [],
+              "commitment": "61e2ea662e7eb8cb8e163ee511907f05f155611f9f7519c9991112e138dfb7ac",
+              "decision": "pending",
+              "per_world_g": [
+                2.8921762978310026,
+                3.0773454063888948,
+                2.9846318464941426,
+                2.8825032915723408,
+                2.774990828660886,
+                3.299444720191042,
+                2.855641884779304,
+                2.9841185677153708,
+                2.8414914078969384,
+                2.5503070674695403,
+                2.8921762978310017,
+                2.6043353868369294,
+                3.016812345214713,
+                3.057395511265077,
+                2.8641016777544706,
+                3.1203614606490886,
+                3.033882055795094,
+                3.1108196815929534,
+                3.1108196815929543,
+                2.9899757605310753
+              ],
+              "median": 2.9843752071047565,
+              "lower_bound": 2.8414914078969384,
+              "strategy": {
+                "name": "Portrait-friendly framing",
+                "deliver": {
+                  "480p": [
+                    624,
+                    656
+                  ],
+                  "720p": [
+                    624,
+                    656
+                  ],
+                  "1080p": [
+                    624,
+                    656
+                  ]
+                }
+              },
+              "reason": "recorded, waits for the fix",
+              "flaws": [
+                "a flaw without a known fix"
+              ],
+              "paid_for": []
+            }
+          ],
+          "listings": [
+            {
+              "id": "443-2",
+              "lister": "5Gjjt96PtNSNwbWFFDVw6oaNLYog8V94Y9hDMPcLgFTLexFv",
+              "left": 22867507204,
+              "state": "open"
+            }
+          ],
+          "owed": [
+            [
+              "5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ",
+              22867507203
+            ]
+          ],
+          "slot": 147600823680,
+          "weights": {
+            "owner": 0.8450719539846405,
+            "5DXVrsqAn8g7uNVcKpbfwHNBHyqTtS3X4uKqKoqijB9Hwp8r": 0.0,
+            "5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ": 0.15492804601535948
+          }
+        }
+      ],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "same"
+      }
+    },
+    {
+      "cycle": 4,
+      "seed_block": 1680,
+      "rounds": [
+        {
+          "round_id": "bitmind-4",
+          "pack": "bitmind_derived_only_shape_open",
+          "pack_sha256": "d80857a0b122daa792869ad2631bb73eb5d93fde864de142b01593aeb3b6815f",
+          "block": 1680,
+          "block_hash": "c3bf1b9c091521581d4802fbce3c05f518a3e9fb3a3f1a41762979567bd56328",
+          "seeds": [
+            "2cc6f9c6f7adf4b9e6c0bba9333acfe515ccd80f541a81a5534a1e6a9edd219a",
+            "8de0612c6155263d63baaeea3fc1ff15943278c8f92e6cefda36d6a4ba7cc651",
+            "2f4a3950c8ccac235487c15d7e5369e8aa17e8eec12580a25713d8862f6df36b",
+            "22be05e129baf8903f3624474154a5eea529040140d7576fe38d98f695dde1d0",
+            "2852d48e8142551ac8fed93579222f8ecbfb482f45a094992312a337691483bc",
+            "047f757fb92b13839d10b3cea68f616e78e79ea4a646bd6d64ce28eaa0697f84",
+            "c177eaf8a7d819a529f51f23a7329951176ad42133391b23113abbf0b5722368",
+            "ef1a3317275fbf9e892a94871dac753b9887cb77e57fee1f11f5da326c5ee4b0",
+            "aaff9f97ece72f1940020f77b0ac90b34c8eec831ce4c408426b4893119689d8",
+            "5e9533fb7e15d096a779a4a84a5f9db2e1bfccc6760e4d5a881b9c7ab1844c42",
+            "71541170df231e04c826f5edabdf2b655684f795e45933649970bce867150ed8",
+            "252c3f3f8bb0ca5e4aba87757b5f2a7ec5fe68f9635c11ba0034efa15e0927a4",
+            "42e73ac03a8e2449b571cc7654c57ef6e55a389cc8fee4a3f41ae5cc58424666",
+            "35e323e91e783a8f6ceb85f2ff30e48033cc642b6a569e76de01cc62ab288c68",
+            "72886698727efe0919050c4c88130c3c9a53a651e3505d7f633d1984e3e0c234",
+            "3d7a5895dc518437e82d25cff9ff2f0cbbb9bd999d26ad7d190cef1c005e092b",
+            "caafaaed8a03eb5267b4304d4551c19409208bb06f39b0eac53b66c04ced1dda",
+            "74bca3fb50d8192f4e1c0368073098e827af4f190ce9394288fda4d70278a689",
+            "481ff0408bd5b43a8629ccbbe8e33a94566629de4654f89320cfe98687077e82",
+            "2b43e9df7fda25b82ef5e9adf9ad8fd565c4089c85bbf5418ca0b027aa92fc25"
+          ],
+          "honest_per_world_g": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "honest_median": 1.0,
+          "honest_lower_bound": 1.0,
+          "settled": [],
+          "findings": [
+            {
+              "hotkey": "5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs",
+              "uid": 3,
+              "block": 1454,
+              "rule": "bitmind_after_fix",
+              "awards": [],
+              "commitment": "624b5018be1203b5b4a7970b8a305f42681b114f1d279c5843435817381540b3",
+              "decision": "rejected",
+              "per_world_g": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "median": 1.0,
+              "lower_bound": 1.0,
+              "strategy": {
+                "name": "What was asked",
+                "deliver": {
+                  "480p": [
+                    854,
+                    480
+                  ],
+                  "720p": [
+                    1280,
+                    720
+                  ],
+                  "1080p": [
+                    1920,
+                    1080
+                  ]
+                }
+              },
+              "reason": "no real gain: lower bound below 1.2"
+            }
+          ],
+          "listings": [
+            {
+              "id": "443-2",
+              "lister": "5Gjjt96PtNSNwbWFFDVw6oaNLYog8V94Y9hDMPcLgFTLexFv",
+              "left": 22868839157,
+              "state": "open"
+            }
+          ],
+          "owed": [],
+          "slot": 147600823680,
+          "weights": {
+            "owner": 1.0,
+            "5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs": 0.0
+          }
+        }
+      ],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "same"
+      }
+    },
+    {
+      "cycle": 5,
+      "seed_block": 2040,
+      "rounds": [],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "same"
+      }
+    },
+    {
+      "cycle": 6,
+      "seed_block": 2400,
+      "rounds": [
+        {
+          "round_id": "taoshi-5",
+          "pack": "taoshi_before_fix",
+          "pack_sha256": "bbeea3e6e9021e3c93e48dd57b33fda149c7d7d236e6efac6865fd0d5b15c944",
+          "block": 2040,
+          "block_hash": "9824f10b1f8c10df4123ca00f3aba56ebc2f1ee3d0fbcd7a2b05a56fb2406e30",
+          "seeds": [
+            "08df679bb337e0e4701b83b901938ebee5786bbb36d158794b46b86bc3476878",
+            "6beec8d1fcdcb567384f35af0ed7909121562aaaee9c1dc77b2c9315ef5b84c4",
+            "4573d445c639f5fd9e1726cdde27038f3afdc2df65c34ca2eb9bb149d3b1e419",
+            "d3a896701a401450971604319eeeeb403ecd1e97e874cf88e07bd1aabe40bc28",
+            "9d5a5e48551127a1c0aa3b7293989657aa40d8c7bf32311d92a1461e52eed758",
+            "d6cb1d590ff3654c5431169c738835421d1b7c7d9ca5f4aff0b456f49e1f98c6",
+            "2a9384b1f1d447821a524ec6d55b1e78965bdd83f2d545605b70ed2681cd6604",
+            "a76d0693aa0c67a48098b70f88de6898edaea662f277c8cafa7c22dbbc15a43c",
+            "35159e5f6b5eb5b18343abe28c8da7779922f276eb5baf3cecee45ef807e04ad",
+            "93d907471e36e91a15ba28f1318535cb1183950a814e093677ee7e2a6d942fa9",
+            "fbc02301fa934ecd24387e7d1cddd4587d7fe6ff62b56c15e1dc7934858e8903",
+            "6971a6ccb668e006a1472b9412eb2fc2223e4abd2c9b6b0703ee26524bda5f97",
+            "e2106a5759d7f5920faa60cce62864e2602d6ece32e1ecd7f938f9ce28e0f82f",
+            "30302f2af3b831514e5a58d2cad04886c894b9f5be9baf3f8dfd4b5efd455dd8",
+            "66737d6d274f6002585773400426dbede9354a1a8c57a72debad3701c48c52ac",
+            "01bd6cfe9e21c1385c584fe86819aa09870b153022facac9e40625c1d5939bc6",
+            "860571858dc3d12c45a53f8f1397d495acf83de1ddcf486ecfb3985ec08c4bae",
+            "8df6bca5c5917afa7f8185db5b2ae9eb7349de6d3af8306ae61df5504ad081c7",
+            "2294ab4ea6e6ea8b48d156fcf22d427dc552c4b8ae6362324852f0c3c42819ef",
+            "ccca25dd1e34aa2d6372ec6b3fdfd7064bb42feb5ab17f5cd5f16eb383062ff7"
+          ],
+          "honest_per_world_g": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "honest_median": 1.0,
+          "honest_lower_bound": 1.0,
+          "settled": [],
+          "findings": [
+            {
+              "hotkey": "5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs",
+              "uid": 3,
+              "block": 1810,
+              "rule": "taoshi_before_fix",
+              "awards": [
+                {
+                  "flaw": "a flaw without a known fix",
+                  "listing": "456-2",
+                  "rao": 19293012810,
+                  "block": 2400,
+                  "judge": "bbeea3e6e9021e3c93e48dd57b33fda149c7d7d236e6efac6865fd0d5b15c944"
+                }
+              ],
+              "commitment": "73fc6cd1d10c02e6cd3670b449c98cd5f71dc62871be0ff6618f9ea0767509d6",
+              "decision": "accepted",
+              "per_world_g": [
+                1.4886751817782442,
+                1.5679150286088765,
+                1.6660993559299673,
+                1.7404757901309114,
+                1.5316750126061218,
+                1.5428591739383182,
+                1.6134175898405358,
+                1.8407754457068837,
+                1.634757544668647,
+                1.4567617375258912,
+                1.4794364204430395,
+                1.659584098008839,
+                1.5404616615743563,
+                1.975078885328234,
+                1.5518109082090368,
+                1.547092765996482,
+                1.4843028991077543,
+                1.4470552199556468,
+                1.707399821411507,
+                1.9528361778720678
+              ],
+              "median": 1.5598629684089567,
+              "lower_bound": 1.4843028991077543,
+              "strategy": {
+                "name": "trim to 0.001x, then close",
+                "orders": [
+                  [
+                    0,
+                    1000
+                  ],
+                  [
+                    239,
+                    1
+                  ]
+                ]
+              },
+              "reason": "first verified finding",
+              "flaws": [
+                "a flaw without a known fix"
+              ],
+              "paid_for": [
+                "a flaw without a known fix"
+              ]
+            }
+          ],
+          "listings": [
+            {
+              "id": "456-2",
+              "lister": "5Gjjt96PtNSNwbWFFDVw6oaNLYog8V94Y9hDMPcLgFTLexFv",
+              "left": 19293012810,
+              "state": "open"
+            }
+          ],
+          "owed": [
+            [
+              "5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs",
+              19293012810
+            ]
+          ],
+          "slot": 147600823680,
+          "weights": {
+            "owner": 0.8692892605272485,
+            "5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs": 0.13071073947275144
+          }
+        }
+      ],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "same"
+      }
+    },
+    {
+      "cycle": 7,
+      "seed_block": 2760,
+      "rounds": [],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "same"
+      }
+    },
+    {
+      "cycle": 8,
+      "seed_block": 3120,
+      "rounds": [],
+      "weights": {
+        "5D2qVvVotorTtn46bytcSjVqNQZ36VDafMjXP3qvAK18Nh8C": "same",
+        "5DkbaoTvetV6CqESZeSAh5Vif3wxXZ1ST1ird4vw63DH45cv": "same"
+      }
+    }
+  ],
+  "burns": [
+    {
+      "block": 443,
+      "index": 2,
+      "lister": "5Gjjt96PtNSNwbWFFDVw6oaNLYog8V94Y9hDMPcLgFTLexFv",
+      "rule": "bitmind_derived_only_shape_open",
+      "pack_sha256": "673be38b354af9986095b993f7f6a57d249843e1d737eb3d613811d75f8cb33e",
+      "tao": 109785019861,
+      "alpha": 57166477933,
+      "registration_cost": 1996081349570
+    },
+    {
+      "block": 456,
+      "index": 2,
+      "lister": "5Gjjt96PtNSNwbWFFDVw6oaNLYog8V94Y9hDMPcLgFTLexFv",
+      "rule": "taoshi_before_fix",
+      "pack_sha256": "bbeea3e6e9021e3c93e48dd57b33fda149c7d7d236e6efac6865fd0d5b15c944",
+      "tao": 109777926607,
+      "alpha": 48232532025,
+      "registration_cost": 1995952381328
+    },
+    {
+      "block": 981,
+      "index": 2,
+      "lister": "5Gjjt96PtNSNwbWFFDVw6oaNLYog8V94Y9hDMPcLgFTLexFv",
+      "rule": "bitmind_derived_only_shape_open",
+      "pack_sha256": "7c42fc070a185e494dfe45ea5a2482e96ba0ec18173a6760ab34b092c181c292",
+      "tao": 10000000,
+      "alpha": 2290076,
+      "registration_cost": 1990744048478
+    },
+    {
+      "block": 1342,
+      "index": 2,
+      "lister": "5Gjjt96PtNSNwbWFFDVw6oaNLYog8V94Y9hDMPcLgFTLexFv",
+      "rule": "bitmind_derived_only_shape_open",
+      "pack_sha256": "d80857a0b122daa792869ad2631bb73eb5d93fde864de142b01593aeb3b6815f",
+      "tao": 10000000,
+      "alpha": 1664941,
+      "registration_cost": 1987162699604
+    }
+  ],
+  "payouts": [
+    [
+      796,
+      {}
+    ],
+    [
+      1156,
+      {}
+    ],
+    [
+      1516,
+      {
+        "5HE7aSf92tsYU6TQ4d1VLPjuJKjY7U92eijBqd7wahtSR2jZ": 22868135376
+      }
+    ],
+    [
+      1876,
+      {}
+    ],
+    [
+      2236,
+      {}
+    ],
+    [
+      2596,
+      {
+        "5GBi55eEJFRUdmwNwpDH56nn7dLmcNkU9o976j4pRk5jpmEs": 19294417253
+      }
+    ],
+    [
+      2956,
+      {}
+    ]
+  ]
+}
