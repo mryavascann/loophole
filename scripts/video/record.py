@@ -75,24 +75,26 @@ def record_page(folder, site="docs"):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with browser(folder) as (page, film, mark):
         page.goto(f"http://127.0.0.1:{server.server_port}/")
-        page.evaluate("document.documentElement.style.zoom = 1.6; document.getElementById('try').scrollIntoView()")
-        fields = page.locator("#plan input")
+        # Larger letters, and room below so that the form can stand at the top of the picture.
+        page.evaluate("document.documentElement.style.zoom = 1.45; document.body.style.paddingBottom = '100vh'; "
+                      "document.getElementById('try').scrollIntoView()")
         film()
 
-        def replay():
-            page.locator("#go").click()
+        def send():
+            page.click("#go")
             page.wait_for_function("!document.getElementById('go').disabled && document.querySelector('.verdict')", timeout=60000)
-            mark(page.locator(".verdict").inner_text())
-        page.wait_for_timeout(800)
-        replay()
-        page.wait_for_timeout(2500)
-        for number in range(6):
-            fields.nth(number).click(click_count=3)
-            page.keyboard.type("640", delay=70)
-            page.wait_for_timeout(120)
-        page.wait_for_timeout(500)
-        replay()
-        page.wait_for_timeout(2500)
+            mark(page.locator("#answer").inner_text() + "\n")
+        page.wait_for_timeout(1000)
+        send()
+        page.wait_for_timeout(3000)
+        for name in ("width", "height"):
+            page.click(f"[name={name}]", click_count=3)
+            page.wait_for_timeout(250)
+            page.keyboard.type("640", delay=160)
+            page.wait_for_timeout(250)
+        page.wait_for_timeout(400)
+        send()
+        page.wait_for_timeout(3000)
     server.shutdown()
 
 

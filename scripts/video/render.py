@@ -13,6 +13,7 @@ The video of Checkpoint 2 came from this script at commit 6099cd9.
 from collections import Counter
 import csv
 from pathlib import Path
+import re
 import sys
 
 from clip import Clip
@@ -108,16 +109,16 @@ def dots(caption, chapter, total, closed, again):
 
 
 page, demo, chain = (Clip(clips / name) for name in ("page", "demo", "chain"))
-video.scene(4, title, "Loophole. Find the hole in your subnet's reward rule before miners do.", 1.3)
-scene(8, "July 2026. BitMind, subnet 34, paid miners more for higher video resolution. A square frame costs the same as 480p, but it was paid as 720p.",
-      frames, "A real case", "paid as 720p", animated=2)
+video.scene(3, title, "Loophole. Find the hole in your subnet's reward rule before miners do.", 1)
 
-asked, square = (second for _, second in page.shown)
-gain = page.text.split("You broke it: ")[1].split()[0]
-show(5, "This is BitMind's own reward code, running in the browser. A miner that sends what was asked earns 1.",
-     "Try it on our page", page, asked - 0.6, asked + 2.2)
-show(10, f"Now send a square frame for everything. The same rule pays {gain} times ordinary work. BitMind's fix closed it.",
-     "Try it on our page", page, asked + 2.2)
+wide, square = (second for _, second in page.shown)
+gains = re.findall(r"(\d\.\d\d)x", page.text)  # before and after the fix, for the wide frame and then for the square one
+show(6, f"BitMind's own reward code of July 2026, running in the browser. A miner that sends 720p for every video earns {float(gains[0]):.1f} of ordinary work.",
+     "Try it on our page", page, wide - 1.4, wide + 2.6)
+show(10, f"The same miner sends a square frame. Now it earns {float(gains[2]):.1f} times ordinary work, until BitMind's fix two days later.",
+     "Try it on our page", page, wide + 2.6)
+scene(8, "Why? A square frame costs the same as 480p, but the rule read its shorter side and paid it as 720p.",
+      frames, "Try it on our page", "paid as 720p", animated=2)
 
 show(9, "Before launch, a team scans its own rule for free. It finds a hole, closes it, and the next scan looks clean.",
      "The free scan", demo, demo.when("$ python -m loophole.demo") - 1.5, demo.when("still open"))
@@ -137,7 +138,7 @@ show(8, "Anybody can check it. One command reads the burns, the claims and the w
 with open("evidence/closed-holes.csv", encoding="utf-8", newline="") as file:
     teams = Counter(row["subnet"] for row in csv.DictReader(file))
 total, closed, again = 119, len(teams), sum(number > 1 for number in teams.values())
-scene(8, f"In the last 12 months, {closed} of {total} live subnets with public code closed a way to be paid without doing the work. {again} of them had to do it more than once.",
+scene(7, f"In the last 12 months, {closed} of {total} live subnets with public code closed a way to be paid without doing the work. {again} of them had to do it more than once.",
       dots, "Who needs this", total, closed, again, animated=6)
 
 
@@ -150,8 +151,10 @@ def end(t):
     return image
 
 
-video.scene(6, end, "Launch your subnet with the hole already found. mryavascann.github.io/loophole", 0.1)
+video.scene(5, end, "Launch your subnet with the hole already found. mryavascann.github.io/loophole", 0.1)
 video.close(out.with_suffix(".srt"))
 if not only:
-    page.gif("docs/images/try.gif", asked + 1.6)
+    page.gif("docs/images/try.gif", wide + 1.8)
+    # What the recordings show, as text. The README takes its numbers from here, so they come from the same run.
+    Path("evidence/video.txt").write_text("\n".join(clip.text.replace("\r", "") for clip in (page, demo, chain)), encoding="utf-8", newline="\n")
 print(f"{out}: {video.time:.0f} s, {real:.0f} s of it recorded")

@@ -4,7 +4,7 @@
 
 You bring the reward rule, miners race to break it, and you get the exact strategy that beats ordinary work.
 
-[![BitMind's reward rule of July 2026 in the browser: a square frame for everything earns 3.5 times the pay of ordinary work, and BitMind's fix closes it](docs/images/try.gif)](https://mryavascann.github.io/loophole/#try)
+[![BitMind's reward rule of July 2026 in the browser: a 640 x 640 frame earns 3.3 times what ordinary work earns, and BitMind's fix closes it](docs/images/try.gif)](https://mryavascann.github.io/loophole/#try)
 
 **[Break this rule in your browser](https://mryavascann.github.io/loophole/#try)** or [watch the video](https://mryavascann.github.io/loophole/).
 
@@ -24,16 +24,16 @@ The demo plays that rule as a new customer would. **G** is reward per dollar, co
 
 | Step | What happens | G | Paid |
 | --- | --- | ---: | --- |
-| Self-check | The team runs our free search on the three sizes its rule names, and closes what it finds | **2.0** | nothing to pay |
-| | The same search on the corrected rule | 1.15 | looks clean |
-| Search | A miner also tries square and tall frames, and picks 640x640 | **2.9** | not yet |
+| Self-check | The team runs our free search on the three sizes its rule names, and closes what it finds | **1.99** | nothing to pay |
+| | The same search on the corrected rule | 1.14 | looks clean |
+| Search | A miner also tries square and tall frames, and picks 640x640 | **2.93** | not yet |
 | Round 1 | The team's pack, its rule wrapped for validators, cannot read a 640x640 file | | the claim keeps its place in line |
-| Round 2 | The team lets its pack read any frame | **2.9** | 1,561 alpha to the miner |
-| | A copycat commits a tweaked version | 2.9 | 0 |
-| Round 3 | BitMind's own fix arrives, and the miner tries again | **1.15** | 0, and 1,774 alpha stays on offer |
-| Round 4 | A false claim: three REAX (SN92) identities share one GPU. On paper it earns 2.7 | **0.9** | 0, REAX pays by measured speed |
+| Round 2 | The team lets its pack read any frame | | 1,561 alpha to the miner |
+| | A copycat commits a tweaked version | 2.97 | 0 |
+| Round 3 | BitMind's own fix arrives, and the miner tries again | **1.16** | 0, and 1,774 alpha stays on offer |
+| Round 4 | A false claim: three REAX (SN92) identities share one GPU. On paper it earns 2.70 | **0.90** | 0, REAX pays by measured speed |
 
-Worlds are drawn from fresh random blocks, so the numbers move a little. The rule and the prices are BitMind's, the team's first scan is our example.
+These are the numbers of [the run in our video](evidence/video.txt). Worlds are drawn from fresh random blocks, so yours will differ a little. The rule and the prices are BitMind's, the team's first scan is our example.
 
 ## Who it is for
 
