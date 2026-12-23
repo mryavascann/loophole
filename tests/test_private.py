@@ -179,6 +179,29 @@ class Private(Live):
         with self.assertRaisesRegex(ValueError, "same key and embargo"):
             self.validator("x")
 
+    def test_a_live_subnets_pack_counts_once_its_owner_has_named_it(self):
+        """So its owner vouches for the key in the pack, and nobody else can put a live rule up for attack."""
+        live = accept(variant(self.any_frame, self.root / "packs" / "live", "\nSUBNET = 34\n"))
+        self.targets = {"bitmind": [live]}
+        owners = {34: lambda block: "seller" if block < 1500 else "bitmind"}
+        with patch.object(PrivateStored, "subnet_owner", lambda self, subnet, block: owners[subnet](block), create=True):
+            self.list(100, live.pack, lister="stranger")
+            self.list(200, live.pack, lister="bitmind")           # not the owner yet
+            self.history.play("ann", Cycle(1), SQUARE)
+            self.list(Cycle(5).opens + 5, live.pack, lister="bitmind")
+            self.history.play("bob", Cycle(6), SQUARE)
+            self.history.head = Cycle(6 + EMBARGO).closes + 5
+            validator = self.validator("one")
+            validator.catch_up()
+        self.assertEqual([(claim["hotkey"], bool(claim["awards"])) for claim in read_ledger(validator.chain)], [("bob", True)])
+
+    def test_a_live_rule_has_to_be_private(self):
+        for text in ("\nSUBNET = 34\n", f"\nSUBNET = 'x'\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = 3\n",
+                     f"\nSUBNET = -1\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = 3\n"):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "SUBNET"):
+                self.targets = {"bitmind": [accept(variant(bitmind, self.root / "packs" / f"p{uuid4().hex[:6]}", text))]}
+                self.validator("one")
+
     def test_anybody_can_check_the_rows(self):
         self.list(100, self.any_frame)
         self.history.play("ann", Cycle(1), SQUARE)
@@ -338,6 +361,10 @@ class OnTheChain(unittest.TestCase):
     def test_time_comes_from_the_chain(self):
         self.assertEqual((self.chain.time_at(40), self.chain.block_time), (1_692_900_000_000, 12_000))
         self.assertEqual(self.asked, [(("Timestamp", "Now"), 40)])
+
+    def test_the_owner_is_read_at_the_block_of_the_burn(self):
+        self.chain.query = lambda item, *params, block=None: (item, params, block)
+        self.assertEqual(self.chain.subnet_owner(34, 40), ("SubnetOwner", (34,), 40))
 
 
 if __name__ == "__main__":

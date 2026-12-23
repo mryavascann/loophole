@@ -43,7 +43,7 @@ If nobody finds anything in 90 days, the team knows that a paid race did not bre
 
 A team can always burn more. The reward grows with it. For comparison, one audit firm puts a simple token contract at [$5,000 to $20,000](https://www.sherlock.xyz/post/smart-contract-audit-pricing-a-market-reference-for-2026).
 
-A live rule can only be listed by the coldkey that owns that subnet on chain.
+A live rule can only be listed by the coldkey that owns that subnet on chain. Its pack says `SUBNET = 34`, for example, and counts for nothing until a listing by the owner has named it. After that, anybody can add to the reward.
 
 **Free pilots have no budget.** We run our own reference search on a team's rule and hand over the result. No miner is paid, so there is nothing to farm.
 
@@ -178,9 +178,9 @@ Amounts are whole numbers of rao, a billionth of an alpha, so no validator needs
 
 ## Built and not built
 
-Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, moves that wait for a pack that reads them, debts that become weights, findings on a live rule that its team reads first, and a new row of weights every cycle.
+Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, moves that wait for a pack that reads them, debts that become weights, findings on a live rule that its team reads first and that only the subnet's owner can put up, and a new row of weights every cycle.
 
-**Real on our [local node](localnet.md):** the burn that opens a listing, its message, the registration cost behind the minimum fee, and what each epoch paid a miner. Validators read all four from the chain. **Still simulated:** in `loophole.demo` the chain keeps burns and emission in memory, and one round of weights counts as one tempo. **Missing:** the check that only the owner lists a live rule and its higher minimum fee, a market price for our alpha, and a testnet run ([ready to start](testnet.md)). Two limits come from the chain. An epoch that covers more blocks than usual overpays a little. And if the validators that set weights hold less than half of the active stake, no miner is paid at all. Our subnet turns encrypted weights off, because they would pay a tempo late and there is nothing to hide: every row follows from public data.
+**Real on our [local node](localnet.md):** the burn that opens a listing, its message, the registration cost behind the minimum fee, and what each epoch paid a miner. Validators read all four from the chain. **Still simulated:** in `loophole.demo` the chain keeps burns and emission in memory, and one round of weights counts as one tempo. **Missing:** the higher minimum fee of a live rule, a market price for our alpha, and a testnet run ([ready to start](testnet.md)). Two limits come from the chain. An epoch that covers more blocks than usual overpays a little. And if the validators that set weights hold less than half of the active stake, no miner is paid at all. Our subnet turns encrypted weights off, because they would pay a tempo late and there is nothing to hide: every row follows from public data.
 
 ## Sources and assumptions
 

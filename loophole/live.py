@@ -16,7 +16,7 @@ from .budget import Budget
 from .burns import MESSAGE
 from .chain import SALT_BYTES, Burn
 from .demo import ANY_FRAME, FIRST_DRAFT, WITH_FIX
-from .packs import fingerprint, privacy, variant
+from .packs import fingerprint, live_subnet, privacy, variant
 from .subtensor_chain import steps
 from .validator import Round, _save, covered_by, knowledge, next_weights, owed, pay, read_ledger
 
@@ -166,6 +166,8 @@ class Validator:
         rules = [rule for versions in targets.values() for rule in {rule for version in versions for rule in version.pack.RULES}]
         if len(rules) != len(set(rules)):
             raise ValueError("a rule is in two targets")
+        for version in (version for versions in targets.values() for version in versions):
+            live_subnet(version.pack)  # refuses a wrong one now, not in some later cycle
         self.embargo = {}  # by target. All its cycles wait equally long, so an older claim is never judged later
         for name, versions in targets.items():
             (_, self.embargo[name]), *others = {privacy(version.pack) for version in versions}
@@ -268,17 +270,25 @@ class Validator:
 
         It is the latest accepted pack that any listing has named. A listing that names an older one follows,
         so nobody can bring an older pack back, and a stranger's listing cannot leave the team's behind.
+        A pack for a live subnet counts only once the owner of that subnet has named it.
         """
         versions = [version for version in self.targets[name] if version.since <= cycle.number]
         budget = Budget(burns, floor=self.chain.floor)
         budget.at(cycle.opens)
-        while versions and versions[-1].digest not in budget.named:
+        while versions and not self.vouched(versions[-1], budget.named.get(versions[-1].digest, ())):
             versions.pop()
         if not versions:
             return None, burns
         known = {version.digest for version in versions}
         return versions[-1], [replace(burn, pack_sha256=versions[-1].digest) if burn.pack_sha256 in known else burn
                               for burn in burns]
+
+
+    def vouched(self, version, burns):
+        """Has a listing named this pack? One for a live subnet has to be named by the subnet's owner of that moment."""
+        subnet = live_subnet(version.pack)
+        return bool(burns) if subnet is None else any(
+            self.chain.subnet_owner(subnet, block) == lister for lister, block in sorted(burns))
 
 
 def sent_rows(chain, first, last):

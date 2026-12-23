@@ -51,6 +51,14 @@ def privacy(pack):
     return bytes.fromhex(key), embargo
 
 
+def live_subnet(pack):
+    """Number of the live subnet that uses this rule, or None."""
+    number = getattr(pack, "SUBNET", None)
+    if number is not None and (type(number) is not int or number < 0 or not privacy(pack)[0]):
+        raise ValueError("SUBNET is the number of a live subnet, and its pack needs OWNER_KEY and EMBARGO too")
+    return number
+
+
 def variant(pack, folder, text):
     """Another version of a pack: a copy with `text` added to pack.py. Its files differ, so its hash does too."""
     shutil.copytree(Path(pack.__file__).parent, folder, ignore=shutil.ignore_patterns("__pycache__"))

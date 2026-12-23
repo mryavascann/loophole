@@ -65,6 +65,7 @@ python -c "from loophole.private import new_key; print(*map(bytes.hex, new_key()
 ```python
 OWNER_KEY = "the second value"
 EMBARGO = 60  # cycles of 72 minutes, so three days
+SUBNET = 34   # yours. The pack counts once the coldkey that owns this subnet has listed it
 ```
 
 You see a finding minutes after it was made, and everybody else when the embargo ends. The miner is paid then, whether you have fixed it or not. [How it works](incentive-design.md#live-rules-the-team-reads-first).

@@ -240,6 +240,10 @@ class SubtensorChain:
         from .private import unlock
         return unlock(lock)
 
+    def subnet_owner(self, netuid, block):
+        """The coldkey that owned a subnet at a block."""
+        return self.query("SubnetOwner", netuid, block=block)
+
     def time_at(self, block):
         """When a block was made, in milliseconds."""
         return self.sub.query(("Timestamp", "Now"), block=block)

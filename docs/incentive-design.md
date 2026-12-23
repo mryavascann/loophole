@@ -76,6 +76,7 @@ Nobody has to believe the miner or the team about the first copy. Its one-time k
 | Show the file in the open on a private rule | It does not count |
 | Read a finding as the team and claim it yourself | Commitments of that cycle are already closed, and a later one is behind the finder's |
 | Change the pack or stop paying after reading | The pack and the listings of a cycle are fixed before it opens, and the alpha is burned |
+| List another team's live rule, or swap the key in its pack | The pack of a live subnet counts only once the coldkey that owns the subnet has named its exact hash |
 | Make a validator crash with a broken lock | It rejects that file only. If the beacon cannot be reached, the validator waits and tries again |
 
 The commitment names the rule, so everybody sees that somebody claims a finding. What it is stays closed. [`tests/test_private.py`](../tests/test_private.py) plays every row of this table.

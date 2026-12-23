@@ -30,7 +30,8 @@ import time
 from typing import NamedTuple
 
 from targets.common import world_seeds
-from .packs import MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, find, fingerprint, index, load, normal, privacy
+from .packs import (MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, find, fingerprint, index, live_subnet,
+                    load, normal, privacy)
 
 BLOCKS = [f"check-block-{number}" for number in range(3)]
 LIMIT = 5.0  # seconds of processor time to build the worlds, and to replay one strategy
@@ -287,11 +288,12 @@ class Checks:
             raise Problem(f"does not fit next to the other packs: {error}", "Give each rule its own name") from error
         try:
             key, embargo = privacy(pack)
+            live_subnet(pack)
             if key:
                 from .private import owner_copy
                 owner_copy(key, bytes(32), b"{}")
         except Exception as error:
-            raise Problem(f"OWNER_KEY and EMBARGO do not work: {error}",
+            raise Problem(f"OWNER_KEY, EMBARGO or SUBNET does not work: {error}",
                           "Make a key with loophole.private.new_key(), and `pip install pynacl`") from error
         apart = f", with {sum(map(len, flaws.values()))} flaws told apart" if flaws else ""
         return f"{len(rules)} rules, {sum(map(bool, rules.values()))} of them fixed by another{apart}" + (
