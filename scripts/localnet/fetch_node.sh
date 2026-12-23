@@ -21,5 +21,5 @@ mkdir -p "$WORK/subtensor/target"
 docker cp "$container:/target/fast-runtime" "$WORK/subtensor/target/"
 docker cp "$container:/scripts" "$WORK/subtensor/"
 
-# The build writes its commit into the binary.
-"$NODE" --version | grep -F -- "-${COMMIT:0:11}" || { echo "unexpected subtensor commit" >&2; exit 1; }
+# The build writes its commit into the binary, as the end of the version that the node reports over RPC.
+grep -qaF -- "-dev-${COMMIT:0:11}" "$NODE" || { echo "unexpected subtensor commit" >&2; exit 1; }
