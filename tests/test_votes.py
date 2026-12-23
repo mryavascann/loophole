@@ -1,0 +1,258 @@
+"""Which packs count is what more than half of the validators' stake says on chain. The file only says what a hash means."""
+
+from pathlib import Path
+from random import Random
+import unittest
+from unittest.mock import patch
+
+from loophole.accept import add, refuse
+from loophole.cell import Cell
+from loophole.chain import FIELD
+from loophole.live import Cycle, Validator, audit
+from loophole.packs import fingerprint, no_fix, variant
+from loophole.validator import read_ledger
+from loophole.votes import SHOWN, Approved, Outdated, ballot, entries, heads, majority, shown
+from targets.taoshi_sn8 import pack as taoshi
+from tests.letters import letters, move
+from tests.test_live import FEE, POOL, History, Live as Base, Stored
+
+RULE = "taoshi_before_fix"
+TRIM = Path("strategies/fee_trim.json").read_bytes()
+ROWS = [{"target": f"rule_{number}", "pack": f"packs/{number}", "sha256": f"{number:064x}"} for number in range(40)]
+
+
+class Counting(unittest.TestCase):
+    def test_more_than_half_of_the_stake_decides(self):
+        row = heads(ROWS[:1])[0]
+        for yes, no, counts in ((49, 51, False), (50, 50, False), (51, 49, True), (1, 0, True), (0, 0, False)):
+            with self.subTest(yes=yes, no=no):
+                self.assertEqual(majority([(yes, ballot(ROWS[:1])), (no, None)]), {row} if counts else set())
+
+    def test_everybody_counts_the_same_whatever_is_in_their_own_file(self):
+        """40% are one row ahead. What they say about the rows before it must not depend on knowing that row."""
+        votes = [(40, ballot(ROWS[:6])), (30, ballot(ROWS[:5])), (30, None)]
+        self.assertEqual(majority(votes), set(heads(ROWS[:5])))
+
+    def test_an_old_row_that_was_changed_makes_another_list(self):
+        changed = [ROWS[0], ROWS[1] | {"sha256": "f" * 64}, *ROWS[2:5]]
+        same = [one == other for one, other in zip(heads(ROWS[:5]), heads(changed))]
+        self.assertEqual(same, [True, False, False, False, False])
+        self.assertEqual(majority([(50, ballot(ROWS[:5])), (50, ballot(changed))]), {heads(ROWS)[0]})
+
+    def test_a_vote_fits_into_one_field_and_names_the_latest_rows(self):
+        self.assertLessEqual(len(ballot(ROWS)), FIELD)
+        self.assertEqual(shown(ballot(ROWS)), set(heads(ROWS)[-SHOWN:]))
+        self.assertEqual(shown(ballot([])), set())
+
+    def test_what_is_not_a_vote_says_nothing(self):
+        vote = ballot(ROWS[:2])
+        for data in (None, b"", vote[:-1], vote + b"x", b"x" + vote, bytes(32) + b"taoshi_before_fix", vote[:15]):
+            with self.subTest(data):
+                self.assertEqual(shown(data), set())
+
+    def test_a_row_named_twice_counts_once(self):
+        vote = ballot(ROWS[:1])
+        self.assertEqual(majority([(40, vote + vote[-32:]), (60, None)]), set())
+
+
+class Deciding(Base):
+    """Three validators with 40, 35 and 25% of the stake, and one new customer."""
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch("loophole.accept.example", lambda _: {}))
+        self.enterContext(patch("loophole.accept.check", lambda _: []))  # these packs are checked in tests.test_accept
+        self.path = self.root / "accepted.json"
+        self.path.write_text("[]", encoding="utf-8")
+        self.new_history()
+        self.first, self.second = self.pack("customer_1", no_fix(RULE)), self.pack("customer_2", "")
+
+    def new_history(self):
+        self.history = History()
+        self.history.stakes = {"a": 40, "b": 35, "c": 25}
+        for key in self.history.stakes:
+            self.history.store(key, 1, b"")
+
+    def pack(self, name, text):
+        folder = self.root / "packs" / name
+        return variant(taoshi, folder, text)
+
+    def folder(self, pack):
+        return Path(pack.__file__).parent
+
+    def vote(self, block, *keys, rows=None):
+        rows = entries(self.path) if rows is None else rows
+        for key in keys:
+            self.history.store(key, block, ballot(rows))
+
+    def validator(self, name, run=None):
+        packs = {fingerprint(self.folder(pack)): pack for pack in (self.first, self.second)}
+        root = self.root / name
+        return Validator(Stored(self.history, root), Approved(self.path, 1, run or (lambda folder: packs[fingerprint(folder)])), first=1)
+
+    def paid(self, validator):
+        return {key for key, rao in self.awards(validator).items() if rao}
+
+    def since(self, validator):
+        return [(version.since, version.refused) for version in validator.targets.get("customer", [])]
+
+    def test_a_pack_counts_from_the_cycle_after_most_of_the_stake_approved_it(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.list(100, self.first, rule=RULE)
+        self.vote(Cycle(2).opens + 5, "a")
+        for number in (2, 3, 4, 5):
+            self.history.play("ann" if number < 4 else "bob", Cycle(number), TRIM, rule=RULE)
+        self.vote(Cycle(4).opens - 1, "c")
+        self.addCleanup(lambda: [cell.stop() for cell in list(Cell.running)])
+        validator = self.validator("v", run=Cell)
+        self.run_until(validator, Cycle(3))
+        self.assertEqual(self.since(validator), [])
+        self.run_until(validator, Cycle(6))
+        self.assertEqual((self.since(validator), self.paid(validator)), ([(4, None)], {"bob"}))
+
+    def test_a_vote_in_the_first_block_of_a_cycle_is_for_the_next_one(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(4).opens, "a", "b")
+        validator = self.validator("v")
+        self.run_until(validator, Cycle(6))
+        self.assertEqual(self.since(validator), [(5, None)])
+
+    def test_stopped_restarted_and_late_validators_agree(self):
+        random, outcomes, rows = Random(7), set(), []
+        self.first = letters(self.root / "packs" / "letters_1", "ab")
+        self.second = letters(self.root / "packs" / "letters_2", "ab", "a")
+        for write in (lambda: add(self.path, self.folder(self.first), "customer"), lambda: add(self.path, self.folder(self.second), "customer"),
+                      lambda: refuse(self.path, self.folder(self.second), 7)):
+            write()
+            rows.append(entries(self.path))
+        for day in range(30):
+            with self.subTest(day=day):
+                self.new_history()
+                self.list(100, self.first, rule="open_ab")
+                self.list(Cycle(random.randrange(2, 6)).opens + 5, self.second, tao=1, alpha=1, rule="open_ab")
+                for block in sorted(random.sample(range(361, Cycle(9).opens), random.randrange(1, 9))):
+                    self.vote(block, random.choice("abc"), rows=random.choice(rows))
+                for number in range(2, 9):
+                    self.history.play(f"miner-{number}", Cycle(number), move(**{random.choice("ab"): .5}), rule="open_ab")
+                steady, stopped = self.validator(f"steady-{day}"), None
+                for number in range(2, 11):
+                    self.run_until(steady, Cycle(number))
+                    if random.random() < .4:
+                        stopped = self.validator(f"stopped-{day}")
+                        self.run_until(stopped, Cycle(number))
+                late, stopped = self.validator(f"late-{day}"), self.validator(f"stopped-{day}")
+                self.run_until(late, Cycle(10))
+                self.run_until(stopped, Cycle(10))
+                for other in (late, stopped):
+                    self.assertEqual(self.since(other), self.since(steady))
+                    self.assertEqual(read_ledger(other.chain), read_ledger(steady.chain))
+                outcomes.add((len(self.since(steady)), bool(self.paid(steady))))
+        self.assertGreaterEqual(outcomes, {(0, False), (1, True), (2, True)})  # or these days show little
+
+    def test_nobody_asks_who_had_a_say_before_the_subnet_was_there(self):
+        """The number may have been that of another subnet, with other validators. And a new chain has no block before."""
+        add(self.path, self.folder(self.first), "customer")
+        for first, asked in ((1, [359, 719]), (360, [719]), (361, [719])):
+            with self.subTest(first=first):
+                chain, blocks = Stored(self.history, self.root / f"from-{first}"), []
+                self.history.head = Cycle(2).opens + 5
+                chain.ballots = lambda block, blocks=blocks: blocks.append(block) or []
+                self.assertEqual(Approved(self.path, first, Cell)(chain), {})
+                self.assertEqual(blocks, asked)
+
+    def test_what_was_approved_stays_when_the_stake_leaves(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(3).opens - 1, "a", "b")
+        validator = self.validator("v")
+        self.run_until(validator, Cycle(3))
+        self.history.stakes = {"c": 100}
+        self.vote(Cycle(4).opens, "a", "b", rows=[])
+        self.run_until(validator, Cycle(6))
+        self.assertEqual(self.since(validator), [(3, None)])
+
+    def test_keys_without_stake_or_permit_decide_nothing(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(3).opens - 1, "a", "miner-1", "miner-2", "miner-3")
+        validator = self.validator("v")
+        self.run_until(validator, Cycle(5))
+        self.assertEqual(self.since(validator), [])
+
+    def test_a_pack_that_validators_approved_and_we_do_not_have_stops_us(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(3).opens - 1, "a", "b")
+        self.path.write_text("[]", encoding="utf-8")
+        validator = self.validator("v")
+        with self.assertRaisesRegex(Outdated, "cycle 3.*update"):
+            self.run_until(validator, Cycle(5))
+        self.assertEqual(self.history.rows, [])
+
+    def test_who_is_stopped_still_says_what_it_owes(self):
+        """The chain pays an old row again at every epoch, so silence would pay twice. Also after a restart."""
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(2).opens - 1, "a", "b")
+        self.list(100, self.first, rule=RULE)
+        self.history.play("ann", Cycle(2), TRIM, rule=RULE)
+        self.run_until(self.validator("v"), Cycle(3))
+        self.assertGreater(self.history.rows[-1][1].get("ann", 0), 0)
+        self.vote(Cycle(5).opens - 1, "a", "b", rows=[*entries(self.path), ROWS[0]])
+        validator = self.validator("v")
+        for number in (5, 9):
+            with self.assertRaisesRegex(Outdated, "cycle 5"):
+                self.run_until(validator, Cycle(number))
+            validator = self.validator("v")
+        self.assertEqual((validator.next.number, self.paid(validator)), (5, {"ann"}))
+        self.assertEqual(self.history.rows[-1][0], self.history.head)
+
+    def test_a_minority_cannot_stop_anybody(self):
+        self.vote(Cycle(3).opens - 1, "a", rows=ROWS[:3])
+        validator = self.validator("v")
+        self.run_until(validator, Cycle(5))
+        self.assertEqual(validator.next.number, 6)
+
+    def test_a_refused_pack_stops_when_that_is_approved_and_what_it_paid_stands(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(2).opens - 1, "a", "b")
+        self.list(100, self.first, rule=RULE)
+        self.history.play("ann", Cycle(3), TRIM, rule=RULE)
+        validator = self.validator("v")
+        self.run_until(validator, Cycle(5))
+        refuse(self.path, self.folder(self.first))
+        self.vote(Cycle(7).opens - 1, "b", "c")
+        self.history.play("bob", Cycle(8), TRIM, rule=RULE)
+        validator = self.validator("v")
+        self.run_until(validator, Cycle(9))
+        self.assertEqual((self.since(validator), self.paid(validator)), ([(2, 7)], {"ann"}))
+
+    def test_a_pack_that_hangs_can_be_refused_from_the_cycle_at_which_it_does(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(2).opens - 1, "a", "b")
+        self.list(100, self.first, rule=RULE)
+        self.history.play("ann", Cycle(4), TRIM, rule=RULE)
+        validator = self.validator("v")
+        with patch("loophole.live.LiveRound", side_effect=OSError("no answer")), self.assertRaises(OSError):
+            self.run_until(validator, Cycle(6))
+        refuse(self.path, self.folder(self.first), since=4)
+        self.vote(Cycle(7).opens - 1, "a", "c")
+        validator = self.validator("v")
+        with patch("loophole.live.LiveRound", side_effect=OSError("no answer")):
+            self.run_until(validator, Cycle(8))
+        self.assertEqual((self.since(validator), validator.next.number), ([(2, 4)], 9))
+
+    def test_whoever_checks_finds_the_same_cycles(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(3).opens - 1, "a", "b")
+        self.list(100, self.first, rule=RULE)
+        self.history.play("ann", Cycle(3), TRIM, rule=RULE)
+        validator = self.validator("v")
+        for number in range(2, 7):
+            self.run_until(validator, Cycle(number))
+        checked = self.validator("checker")
+        verdicts = {cycle.number: rows for cycle, _, rows in audit(checked.chain, checked.source, 1)}
+        self.assertEqual({verdicts[number]["v"] for number in (3, 4, 5)}, {"same"})
+
+
+del Base
+
+
+if __name__ == "__main__":
+    unittest.main()

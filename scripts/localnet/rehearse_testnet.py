@@ -4,11 +4,12 @@
 
 Needs start_node.sh and start_archive.sh. It stops `up` half way and runs it again, kills a validator and
 starts it again, lets three miners play the story of the demo, lets the team read a finding on its private rule before
-anybody else can, and ends with `verify`.
+anybody else can, lets the validators vote on the pack of a new customer, and ends with `verify`.
 Only the money comes from the development account //Alice, as test TAO comes from a person on the public network.
 """
 
 import argparse
+from dataclasses import asdict
 import json
 from pathlib import Path
 import signal
@@ -18,11 +19,14 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from loophole.accept import add  # noqa: E402
 from loophole.demo import FIXED  # noqa: E402
 from loophole.live import CYCLE, Cycle  # noqa: E402
 from loophole.localnet_demo import dev_wallet, fund  # noqa: E402
+from loophole.packs import no_fix, variant  # noqa: E402
 from loophole.subtensor_chain import SubtensorChain  # noqa: E402
-from loophole.testnet import HOTKEYS, PRIVATE_RULE, RULE, VERSIONS  # noqa: E402
+from loophole.testnet import HOTKEYS, PRIVATE_RULE, RULE, TEAM, VERSIONS  # noqa: E402
+from targets.infinitequant_sn89 import pack as customer  # noqa: E402
 
 NODE, ARCHIVE = "ws://127.0.0.1:9944", "ws://127.0.0.1:9948"
 RECORD = Path("runs/rehearsal/testnet.json")
@@ -33,12 +37,15 @@ SENT = [("finder-1", RULE, "square_video", "unread"),          # the first pack 
         ("copycat", RULE, "square_video_copy", "pending"),     # the second one can, and knows no fix
         ("finder-2", FIXED, "as_asked", "rejected"),           # nothing gained, nothing paid
         ("finder-2", PRIVATE_RULE, "fee_trim", "accepted")]
+CUSTOMER_RULE, *_ = customer.RULES
+CUSTOMER, LIST, COPIER = (RECORD.parent / name for name in ("packs/customer_1", "accepted.json", "copier.json"))
 NAMED = ["any_frame", "with_fix"]  # the pack that the team names right after the first file, and after the second
 
 
 def command(*words):
     """Everything goes through the archive node, because the public endpoint is one."""
-    return [sys.executable, "-u", "-m", "loophole.testnet", "--dev", "--endpoint", ARCHIVE, "--record", str(RECORD), *words]
+    return [sys.executable, "-u", "-m", "loophole.testnet", "--dev", "--endpoint", ARCHIVE, "--record", str(RECORD),
+            "--accepted", str(LIST), *words]
 
 
 def run(*words, code=0):
@@ -97,11 +104,16 @@ def main():
     parser.add_argument("--json", type=Path, required=True, help="the evidence that `verify` writes")
     args = parser.parse_args()
     RECORD.parent.mkdir(parents=True, exist_ok=True)
+    LIST.write_text("[]", encoding="utf-8")
+    variant(customer, CUSTOMER, no_fix(CUSTOMER_RULE), run=lambda folder: None)
+    add(LIST, CUSTOMER, "customer")
+    COPIER.write_text(json.dumps(asdict(customer.EXAMPLES[CUSTOMER_RULE][0])), encoding="utf-8")
 
     run("plan", *PRICE, code=1)  # the wallet is empty
     alice = dev_wallet("//Alice", "//Alice")
     bank = SubtensorChain(NODE, None, alice, [])
     fund(bank, alice, dev_wallet(f"//Loophole//{HOTKEYS['validator-1']}", "//nobody"), MONEY)
+    fund(bank, alice, dev_wallet(f"//Loophole//{TEAM}", "//nobody"), 50)  # for the listing of the customer
     run("plan", *PRICE)
     interrupt(("up", *PRICE), at="now      set")          # the subnet exists, its record may not
     RECORD.unlink(missing_ok=True)                        # not even the record is needed
@@ -129,15 +141,22 @@ def main():
             run("list", NAMED[number])                                        # counts from the next cycle on
         if number == 0:
             validators[1].stop()                                              # and misses the payout
+            run("vote", "--as", "validator-1")                                # half of the stake, which is not enough
+        if number == 1:
+            run("list", CUSTOMER, "--rule", CUSTOMER_RULE, code=1)            # so a listing would pay for nothing
+            run("vote", "--as", "validator-2")
     print("\n$ loophole.testnet read", flush=True)
     told = subprocess.run(command("read"), stdout=subprocess.PIPE, text=True, check=True).stdout
     early = bank.time_at(Cycle(start + 3).seed) + CYCLE * bank.block_time - 1000 * time.time()
     print(f"{told}{early / 1000:.0f} seconds before anybody else can", flush=True)
     wait(start + 4)
+    run("list", CUSTOMER, "--rule", CUSTOMER_RULE)
     strange(netuid, alice)
     bank.wait_final(Cycle(start + 4).seed + 1)
     run("read")                                                               # it reads the strange one too
-    last = start + 6
+    wait(start + 5)
+    run("submit", COPIER, "--as", "finder-1", "--rule", CUSTOMER_RULE)
+    last = start + 8
     bank.wait_final(Cycle(last).closes + 30)
     for validator in validators:
         validator.stop(signal.SIGTERM)
@@ -162,8 +181,10 @@ def main():
              if names.get(key) == "validator-1"]
     checks = {
         "one subnet, although `up` was killed twice": owned == [netuid],
-        "two opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS),
-        "decisions": decisions == {(key, rule): decision for key, rule, _, decision in SENT},
+        "three opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS) + 1,
+        "decisions": decisions == {(key, rule): decision for key, rule, _, decision in SENT} | {("finder-1", CUSTOMER_RULE): "accepted"},
+        "the customer's pack counts from the cycle after the second vote": [[name, start < since <= start + 3] for name, since
+                                                                            in evidence["approved"]] == [["customer", True]],
         "both finders got what they were awarded and no second time, nobody else got anything":
             all(0 < awarded[name] <= paid[name] <= awarded[name] * 1.05 if name.startswith("finder") else paid[name] == 0
                 for name in paid),

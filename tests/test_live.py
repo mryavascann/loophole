@@ -36,6 +36,7 @@ class History:
     def __init__(self):
         self.stored, self.burns, self.rows, self.sent, self.head = {}, [], [], {}, 0
         self.replaced = {}  # uid -> the block in which somebody else got it. The chain then clears the weights on it
+        self.stakes = {}    # validator -> its stake now
 
     def store(self, key, block, data):
         self.stored.setdefault(key, []).append((block, data))
@@ -82,6 +83,11 @@ class Stored(Chain):
     def read_commitment(self, key, block):
         seen = [(at, data.hex()) for at, data in self.history.stored[key] if at <= block]
         return seen[-1] if seen else None
+
+    def ballots(self, block):
+        """(stake, what it stores) for every validator. Stake as it is now is enough, as nobody asks twice."""
+        stored = {key: self.read_commitment(key, block) for key in self.history.stakes}
+        return [(self.history.stakes[key], bytes.fromhex(found[1]) if found else None) for key, found in stored.items()]
 
     def wait_for_weights(self):
         pass

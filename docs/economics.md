@@ -154,7 +154,7 @@ A listing is a burn with a message: who burned, for which rule, the hash of the 
 | Several commitments in one block | Ordered by a hash that includes the later seed block, so nobody can prepare a key that goes first |
 | Two listings for one rule | Each pays half of what it has left |
 | The lister burns again while its listing is open | A top-up of any size. It adds to the budget and does not extend the 90 days |
-| The pack changes, for example because a fix was added | Its hash changes too. The team names the hash, then shows the pack, and validators accept it for a cycle that is still to come. It counts from then on, after every pack that was named before it, and on a private rule [one embargo and 20 cycles later](incentive-design.md#live-rules-the-team-reads-first) |
+| The pack changes, for example because a fix was added | Its hash changes too. The team names the hash, then shows the pack, and validators [vote on it](add-your-rule.md#how-validators-accept-it). It counts from the next cycle after more than half of the stake approved it, after every pack that was named before it, and on a private rule [one embargo and 20 cycles later](incentive-design.md#live-rules-the-team-reads-first) |
 | Two listings name different packs | The newest accepted one that anybody named, and that counts already, judges the whole cycle. The other listing follows |
 | Below the minimum fee, and no open listing | Ignored |
 | Expired, used up, or never named a pack that validators have accepted | Pays nothing. The claim is not replayed and not recorded, so a later listing can still pay for it. A miner can see this before it reveals, and should then keep its file |

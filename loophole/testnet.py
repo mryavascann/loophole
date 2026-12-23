@@ -3,6 +3,7 @@
     python -m loophole.testnet plan                        what is missing and what it costs. Sends nothing
     python -m loophole.testnet up                          do what is missing. After a stop, run it again
     python -m loophole.testnet validate --as validator-1   judge every round and pay for it, until stopped
+    python -m loophole.testnet vote --as validator-1       approve the packs in `accepted.json`, after reading them
     python -m loophole.testnet submit FILE --rule RULE --as finder-1   commit a strategy, then reveal it
     python -m loophole.testnet list any_frame              list the rule, or name another pack for it
     python -m loophole.testnet read                        what miners sent the team about its private rules
@@ -25,7 +26,8 @@ import traceback
 from typing import Callable
 from urllib.parse import urlparse
 
-from .accept import LIST, read_list
+from targets.taoshi_sn8 import pack as taoshi
+from .accept import LIST
 from .budget import ALPHA, MIN_FEE, TAO, Budget, minimum_fee
 from .cell import KERNEL, Cell, NoWalls
 from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
@@ -37,6 +39,7 @@ from .packs import fingerprint, load, privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
 from .subtensor_chain import COST, PRICE, SubtensorChain
 from .validator import Attribution, _save, is_move
+from .votes import Approved, Outdated, ballot
 
 ENDPOINT = "wss://test.finney.opentensor.ai:443"
 TESTNET = "0x8f9cf856bf558a14440e75569c9e58594757048d7b3a84b5d25f6bd978263105"  # the first block of each network
@@ -134,6 +137,15 @@ class PublicChain(SubtensorChain):
         uids, permits = self.uids_at(block), self.query("ValidatorPermit", self.netuid, block=block) or []
         return {key for key, uid in uids.items() if key != OWNER
                 and (uid == uids[OWNER] or uid < len(permits) and permits[uid])}
+
+    def ballots(self, block):
+        """(stake, what it stores) for every validator, with the stake and the permits that the last epoch before this
+        block left. Yuma weighs their rows with the same numbers, and the chain clears both when a UID changes hands."""
+        stakes, permits = (self.query(item, self.netuid, block=block) or [] for item in ("StakeWeight", "ValidatorPermit"))
+        counting = {key: stakes[uid] for key, uid in self.keys(block).items()
+                    if uid < min(len(stakes), len(permits)) and permits[uid]}
+        stored = {key: self.read_commitment(key, block) for key in counting}
+        return [(stake, bytes.fromhex(stored[key][1]) if stored[key] else None) for key, stake in counting.items()]
 
     @property
     def permitted(self):
@@ -344,7 +356,7 @@ def validate(connect, args, since):
     while True:
         try:
             chain = connect()
-            validator = Validator(chain, args.targets, since)
+            validator = Validator(chain, args.approved, since)
             while True:
                 permitted = chain.permitted
                 show(validator.catch_up(submit=permitted))
@@ -364,6 +376,27 @@ def validate(connect, args, since):
             print(f"trying again in {wait} seconds", flush=True)
             time.sleep(wait)
             wait = min(2 * wait, 600)
+
+
+def vote(chain, args, wallet):
+    """Approve the rows of the list in this checkout, all of them or the first few. Nothing here reads their code for you."""
+    key, rows = wallet.hotkey.ss58_address, args.approved.rows[:args.rows]
+    if not rows:
+        raise SystemExit(f"{args.accepted} has no rows, so there is nothing to vote on")
+    if chain.uid(key) is None:
+        raise SystemExit(f"{key} has no place on the subnet: btcli subnets register --netuid {chain.netuid} -n test")
+    chain.miners = {key: wallet}
+    chain.advance()
+    counting = len(args.approved.approved(chain, Cycle.at(chain.block).number))
+    for number, row in enumerate(rows, 1):
+        what = f"accept {row['pack']} for {row['target']}" if "pack" in row else f"refuse {row['refuse']}"
+        print(f"  {number}. {what}{'  (counts already)' if number <= counting else ''}")
+    stored = chain.read_commitment(key, chain.sub.block)
+    if stored and stored[1] == ballot(rows).hex():
+        return print("this hotkey has approved exactly these rows before")
+    chain.publish(key, ballot(rows))
+    print("approved. A row counts from the first cycle before which validators with more than half of the stake say the same"
+          + ("" if key in chain.voters(None) else ". This hotkey has no permit yet, so until then its vote decides nothing"))
 
 
 def submit(chain, args, wallet):
@@ -570,7 +603,7 @@ def list_rule(chain, args, wallet):
     fee, is_open = burn_for(chain, wallet.coldkeypub.ss58_address, rule)
     early = since is None or since > counts
     if early and not is_open:
-        known = "do not accept this pack" if since is None else f"use this pack from cycle {since} on"
+        known = "have not approved this pack" if since is None else f"use this pack from cycle {since} on"
         raise SystemExit(f"validators {known}, and a burn made now counts from cycle {counts}. A listing that opens with it "
                          "would pay for nothing until then")
     entry = chain.list_rule(wallet, rule, digest, round(args.tao * TAO) if args.tao else fee)
@@ -585,7 +618,7 @@ def list_rule(chain, args, wallet):
 def verify(chain, args, since):
     """Rebuild every finished cycle and compare. Exit code 1 if any row differs from what the ledger says."""
     evidence, wrong = [], []
-    for cycle, reports, verdicts in audit(chain, args.targets, since):
+    for cycle, reports, verdicts in audit(chain, args.approved, since):
         print(f"\ncycle {cycle.number}, blocks {cycle.opens} to {cycle.closes}")
         show(reports)
         for key, verdict in verdicts.items():
@@ -596,7 +629,8 @@ def verify(chain, args, since):
     print(f"\n{len(evidence)} cycles on subnet {chain.netuid}. {len(chain.burns)} listing burns took {burned / ALPHA:,.3f} alpha, "
           f"and miners were paid {paid / ALPHA:,.3f}.")
     if args.json:
-        _save(args.json, {"genesis": chain.genesis, "netuid": chain.netuid, "since": since, "cycles": evidence,
+        approved = [(row.get("target", "refused"), cycle) for row, cycle in args.approved.approved(chain)]
+        _save(args.json, {"genesis": chain.genesis, "netuid": chain.netuid, "since": since, "approved": approved, "cycles": evidence,
                           "burns": [asdict(burn) for burn in chain.burns], "payouts": chain.payouts})
     if wrong:
         print("Rows that differ from the ledger: " + ", ".join(wrong))
@@ -622,6 +656,9 @@ def main(argv=None):
     command = commands.add_parser("validate")
     command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
     command.add_argument("--once", action="store_true", help="judge what is over, send one row and stop")
+    command = commands.add_parser("vote")
+    command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
+    command.add_argument("--rows", type=positive, help="only the first rows of the list (default: all)")
     command = commands.add_parser("submit")
     command.add_argument("file", type=Path)
     command.add_argument("--as", dest="signer", type=signer, required=True, metavar="NAME")
@@ -656,20 +693,20 @@ def main(argv=None):
 
     def accept(record):
         # Each command has its own copies, or `submit` would replace the files of a running validator.
-        args.targets = story((root / f"packs-{args.command}").resolve(), record.get("team_key"), record.get("embargo"), Cell)
-        private = args.targets.get("taoshi", [])
+        ours = story((root / f"packs-{args.command}").resolve(), record.get("team_key"), record.get("embargo"), Cell)
+        private = ours.get("taoshi", [])
         args.listed = {name: (PRIVATE_RULE if name == PRIVATE else RULE, version.digest)
-                       for name, version in zip(VERSIONS, args.targets["bitmind"] + private)}
-        try:
-            others = read_list(args.accepted, partial(Cell, needs=() if args.without_walls else KERNEL))
-        except NoWalls as error:
-            raise SystemExit(f"{error}. Or put --without-walls before the command, if no key of value is on this machine") from None
-        if both := args.targets.keys() & others.keys():
+                       for name, version in zip(VERSIONS, ours["bitmind"] + private)}
+        args.approved = Approved(args.accepted, since, partial(Cell, needs=() if args.without_walls else KERNEL), ours)
+        args.walls = [wall for versions in ours.values() for version in versions for wall in getattr(version.pack, "WALLS", ())]
+        if args.approved.rows and not args.without_walls:  # tried with a pack of our own, before validators approve another
+            try:
+                args.walls += Cell(Path(taoshi.__file__).parent, needs=KERNEL).WALLS
+            except NoWalls as error:
+                raise SystemExit(f"{error}. Or put --without-walls before the command, if no key of value is on this machine") from None
+        if both := ours.keys() & {row.get("target") for row in args.approved.rows}:
             raise SystemExit(f"{args.accepted} uses a name of our example team: {', '.join(both)}")
-        args.targets |= others
-        args.since = {version.digest: version.since for versions in args.targets.values() for version in versions
-                      if version.refused is None}
-        if set(record.get("packs", ())) - set(args.since):
+        if set(record.get("packs", ())) - {version.digest for versions in ours.values() for version in versions}:
             raise SystemExit(f"the packs in this checkout are not those that {args.record} names. Go back to the commit "
                              "that wrote it. A change of a pack goes next to the old one, as a new pack")
 
@@ -686,13 +723,20 @@ def main(argv=None):
         return chain
 
     if args.command == "validate":
-        walls = {wall: None for versions in args.targets.values() for version in versions
-                 for wall in getattr(version.pack, "WALLS", ())}
-        print(f"every pack runs in a process of its own, held there by: {', '.join(walls)}", flush=True)
+        print(f"every pack runs in a process of its own, held there by: {', '.join(dict.fromkeys(args.walls))}", flush=True)
         return validate(connect, args, since)
     chain = connect()
     if args.command == "verify":
         return verify(chain, args, since)
+    if args.command == "vote":
+        return vote(chain, args, wallet(*args.signer))
+    if args.command in ("read", "submit", "list"):
+        try:
+            args.targets = args.approved(chain, Cycle.at(chain.final).number)
+        except Outdated as error:
+            raise SystemExit(str(error)) from None
+        args.since = {version.digest: version.since for versions in args.targets.values() for version in versions
+                      if version.refused is None}
     if args.command == "read":
         return read(chain, args, since)
     if args.command == "submit":

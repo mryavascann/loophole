@@ -28,6 +28,7 @@ from loophole.budget import LIFE, TAO
 from loophole.chain import OWNER, Burn, commitment
 from loophole.live import NOTICE, Cycle, Version, accept, naming, opening, story
 from loophole.packs import fingerprint, variant
+from loophole.votes import ballot
 from targets.bitmind_sn34 import pack as bitmind
 from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup,
                               main, plan, read, refusal, signer, submit, up)
@@ -55,6 +56,13 @@ class Node:
         self.refuse = 0
         self.money = {"loophole-owner": 10 * TAO}  # all test TAO arrives here
         self.balances = SimpleNamespace(get=lambda address: SimpleNamespace(rao=self.money.get(address, 0)))
+
+    def validators(self, votes, stake=100):
+        """Permits, equal stake, and from block 1 on a vote for some rows of the list."""
+        self.keys[6] |= {uid: key for uid, key in enumerate(votes, len(self.keys[6]))}
+        self.store |= {("StakeWeight", 6): [stake if key in votes else 0 for key in self.keys[6].values()],
+                       ("ValidatorPermit", 6): [key in votes for key in self.keys[6].values()]}
+        self.published += [(key, 1, ballot(rows)) for key, rows in votes.items() if rows]
 
     @property
     def finalized_block(self):
@@ -271,7 +279,7 @@ class Refusing(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder)
         pack = variant(bitmind, folder, "# a fix that only the team has\n")
         for burns, rule, error in (([first], [], "--rule"), ([first], ["--rule", "no_such_rule"], "--rule"),
-                                   ([], ["--rule", "bitmind_before_fix"], "do not accept")):
+                                   ([], ["--rule", "bitmind_before_fix"], "have not approved")):
             with self.subTest(error=error, rule=rule), self.assertRaisesRegex(SystemExit, error):
                 self.with_packs(["a"], ["list", str(folder), *rule], burns=burns)
         node = self.with_packs(["a"], ["list", str(folder), "--rule", "bitmind_before_fix"],
@@ -297,8 +305,8 @@ class Apart(unittest.TestCase):
         record, accepted = folder / "testnet.json", folder / "accepted.json"
         record.write_text(json.dumps({"genesis": TESTNET, "netuid": 6, "since": 1}), encoding="utf-8")
         variant(bitmind, folder / "customer", "raise RuntimeError('its code ran')\n", run=lambda folder: None)
-        accepted.write_text(json.dumps([{"target": "customer", "pack": "customer", "sha256": fingerprint(folder / "customer"),
-                                         "since": 1, "refused": None}]), encoding="utf-8")
+        rows = [{"target": "customer", "pack": "customer", "sha256": fingerprint(folder / "customer")}]
+        accepted.write_text(json.dumps(rows), encoding="utf-8")
         files = ["--record", str(record), "--accepted", str(accepted)]
         with patch.object(testnet, "KERNEL", ("a wall that no system has",)), \
                 patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a")] * 3}), redirect_stdout(io.StringIO()):
@@ -306,8 +314,61 @@ class Apart(unittest.TestCase):
                             ["list", "with_fix"], ["up"], ["plan"], ["read"], ["verify"]):
                 with self.subTest(command[0]), self.assertRaisesRegex(SystemExit, "no wall for.*Linux on x86-64"):
                     main([*files, *command])
-            with self.assertRaisesRegex(ValueError, "its code ran"):
-                main([*files, "--without-walls", "verify"])
+        node = Node()
+        node.keys[6] = {}
+        with patch.object(testnet, "story", lambda *_: {"bitmind": [accept(bitmind)]}), redirect_stdout(io.StringIO()):
+            for votes, error in (({}, None), ({"validator-1": rows}, "its code ran")):  # not before validators approve it
+                node.validators(votes)
+                (root := folder / f"votes-{len(votes)}").mkdir()
+                with self.subTest(votes=len(votes)), patch.object(testnet, "PublicChain", lambda *_, root=root: TestChain(node, 6, root)):
+                    if error is None:
+                        self.assertEqual(main([*files, "--without-walls", "verify"]), 0)
+                    else:
+                        with self.assertRaisesRegex(ValueError, error):
+                            main([*files, "--without-walls", "verify"])
+
+
+class Voting(Base):
+    ROWS = [{"target": "customer", "pack": "packs/1", "sha256": "1" * 64}, {"refuse": "1" * 64, "since": None}]
+
+    def vote(self, first=None, rows=ROWS, key="validator-1"):
+        chain = TestChain(self.node, 6, self.root)
+        approved = SimpleNamespace(rows=rows, approved=lambda chain, judging: rows[:1])
+        testnet.vote(chain, SimpleNamespace(approved=approved, rows=first, accepted="accepted.json"), WALLETS[key])
+        return self.node.published[-1:]
+
+    def setUp(self):
+        super().setUp()
+        self.node.keys[6] = {0: "loophole-owner"}
+        self.node.store["SubnetOwnerHotkey", 6] = "loophole-owner"
+        self.node.validators({"validator-1": [], "validator-2": []})
+
+    def test_a_vote_names_the_rows_of_the_list_and_is_sent_once(self):
+        (key, _, data), = self.vote()
+        self.assertEqual((key, data), ("validator-1", ballot(self.ROWS)))
+        said = self.output.getvalue()
+        for words in ("1. accept packs/1 for customer  (counts already)", f"2. refuse {'1' * 64}\n", "more than half of the stake"):
+            self.assertIn(words, said)
+        self.assertNotIn("no permit", said)
+        self.vote()
+        self.assertEqual(len(self.node.published), 1)
+        (_, _, data), = self.vote(first=1)
+        self.assertEqual(data, ballot(self.ROWS[:1]))
+
+    def test_what_cannot_be_a_vote_is_not_sent(self):
+        for key, rows, words in (("validator-1", [], "no rows"), ("finder-1", self.ROWS, "no place on the subnet")):
+            with self.subTest(words), self.assertRaisesRegex(SystemExit, words):
+                self.vote(rows=rows, key=key)
+        self.assertEqual(self.node.published, [])
+
+    def test_a_chain_tells_the_stake_and_the_vote_of_those_with_a_permit_only(self):
+        self.node.keys[6][3], self.node.keys[6][4] = "finder-1", "finder-2"  # the last one came after the epoch
+        self.node.store |= {("StakeWeight", 6): [0, 700, 300, 900], ("ValidatorPermit", 6): [False, True, True, False]}
+        for key in ("validator-1", "finder-1", "finder-2"):
+            self.node.published.append((key, 500, ballot(self.ROWS)))
+        chain = TestChain(self.node, 6, self.root)
+        self.assertEqual(chain.ballots(499), [(700, None), (300, None)])
+        self.assertEqual(chain.ballots(500), [(700, ballot(self.ROWS)), (300, None)])
 
 
 class Running(unittest.TestCase):
@@ -342,7 +403,7 @@ class Running(unittest.TestCase):
         folder.mkdir()
         if sent is not None:
             (folder / "state.json").write_text(json.dumps({"sent": sent}), encoding="utf-8")
-        args = SimpleNamespace(targets={}, once=once, root=folder)
+        args = SimpleNamespace(approved={}, once=once, root=folder)
         with patch.object(testnet, "Validator", Judge), patch.object(testnet.time, "sleep", waits.append), \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             try:
@@ -376,7 +437,7 @@ class Running(unittest.TestCase):
             cycles = [(Cycle(number), [], {"ann": verdict}) for number, verdict in enumerate(rows, 1)]
             with self.subTest(rows=rows), patch.object(testnet, "audit", lambda *_: iter(cycles)), \
                     redirect_stdout(io.StringIO()) as output:
-                self.assertEqual(testnet.verify(chain, SimpleNamespace(targets={}, json=None), 1), code)
+                self.assertEqual(testnet.verify(chain, SimpleNamespace(approved={}, json=None), 1), code)
                 self.assertEqual("ann in cycle 1" in output.getvalue(), rows[0] == "differs")
 
 

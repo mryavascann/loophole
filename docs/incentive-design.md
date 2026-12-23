@@ -161,7 +161,8 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Send junk in another miner's name | A reveal that does not match is refused | protocol tests |
 | Stall the validator with an absurd file | Size and value limits, and an error rejects one file, not the round | protocol tests |
 | Put code into a pack that steals a validator's key | The pack runs [apart from it](#a-pack-runs-apart), and a person reads it before it counts | [isolation tests](../tests/test_cell.py) |
-| Make a pack that builds no worlds at some block, or hangs there | Everybody goes on to the hash of that hash. A pack that hangs or runs out of memory there stops the validator before it saves anything, and people [refuse it](add-your-rule.md#how-validators-accept-it) from that cycle on | [live tests](../tests/test_live.py) |
+| Get a pack accepted that favours its author | More than half of the stake has to [approve it](add-your-rule.md#how-validators-accept-it), and with that much stake nobody needs a pack to set the weights | [vote tests](../tests/test_votes.py) |
+| Make a pack that builds no worlds at some block, or hangs there | Everybody goes on to the hash of that hash. A pack that hangs or runs out of memory there stops the validator before it saves anything, and they [vote it out](add-your-rule.md#how-validators-accept-it) from that cycle on | [live tests](../tests/test_live.py) |
 
 ## A pack runs apart
 
@@ -169,7 +170,7 @@ A target pack is code from another team, and every validator runs it. So the com
 
 On Linux on x86-64 the kernel holds it there. A seccomp filter refuses connections, new files, other programs and signals to other processes. Landlock lets it read Python, this repository's code and its own folder, and nothing else. Memory is limited to 2 GB. A file that crashes the pack or keeps it busy for two minutes ends that process and not the validator, and the file is refused. On other systems only a guard inside Python does this, which a determined pack can get around. So no command for the test network loads another team's pack without these walls, unless you add `--without-walls`. The process itself checks them before the first line of the pack runs.
 
-No wall can tell whether the numbers are fair, or make a pack answer. So a person still reads a pack before it is [accepted](add-your-rule.md#how-validators-accept-it), and again whenever it changes. Strategies are data and carry no such risk.
+No wall can tell whether the numbers are fair, or make a pack answer. So people still read a pack before they [vote for it](add-your-rule.md#how-validators-accept-it), and again whenever it changes. Strategies are data and carry no such risk.
 
 ## When a validator lies
 

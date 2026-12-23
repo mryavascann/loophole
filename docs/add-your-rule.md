@@ -65,13 +65,23 @@ This burns a little on your open listing. Publish the pack right after it, and o
 
 ## How validators accept it
 
-[`accepted.json`](../accepted.json) lists the packs of other teams that count on our subnet, each with its hash and its first cycle. So a new customer is one new entry, and no code changes. This command checks the pack, refuses it if a check fails, and writes the entry:
+[`accepted.json`](../accepted.json) is a log of the packs of other teams. A row accepts a pack, which it names by hash, or refuses one, and no row ever changes. So a new customer is one new row, and no code changes. This command checks the pack, refuses it if a check fails, and writes the row:
 
 ```console
-python -m loophole.accept packs/my_rule_1 --target my_rule --since 1300
+python -m loophole.accept packs/my_rule_1 --target my_rule
 ```
 
-Send the folder and the list in one pull request. GitHub checks every listed pack again, and we read its code: whether it is fair, and whether it does anything but compute. Each validator gets both with its next update and [runs the pack apart](incentive-design.md#a-pack-runs-apart) from its key. It refuses to start if a folder does not match its hash. A later version of your rule goes into a folder of its own, under the same `--target`. If a pack turns out wrong, `--refuse --since 1450` stops it from that cycle on. The one before it judges again, or a later one that counts already, and the claims on record get a new look without it. Name a cycle that is still to come, so that every validator has the new list by then. What the pack had judged earlier stands, because the chain has paid for it, and no listing pays more than it burned. A file that it had turned down is not on record, so the first who sends it again is paid.
+Send the folder and the list in one pull request. GitHub checks every listed pack again, and we read its code: whether it is fair, and whether it does anything but compute. That puts the row on the list, but it does not count yet. Each validator reads the pack too, and then approves the list with its own key:
+
+```console
+python -m loophole.testnet vote --as YOUR_WALLET/YOUR_HOTKEY
+```
+
+The vote is on chain. A row counts from the first cycle that opens after validators with more than half of the stake have approved it, and whoever stays silent counts as a no. Everybody counts the votes from the same block, so all validators start with a pack in the same cycle, also one that was off or joined later. If the others approved a row that is missing in a validator's copy of the list, it stops and says that it needs an update. It never guesses.
+
+**Who that puts in charge.** Whoever has the stake, as with everything else on Bittensor: more than half of it decides the weights already, with or without a vote. When a subnet opens, most of the stake is its owner's. It moves to others as they stake, and no code has to change for that.
+
+A later version of your rule goes into a folder of its own, under the same `--target`. A validator refuses to start if a folder does not match its hash, and it [runs every pack apart](incentive-design.md#a-pack-runs-apart) from its key. If a pack turns out wrong, `--refuse` writes a row against it, and that one is voted on in the same way. From then on the version before it judges again, or a later one that counts already, and the claims on record get a new look without it. What the pack had judged earlier stands, because the chain has paid for it, and no listing pays more than it burned. A file that it had turned down is not on record, so the first who sends it again is paid. A pack that hangs lets nobody finish the cycle. Then `--refuse --since 1450` names that cycle, and validators go on from there once most of the stake agrees.
 
 ## If your rule is already live
 

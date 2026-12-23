@@ -16,6 +16,13 @@ jobs:
       - run: python -m unittest
       - run: python -m loophole.demo
       - run: python -m loophole.selfaudit
+      - name: The list of packs only grows
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          git fetch -q --depth 1 origin "$GITHUB_BASE_REF"
+          git show FETCH_HEAD:accepted.json > before.json
+          python -c 'import json; old, new = (json.load(open(name)) for name in ("before.json", "accepted.json")); assert new[:len(old)] == old, "a row that was there has changed"'
       - name: The scan that other repositories use
         uses: ./
         with:

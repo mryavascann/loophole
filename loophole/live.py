@@ -369,18 +369,24 @@ def has_sent(root):
 
 
 class Validator:
-    """Judges every finished cycle once and then says who is owed. `targets` are the accepted packs, oldest first."""
+    """Judges every finished cycle once and then says who is owed. `targets` are the accepted packs, oldest first, or
+    what tells them from the chain."""
 
     def __init__(self, chain, targets, first):
-        self.chain, self.targets = chain, targets
+        self.chain, self.source, self.targets = chain, targets if callable(targets) else lambda *_: targets, None
+        self.path, self.start, self.first = chain.root / STATE, first, Cycle.at(first).number
+        self.update()
+
+    def update(self, judging=0):
+        """Take what validators have accepted by now. If that changes a cycle that is judged already, go back."""
+        if (targets := self.source(self.chain, judging)) == self.targets:
+            return
         check_targets(targets)
+        self.targets = targets
         # By target. All its cycles wait equally long, so an older claim is never judged later.
         self.embargo = {name: embargo_of(versions) for name, versions in targets.items()}
-        self.first = Cycle.at(first).number
         self.accepted = [[name, version.digest, version.since + embargo, version.refused if version.refused is None else version.refused + embargo]
                          for name, embargo in sorted(self.embargo.items()) for version in targets[name]]  # when it first judges
-        self.path = chain.root / STATE
-        self.start = first
         self.load()
 
     def load(self):
@@ -445,6 +451,7 @@ class Validator:
     def judge(self):
         """Everything that can be read now that the next cycle is over: its open targets, and each private target's
         cycle whose locks have opened. Then go on to the cycle after it."""
+        self.update(self.next.number)
         reports = []
         for embargo in sorted(set(self.embargo.values())):
             if self.next.number - embargo >= self.first:
@@ -543,5 +550,6 @@ def audit(chain, targets, first):
     """Every finished cycle from chain data alone: (cycle, reports, verdict on each validator's row)."""
     validator = Validator(chain, targets, first)
     while validator.next.closes <= chain.final:
+        validator.update()
         cycle, reports = validator.next, validator.judge()
         yield cycle, reports, compare(chain, cycle)

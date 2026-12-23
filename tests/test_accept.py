@@ -1,4 +1,4 @@
-"""Which packs count is data: a list with a hash for each folder."""
+"""Which packs may count is data: a list with a hash for each folder. When they count is in tests.test_votes."""
 
 from contextlib import redirect_stderr, redirect_stdout
 from importlib.util import find_spec
@@ -7,19 +7,20 @@ import json
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
-from loophole.accept import LIST, add, approve, entries, example, main, read_list, refuse
+from loophole.accept import LIST, add, check_list, example, main, refuse
 from loophole.cell import Cell
 from loophole.check_pack import check
-from loophole.live import Cycle, story
+from loophole.live import check_targets, story
 from loophole.packs import TARGETS, fingerprint, no_fix, variant
+from loophole.votes import Approved, ballot, entries
 from targets.taoshi_sn8 import pack as taoshi
-from tests.test_live import History, Live as Base
 
 RULE = "taoshi_before_fix"
-TRIM = Path("strategies/fee_trim.json").read_bytes()
 
 
 class Accept(unittest.TestCase):
@@ -37,39 +38,47 @@ class Accept(unittest.TestCase):
         variant(taoshi, folder, text, run=lambda folder: None)
         return folder
 
+    def approved(self, votes, run=Cell):
+        """{target: versions} for a validator, if all the stake approves the first rows. `votes` has {cycle: how many}."""
+        rows = entries(self.path)
+        root = self.root / uuid4().hex
+        root.mkdir()
+        chain = SimpleNamespace(root=root, final=360 * 100, ballots=lambda block: [(1, ballot(rows[:max(
+            [number for cycle, number in votes.items() if cycle * 360 <= block + 1], default=0)]))])
+        return Approved(self.path, 1, run)(chain)
+
     def test_our_own_list_names_sound_packs_that_are_here(self):
         """GitHub runs this for every pull request that adds one."""
         with patch("loophole.accept.example", example):
-            approve(LIST, entries(LIST))
-        for name, versions in read_list().items():
-            for version in versions:
-                if version.runs:
-                    with self.subTest(name, pack=version.pack.__file__):
-                        self.assertEqual([line for line in check(version.pack.folder) if line.status == "FAIL"], [])
-        self.assertEqual({key for entry in entries(LIST) for key in entry} - {"target", "pack", "sha256", "since", "refused"}, set())
+            check_list(LIST, rows := entries(LIST))
+        for row in rows:
+            with self.subTest(row):
+                self.assertIn(row.keys(), ({"target", "pack", "sha256"}, {"refuse", "since"}))
+                if "pack" in row:
+                    self.assertEqual([line for line in check(LIST.parent / row["pack"]) if line.status == "FAIL"], [])
 
     def test_accept_then_read(self):
         folder = self.pack("trading_1")
-        entry = add(self.path, folder, "trading", 40)
-        self.assertEqual(entry, {"target": "trading", "pack": "packs/trading_1", "sha256": fingerprint(folder), "since": 40,
-                                 "refused": None})
-        add(self.path, self.pack("trading_2", ""), "trading", 60)
-        refuse(self.path, self.root / "packs" / "trading_2", 70)
-        (name, versions), = read_list(self.path).items()
+        self.assertEqual(add(self.path, folder, "trading"), {"target": "trading", "pack": "packs/trading_1", "sha256": fingerprint(folder)})
+        add(self.path, self.pack("trading_2", ""), "trading")
+        refuse(self.path, self.root / "packs" / "trading_2")
+        self.assertEqual(self.approved({}), {})
+        (name, versions), = self.approved({40: 1, 60: 2, 70: 3}).items()
         self.assertEqual((name, [(version.since, version.refused) for version in versions]), ("trading", [(40, None), (60, 70)]))
         self.assertIsInstance(versions[0].pack, Cell)
         self.assertEqual(versions[0].pack.RULES, {RULE: None})
 
     def test_a_folder_that_was_changed_afterwards_is_not_the_accepted_one(self):
+        """Known at the start, not when validators approve it."""
         folder = self.pack("trading_1")
-        add(self.path, folder, "trading", 40)
+        add(self.path, folder, "trading")
         with (folder / "pack.py").open("a", encoding="utf-8") as file:
             file.write("# one more line\n")
         with self.assertRaisesRegex(ValueError, "not the pack that accepted.json names"):
-            read_list(self.path)
+            self.approved({})
 
     def test_what_is_not_accepted(self):
-        add(self.path, self.pack("trading_1"), "trading", 40)
+        add(self.path, self.pack("trading_1"), "trading")
         before = self.path.read_text(encoding="utf-8")
         outside = Path(self.enterContext(TemporaryDirectory(ignore_cleanup_errors=True))) / "outside"
         shutil.copytree(TARGETS / "TEMPLATE", outside)
@@ -84,24 +93,24 @@ class Accept(unittest.TestCase):
                 ("every rule of the one before.*" + RULE, self.pack("no_old_rule", no_fix("taoshi_after_fix")), "trading"),
                 ("raise|loads", self.pack("broken", "raise RuntimeError\n"), "other")):
             with self.subTest(reason), self.assertRaisesRegex(ValueError, reason):
-                add(self.path, folder, target, 50)
+                add(self.path, folder, target)
             self.assertEqual(self.path.read_text(encoding="utf-8"), before)
         with self.assertRaisesRegex(ValueError, "not in the list"):
-            refuse(self.path, outside, 50)
+            refuse(self.path, outside)
 
     def test_no_entry_can_stop_every_validator(self):
         """What a round or the start of a validator would refuse is refused here, before it is in the list."""
         folder = self.pack("trading_1")
         for target in ("my.rule", "", "a b", "x" * 65, "../up"):
             with self.subTest(target), self.assertRaisesRegex(ValueError, "no name for a target"):
-                add(self.path, folder, target, 50)
+                add(self.path, folder, target)
         shape = "bitmind_derived_only_shape_open"  # only the packs of the test network have it as a rule
         with patch("loophole.accept.example", example):
             for reason, pack, target in ((f"taoshi and trading both have a rule {RULE}", folder, "trading"),
                                          ("bitmind is a target of our example team", folder, "bitmind"),
                                          (f"bitmind and trading both have a rule {shape}", self.borrowed(shape), "trading")):
                 with self.subTest(reason), self.assertRaisesRegex(ValueError, reason):
-                    add(self.path, pack, target, 50)
+                    add(self.path, pack, target)
         self.assertEqual(entries(self.path), [])
 
     def borrowed(self, rule):
@@ -123,37 +132,29 @@ class Accept(unittest.TestCase):
             self.assertLessEqual(rules[1][name], rules[0][name])
 
     def test_a_refused_pack_does_not_run(self):
+        """Its first cycles are judged with it, whenever that happens, unless it is refused from the first one on."""
         folder = self.pack("trading_1")
-        add(self.path, folder, "trading", 40)
-        for since, runs in ((40, 0), (10, 0), (41, 1)):  # its first cycles are judged with it, whenever that happens
+        add(self.path, folder, "trading")
+        for since, refused, runs in ((40, 40, 0), (10, 10, 0), (41, 41, 1), (None, 60, 1), (70, 60, 1)):
             with self.subTest(since=since):
                 refuse(self.path, folder, since)
                 ran = []
-                (version,), = read_list(self.path, run=lambda one: ran.append(one) or taoshi).values()
-                self.assertEqual((version.pack, version.refused, len(ran)), (taoshi if runs else None, since, runs))
-
-    def test_no_refusal_leaves_a_list_that_stops_every_validator(self):
-        first, second = self.pack("trading_1"), self.pack("other_rules", no_fix("taoshi_after_fix"))
-        add(self.path, first, "trading", 40)
-        for since, target, reason in ((45, "trading", "every rule of the one before"), (30, "other", "both have a rule")):
-            with self.subTest(target):
-                refuse(self.path, first, since)
-                again = second if target == "trading" else self.pack("same_rule", no_fix(RULE) + "# another team\n")
-                add(self.path, again, target, 50)
-                before = self.path.read_text(encoding="utf-8")
-                with self.assertRaisesRegex(ValueError, reason):
-                    refuse(self.path, first, 60)
-                self.assertEqual(self.path.read_text(encoding="utf-8"), before)
+                (version,), = self.approved({40: 1, 60: 2}, run=lambda one: ran.append(one) or taoshi).values()
+                self.assertEqual((version.pack, version.refused, len(ran)), (taoshi if runs else None, refused, runs))
                 self.path.write_text(json.dumps(entries(self.path)[:1]), encoding="utf-8")
 
-    def test_a_cycle_is_a_number(self):
-        add(self.path, self.pack("trading_1"), "trading", 40)
-        entry, = entries(self.path)
-        for wrong in ({"refused": False}, {"refused": "45"}, {"since": True}, {"since": None}):
-            with self.subTest(wrong):
-                self.path.write_text(json.dumps([entry | wrong]), encoding="utf-8")
-                with self.assertRaisesRegex(ValueError, "number of a cycle"):
-                    read_list(self.path)
+    def test_no_list_that_is_accepted_here_stops_a_validator_whenever_its_rows_are_approved(self):
+        first, second = self.pack("trading_1"), self.pack("other_rules", no_fix("taoshi_after_fix"))
+        add(self.path, first, "trading")
+        with self.assertRaisesRegex(ValueError, "every rule of the one before"):
+            add(self.path, second, "trading")
+        refuse(self.path, first, since=90)  # later than it is approved, so that says nothing
+        add(self.path, second, "trading")
+        for votes in ({40: 3}, {40: 1, 50: 3}, {40: 2, 50: 3}, {40: 1, 50: 2, 60: 3}):
+            with self.subTest(votes):
+                check_targets(self.approved(votes))
+        with self.assertRaisesRegex(ValueError, "both have a rule"):
+            add(self.path, self.pack("same_rule", no_fix(RULE) + "# another team\n"), "other")
 
     def copy_of_template(self):
         folder = self.root / "packs" / "unfinished"
@@ -163,43 +164,17 @@ class Accept(unittest.TestCase):
     def test_the_command(self):
         folder, output = self.pack("trading_1"), io.StringIO()
         with redirect_stdout(output):
-            main([str(folder), "--target", "trading", "--since", "40", "--list", str(self.path)])
-        self.assertIn("from cycle 40 on", output.getvalue())
+            main([str(folder), "--target", "trading", "--list", str(self.path)])
+        self.assertIn("once validators approve it", output.getvalue())
         self.assertIn("whether the ordinary miner is what miners really do", output.getvalue())
         with self.assertRaisesRegex(SystemExit, "not changed: this pack is in the list already"):
-            main([str(folder), "--target", "trading", "--since", "40", "--list", str(self.path)])
+            main([str(folder), "--target", "trading", "--list", str(self.path)])
         with redirect_stdout(output):
             main([str(folder), "--refuse", "--since", "45", "--list", str(self.path)])
-        self.assertEqual(entries(self.path)[0]["refused"], 45)
-        for words in (["--since", "50"], ["--refuse"], ["--target", "trading"]):
+        self.assertEqual(entries(self.path)[1], {"refuse": fingerprint(folder), "since": 45})
+        for words in ([], ["--refuse", "--target", "trading"], ["--target", "trading", "--since", "40"]):
             with self.subTest(words), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main([str(folder), *words, "--list", str(self.path)])
-
-
-class Customer(Base):
-    def test_a_new_customer_is_one_entry_and_then_its_listing_pays(self):
-        self.enterContext(patch("loophole.accept.example", lambda _: {}))
-        path = self.root / "accepted.json"
-        path.write_text("[]", encoding="utf-8")
-        first, second = self.root / "packs" / "customer_1", self.root / "packs" / "customer_2"
-        variant(taoshi, first, no_fix(RULE), run=lambda folder: None)
-        variant(taoshi, second, "", run=lambda folder: None)
-        add(path, first, "customer", 1)
-        add(path, second, "customer", 5)
-        self.targets, self.history = read_list(path), History()
-        open_pack, fixed = (version.pack for version in self.targets["customer"])
-        self.list(100, open_pack, rule=RULE)
-        self.history.play("ann", Cycle(2), TRIM, rule=RULE)
-        self.list(Cycle(3).opens + 5, fixed, tao=1, alpha=1, rule=RULE)
-        self.history.play("reader", Cycle(3), TRIM, rule=RULE)
-        validator = self.validator("v")
-        self.run_until(validator, Cycle(6))
-        self.assertEqual({key for key, rao in self.awards(validator).items() if rao}, {"ann"})
-        for cell in list(Cell.running):
-            cell.stop()
-
-
-del Base
 
 
 if __name__ == "__main__":
