@@ -6,7 +6,7 @@ Four files of this repository, copied unchanged from three commits of 23 Decembe
 | --- | --- | --- |
 | `v1/` | [6099cd9](https://github.com/mryavascann/loophole/commit/6099cd9) | The rule as it was: the first verified claim is paid |
 | `v2/` | [8be6b94](https://github.com/mryavascann/loophole/commit/8be6b94) | A flaw is paid only to a claim from before the hash of its fix |
-| `v3/` | [9747ef0](https://github.com/mryavascann/loophole/commit/9747ef0) | A claim is held against every fix that was on chain before it, and packs count one after the other |
+| `v3/` | [64fd2a4](https://github.com/mryavascann/loophole/commit/64fd2a4) | A claim is held against every fix that was on chain before it, and packs count one after the other |
 
 Loophole is a reward rule too, so it goes through its own check. Both flaws came up in our own reviews before anything was on a public network. No real money was ever at stake.
 

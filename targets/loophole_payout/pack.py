@@ -15,6 +15,7 @@ docs/economics.md.
 Assumed, not run: the listed rule, its four flaws and what they earn, the team, and the other miner.
 """
 
+from contextlib import redirect_stdout
 from dataclasses import dataclass
 from hashlib import sha256
 from itertools import combinations, product
@@ -40,8 +41,8 @@ VENDORED = {
     "v2/validator.py": "fc26b49344271d1956285e5ba1d9b1382f9aaaca",
     "v3/budget.py": "a4b71e512c61ae1935c3936182896e5d29692996",
     "v3/chain.py": "a8598b8041868e48bb6cdb7373d4e2d5378b06f6",
-    "v3/live.py": "234a5fbc1e021bbe5924b918344953e18f3795ab",
-    "v3/validator.py": "06f9b7f11fa0aa5788f97bfd9fee07206a42035b",
+    "v3/live.py": "423509edd647efbf0f1b268711c060f821e6cb18",
+    "v3/validator.py": "868a9094ff419fd930a31db1c11556c453fbded3",
 }
 UNIT = 10 ** 9                       # rao in one TAO or alpha
 FEE, BURNED = 15, 4000               # TAO that the team pays, and the alpha that this buys
@@ -213,7 +214,8 @@ class Runner(PairedRunner):
         return load_files(Path(__file__).parent, {f"loophole.{name}": f"{folder}/{name}.py" for name in FILES}, {
             "loophole.packs": packs, "loophole.burns": burns, "loophole.subtensor_chain": SimpleNamespace(steps=None),
             "loophole.demo": SimpleNamespace(ANY_FRAME="", FIRST_DRAFT="", WITH_FIX=""),
-            "targets.bitmind_sn34": no_pack, "targets.taoshi_sn8": no_pack})
+            "targets.bitmind_sn34": no_pack, "targets.taoshi_sn8": no_pack,
+            "targets.loophole_payout": SimpleNamespace(pack=SimpleNamespace(RULES=RULES))})  # what we list today, in later code
 
     def world(self, rng):
         """One listing: its flaws, which of them a search finds and what each earns, whether another miner was there
@@ -263,7 +265,8 @@ class Runner(PairedRunner):
                          b"{}" if what == "swapped" else None)
         chain.all_burns.sort(key=lambda burn: burn.block)
         accepted = [live.Version(pack, digest(Path(pack.__file__).parent), since) for pack, since in zip(packs, (0, *accepted))]
-        live.Validator(chain, {"listed": accepted}, first=1).catch_up(submit=False)
+        with redirect_stdout(None):  # a validator prints what it refuses
+            live.Validator(chain, {"listed": accepted}, first=1).catch_up(submit=False)
         won = sum(award["rao"] for claim in json.loads(chain.root.disk["root/ledger.json"]) if claim["hotkey"].startswith("player")
                   for award in claim["awards"])
         return won / UNIT / (spent + SEARCH * searched)

@@ -80,6 +80,8 @@ A team burns Loophole alpha to list its rule. At most 80% of that burn can ever 
 
 `python -m loophole.selfaudit` plays seventeen ways to earn from Loophole without finding anything new, eight more than at Checkpoint 2: copies from four hotkeys, a stolen commitment, two paid flaws mixed into new plans, reading the fix and sending what it closes, reserving a place with vague files, and more. All seventeen earn 0, and the tests fail if one ever does not.
 
+**Our payout rule is a target like any other.** [Its pack](targets/loophole_payout/SOURCE.md) runs the three versions we had so far, from the bytes on chain to the ledger. On the first, sending back the example from a team's own fix earned 3.5 times ordinary work. On today's version none of 805 plans beats it, and GitHub scans the rule again at every commit. The setup of our test subnet lists it first, at the owner's cost, so whoever breaks Loophole is paid by Loophole.
+
 ## It also runs on a real subtensor node
 
 The same rounds run on the official `subtensor` node, on a private chain: real burns, registrations, signed commitments, seeds from a real block hash, and weights read back from chain storage. In the recorded run the team burns 85.5 alpha, the chain pays the first finder 34.2 and, once the fix arrives, the second finder 17.2. The copycat gets nothing.
@@ -111,7 +113,7 @@ python -m loophole.check_pack my_rule
 
 | Real | Simulated |
 | --- | --- |
-| The scoring code of [BitMind](targets/bitmind_sn34/SOURCE.md), [Taoshi](targets/taoshi_sn8/SOURCE.md) and [InfiniteQuant](targets/infinitequant_sn89/SOURCE.md) before and after their fixes, and of [REAX](targets/reax_s1/upstream/SOURCE.md), byte for byte | The work itself: which challenges arrive, how fast a GPU answers, prices and trading signals, other miners. Each source page lists it |
+| The scoring code of [BitMind](targets/bitmind_sn34/SOURCE.md), [Taoshi](targets/taoshi_sn8/SOURCE.md) and [InfiniteQuant](targets/infinitequant_sn89/SOURCE.md) before and after their fixes, of [REAX](targets/reax_s1/upstream/SOURCE.md), and of [our own payout](targets/loophole_payout/SOURCE.md), byte for byte | The work itself: which challenges arrive, how fast a GPU answers, prices and trading signals, other miners. Each source page lists it |
 | Search, commit and reveal, replay, ledger and weights | In `loophole.demo`, the chain, block hashes, burns and miner pay. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
 | BitMind's published challenge mix and price table, for both reward and cost | Live price lookups are off |
 
