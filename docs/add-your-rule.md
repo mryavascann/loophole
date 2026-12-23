@@ -72,7 +72,7 @@ You see a finding minutes after it was made, and everybody else when the embargo
 
 ## When a miner sends something your pack cannot read
 
-The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again, and once validators have accepted the new pack, name its hash with any burn on your listing. The claim is then judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).
+The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again, and once validators use the new pack, name its hash with any burn on your listing. Not earlier: until they do, the listing pays for nothing. The claim is then judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).
 
 ## What the check covers
 

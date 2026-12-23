@@ -38,13 +38,31 @@ def is_move(data):
         return False
 
 
+def attempt(work, honest):
+    """What `work` returns for a stranger's file, or None if the file breaks it, so no file can stop a round.
+
+    A machine without memory or free file handles breaks it too, and that must not get into the ledger. So after
+    such an error `honest`, a new replay of honest work, has to run. If it fails, the round stops unsaved.
+    """
+    for again in (True, False):
+        try:
+            return work()
+        except (OSError, MemoryError):
+            if again:
+                honest()
+        except (Exception, SystemExit):
+            return None
+    return None
+
+
 class Attribution:
     """Decide which flaws each claim shows, and give every flaw to the first claim that showed it.
 
     A target lists its known flaws. For each there is a version of the rule in which every
     other known flaw is fixed and only that one is open. A strategy shows a flaw if it still
     earns MIN_GAIN there. So a mix of paid flaws shows nothing new, however it is built, and a
-    new flaw stays visible behind a paid one.
+    new flaw stays visible behind a paid one. A mix that needs several unpaid flaws to reach
+    MIN_GAIN takes the one it earns most from, so a pack that knows more never pays less.
 
     A claim is judged on the latest version of the rule that it still beats. If that version has
     no fix yet, nobody can tell two flaws apart: the first claim holds it and later ones wait.
@@ -89,28 +107,35 @@ class Attribution:
         """The flaws this claim is the first to show. A paid strategy just below the line can clear it on
         another block, and its copy then does too. So a claim must also beat every holder on its own worlds."""
         holders = {json.dumps(claim["strategy"]) for claim in self.held.values()}
-        return [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN and flaw not in self.held
-                and all(self._earns(holder, worlds, self._open(flaw)) < gain for holder in holders)]
+
+        def first(rule, gain):
+            return gain >= MIN_GAIN and all(self._earns(holder, worlds, rule) < gain for holder in holders)
+
+        if any(flaw in self.held or gain >= MIN_GAIN for flaw, gain in gains.items()):
+            return [flaw for flaw, gain in gains.items() if flaw not in self.held and first(self._open(flaw), gain)]
+        rule, _ = most = max(gains, key=gains.get)
+        return [most] if first(rule, self._earns(data, worlds, rule)) else []
 
     def _earns(self, data, worlds, rule):
-        try:
-            return self.lower_bound(data, worlds, rule)
-        except Exception:
-            return 0.0  # this version of the rule, or an updated pack, does not take the file
+        """0 if this version of the rule, or an updated pack, does not take the file."""
+        return attempt(lambda: self.lower_bound(data, worlds, rule), lambda: self.target.Runner(*worlds, rule)) or 0.0
 
     def _judge_again(self, claim):
         data, worlds = claim.get("unread") or json.dumps(claim["strategy"]), (claim["round_id"], claim["block_hash"])
         claim["judged_with"] = self.knowledge
-        try:
-            if "unread" in claim:
-                claim["strategy"] = asdict(self.target.Strategy.parse(data.encode()))
-                data = json.dumps(claim["strategy"])
-            self.lower_bound(data, worlds, claim["pack"])
-        except Exception:
+
+        def reread():
+            strategy = asdict(self.target.Strategy.parse(data.encode())) if "unread" in claim else claim["strategy"]
+            self.lower_bound(json.dumps(strategy), worlds, claim["pack"])
+            return strategy
+
+        strategy = attempt(reread, lambda: self.target.Runner(*worlds, claim["pack"]))
+        if strategy is None:
             return  # Not readable now. It keeps what it had, and stops nobody.
+        claim["strategy"], data = strategy, json.dumps(strategy)
         gains = self._gains(data, worlds, claim["pack"])
-        claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN]
         claim["holds"] = self._first(data, worlds, gains)
+        claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN] or claim["holds"]
         claim.pop("unread", None)
         if claim["awards"] and not claim["shows"]:
             # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw.
@@ -133,13 +158,14 @@ class Attribution:
         """Judge a new claim and record it if it holds a flaw or has to wait. Returns (decision, reason)."""
         data = json.dumps(entry["strategy"])
         gains = self._gains(data, self.worlds, entry["pack"])
-        shows = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN]
-        entry.update(judged_with=self.knowledge, shows=shows, holds=self._first(data, self.worlds, gains))
-        if entry["holds"]:
+        holds = self._first(data, self.worlds, gains)
+        shows = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN] or holds
+        entry.update(judged_with=self.knowledge, shows=shows, holds=holds)
+        if holds:
             self._record(entry)
             return "accepted", "first verified finding"
         if not shows:
-            return "rejected", "no single flaw earns this alone, send each one separately"
+            return "rejected", "no single flaw earns this alone, and one of them is paid already"
         if shows[0][1] == UNKNOWN:
             if any(claim["hotkey"] == entry["hotkey"] and tuple(shows[0]) in map(tuple, claim["shows"])
                    for claim in self.claims):
@@ -295,9 +321,12 @@ class Round:
                 continue
             entry = {"round_id": self.round_id, "block_hash": chain.block_hash, "pack": rule,
                      "listings": [listing.id for listing in funded], "awards": []}
-            try:
-                strategy = target.Strategy.parse(data)
-            except Exception:  # one bad file, or a pack that stumbles over it, must never stop the round
+
+            def honest(rule=rule):
+                return target.Runner(self.round_id, chain.block_hash, rule)
+
+            strategy = attempt(lambda data=data: target.Strategy.parse(data), honest)
+            if strategy is None:
                 row["reason"] = "invalid strategy"
                 if is_move(data):
                     entry = {**row, **entry}
@@ -307,9 +336,8 @@ class Round:
                         row["unread"] = entry["unread"]
                         ledger.append(entry)
                 continue
-            try:
-                result = runners(rule).evaluate(strategy)
-            except Exception:
+            result = attempt(lambda rule=rule, strategy=strategy: runners(rule).evaluate(strategy), honest)
+            if result is None:
                 row["reason"] = "invalid strategy"
                 continue
             row.update(strategy=asdict(strategy), per_world_g=result.gains,

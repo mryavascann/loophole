@@ -42,13 +42,13 @@ There is a second rule, `taoshi_before_fix`, which plays a rule that is live. Ad
 `loophole.search` only tries numbers. To mine with ideas, give the task to a coding agent, or read it yourself:
 
 ```console
-python -m loophole.miner taoshi_before_fix
-python -m loophole.miner taoshi_before_fix --try runs/ideas.jsonl --out found.json
+python -m loophole.ideas taoshi_before_fix
+python -m loophole.ideas taoshi_before_fix --try runs/ideas.jsonl --out found.json
 ```
 
 The first command says what to read, what a strategy looks like and what counts. The second tests a file of ideas, one strategy per line, and answers each: a finding, below the bar, lucky in one draw only, or why the pack refuses it.
 
-`submit` commits, waits for the seed block and reveals. If it stops in between, run it again: the salt is on your disk before the digest is on chain. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
+`submit` commits, waits for the seed block and reveals. If it stops in between, run it again: the salt is on your disk before the digest is on chain, and what is stored already keeps its place in the order. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
 
 ## Run a validator
 
@@ -56,7 +56,7 @@ The first command says what to read, what a strategy looks like and what counts.
 python -m loophole.testnet validate --as YOUR_WALLET/YOUR_HOTKEY
 ```
 
-It needs a permit, which the chain gives by stake at the end of an epoch. It can be stopped at any time. When it comes back, or when it starts weeks late, it rebuilds the missed cycles from the chain and reaches the same ledger.
+It needs a permit, which the chain gives by stake at the end of an epoch. It can be stopped at any time. When it comes back, or when it starts weeks late, it rebuilds the missed cycles from the chain and reaches the same ledger. After an update of this repository it reads all cycles again, because newer code may judge an old claim differently.
 
 ## How we run it
 

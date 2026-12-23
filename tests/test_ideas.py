@@ -8,7 +8,7 @@ import shutil
 import unittest
 from uuid import uuid4
 
-from loophole.miner import main, task, try_file
+from loophole.ideas import main, task, try_file
 from loophole.validator import PACKS
 
 RULE = "taoshi_before_fix"
@@ -42,7 +42,7 @@ class Mining(unittest.TestCase):
                     self.assertTrue(Path(path).is_file(), path)
                 example = next(line for line in text.splitlines() if line.startswith("{"))
                 self.assertEqual(PACKS[rule].Strategy.parse(example.encode()), PACKS[rule].HONEST)
-                self.assertIn(f"python -m loophole.miner {rule} --try", text)
+                self.assertIn(f"python -m loophole.ideas {rule} --try", text)
 
     def test_the_task_names_only_files_of_that_version(self):
         self.assertNotIn("/after/", task(RULE))

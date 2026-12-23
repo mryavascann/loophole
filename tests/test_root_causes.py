@@ -151,12 +151,13 @@ class Parts(JsonStrategy):
 
 class ToyRunner:
     OPEN = {"toy": "ab", "toy_only_a": "a", "toy_only_b": "b", "toy_fixed": ""}
+    luck = 1
 
     def __init__(self, round_id, block_hash, rule):
         self.open, self.seeds, self.twin = self.OPEN[rule], [], Result([1.0] * 20)
 
     def evaluate(self, s):
-        return Result([1 + s.a * ("a" in self.open) + s.b * ("b" in self.open) + s.other] * 20)
+        return Result([1 + s.a * ("a" in self.open) + s.b * ("b" in self.open) + s.other * self.luck] * 20)
 
 
 TOY = SimpleNamespace(Strategy=Parts, Runner=ToyRunner, RULES={"toy": "toy_fixed", "toy_fixed": None},
@@ -185,12 +186,25 @@ class AnyTwoFlaws(Rounds):
                 self.play(*files[start:start + 5])
             self.assertEqual(sorted(self.paid), ["A", "B", UNKNOWN])
 
-    def test_a_gain_no_single_flaw_explains_is_not_paid_and_blocks_nobody(self):
-        """0.15 from each flaw is 1.3 together, but neither reaches 1.2 alone."""
+    def test_a_gain_no_single_flaw_explains_takes_one_flaw(self):
+        """0.15 and 0.16 are 1.31 together, but neither reaches 1.2 alone. It is paid like before the fixes were
+        known: once, for the flaw it earns most from. The other one can still be sold."""
+        rows, weights = self.play(parts(a=0.15, b=0.16), parts(a=0.151, b=0.16), parts(a=0.16, b=0.15))
+        self.assertEqual(([row["decision"] for row in rows], weights), (["accepted", "rejected", "rejected"], [1, 0, 0]))
+        self.assertEqual(self.play(parts(b=0.3), parts(a=0.3))[1], [0, 1])
+
+    def test_a_mix_of_a_paid_flaw_is_refused(self):
+        self.play(parts(a=0.3))
         rows, weights = self.play(parts(a=0.15, b=0.15))
         self.assertEqual((rows[0]["decision"], weights), ("rejected", [0]))
         self.assertIn("no single", rows[0]["reason"])
-        self.assertEqual(self.play(parts(a=0.3), parts(b=0.3))[1], [0.5, 0.5])
+        self.assertEqual(self.play(parts(b=0.3))[1], [1])
+
+    def test_a_copy_of_a_paid_strategy_cannot_pass_as_a_mix(self):
+        """The first one beat even the fixed rule. On the copy's block it falls just short of that."""
+        self.assertEqual(self.play(parts(a=0.015, b=0.015, other=0.2))[0][0]["paid_for"], [UNKNOWN])
+        with patch.object(ToyRunner, "luck", 0.9):
+            self.assertEqual(self.play(parts(a=0.015, b=0.015, other=0.2))[1], [0])
 
     def test_padding_with_a_paid_flaw_neither_helps_nor_hides_an_unknown_one(self):
         self.play(parts(a=0.3), parts(b=0.3))

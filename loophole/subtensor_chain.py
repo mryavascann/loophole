@@ -17,6 +17,7 @@ from .validator import Round
 
 COST = ("SubnetRegistrationRuntimeApi", "get_network_registration_cost")
 PRICE = ("SwapRuntimeApi", "current_alpha_price")
+ERA = 130  # blocks after which a transaction that did not land never will. The SDK signs them for 128
 
 
 def steps(row):
@@ -173,8 +174,15 @@ class SubtensorChain:
 
     # Extrinsics
 
+    def wait_out(self, result):
+        """The SDK may lose sight of a transaction that still lands. After ERA blocks it no longer can."""
+        if (result.data or {}).get("submission_outcome_unknown"):
+            print(f"  no answer about the last transaction, waiting {ERA} blocks to see whether it lands", flush=True)
+            self.sub.wait_for_block(self.sub.block + ERA)
+
     def record(self, call, signer, result):
         """Raise if the chain rejected the call, otherwise log where it landed."""
+        self.wait_out(result)
         result.raise_for_failure()
         block, index = map(int, result.extrinsic_id.split("-"))
         raw = self.rpc("chain_getBlock", result.block_hash)["block"]["extrinsics"][index]

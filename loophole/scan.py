@@ -86,6 +86,8 @@ def main(argv=None):
         inside = (folder / name).resolve()
         if Path(name).is_absolute() or not inside.is_relative_to(folder) or not inside.is_file():
             parser.error(f"--with {item}: the pack has no {name}")
+        if inside == folder / "pack.py":
+            parser.error("--with is for the files of your rule, not for pack.py itself")
         files.append((source, inside.relative_to(folder).as_posix()))
     ours = folder.parent == TARGETS
     if ours and files:
@@ -95,7 +97,7 @@ def main(argv=None):
         copy = folder if ours else swap(folder, Path(temporary).resolve() / f"scan_{re.sub(r'\W', '_', folder.name)}", files)
         try:
             code, report = scan(copy, files, folder.name)
-        except Exception as error:
+        except (Exception, SystemExit) as error:
             code, report = 2, [f"## Loophole scan: {folder.name}", "", f"The pack does not run: {type(error).__name__}: {error}"]
         if code == 0:
             same = fingerprint(copy) == fingerprint(folder)

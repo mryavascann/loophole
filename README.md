@@ -104,7 +104,7 @@ python -m unittest
 
 The first command lists what pays on the released rule and writes the best plan: square frames for everything earn about 3.6, 480p for everything about 2.0. The second finds nothing above 1.2. BitMind's target is small on purpose, so you can check every answer by hand.
 
-**Mine with ideas.** `python -m loophole.miner bitmind_before_fix` prints the whole job for a coding agent or for you: which files to read, what a strategy looks like, what counts. With `--try ideas.jsonl` it tests your ideas and answers each one.
+**Mine with ideas.** `python -m loophole.ideas bitmind_before_fix` prints the whole job for a coding agent or for you: which files to read, what a strategy looks like, what counts. With `--try ideas.jsonl` it tests your ideas and answers each one.
 
 **A rule too large to list.** In April 2024 Taoshi (SN8) [patched a fee loophole](https://github.com/taoshidev/vanta-network/commit/6a88e8ca502eaf6cf6ff59a75d4fa79bd3dbe4dc) in its trading rule: the fee followed the last leverage before the close, so shrinking a position a minute earlier avoided almost all of it. A strategy there is a schedule of up to six orders, so there are 2.5 × 10^29 of them. Checking one takes under 0.2 s.
 

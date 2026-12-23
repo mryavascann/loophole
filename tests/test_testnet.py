@@ -131,6 +131,7 @@ class TestChain(PublicChain):
         return super().query(item, *params, block=block)
 
     def record(self, call, signer, result):
+        self.wait_out(result)
         if not result.success:
             raise RuntimeError(call)
         self.extrinsics.append({"call": call, "block": self.sub.block})
@@ -181,10 +182,7 @@ class Base(unittest.TestCase):
                                listed={name: (PRIVATE_RULE if name == PRIVATE else RULE, letter * 64)
                                        for name, letter in zip(VERSIONS, "abcd")})
         chain = TestChain(self.node, netuid, self.root)
-        found = Setup(chain, args, WALLETS)
-        if netuid is None:
-            found.find()
-        return found
+        return Setup(chain, args, WALLETS)
 
 
 class Refusing(unittest.TestCase):
@@ -212,6 +210,34 @@ class Refusing(unittest.TestCase):
                 with self.subTest(command=command[0]), self.assertRaisesRegex(SystemExit, "mainnet"):
                     main(["--dev", "--record", str(record), *command])
         self.assertEqual((node.calls, node.published), ([], []))
+
+    def with_packs(self, packs, command, since=0):
+        """Run one command where the record names these packs, and this checkout holds the packs a, b and c."""
+        folder = Path(f"test-{uuid4().hex}")
+        self.addCleanup(shutil.rmtree, folder)
+        folder.mkdir()
+        record = folder / "testnet.json"
+        record.write_text(json.dumps({"genesis": TESTNET, "netuid": 6, "since": 1, "packs": packs}), encoding="utf-8")
+        node = Node()
+        node.store["SubnetOwner", 6] = "loophole-owner"
+        with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder)), \
+                patch.object(testnet, "dev_wallet", lambda *_: WALLETS[TEAM]), \
+                patch.object(testnet, "refusal", lambda *_: None), redirect_stdout(io.StringIO()), \
+                patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a"), Version(None, "b"), Version(None, "c", since)]}):
+            main(["--dev", "--record", str(record), *command])
+        return node
+
+    def test_a_checkout_whose_packs_changed_is_refused(self):
+        """Burns name packs by hash. With other files every old listing would mean nothing, and all debts be gone."""
+        with self.assertRaisesRegex(SystemExit, "not those"):
+            self.with_packs(["a", "b", "older c"], ["list", "with_fix"])
+        self.assertEqual(self.with_packs(["a", "b"], ["list", "with_fix"]).calls, [("list_rule", "c")])
+
+    def test_a_pack_cannot_be_named_before_validators_use_it(self):
+        """The listing would pay for nothing until then. The node is at block 1000, so a burn counts from cycle 3."""
+        with self.assertRaisesRegex(SystemExit, "from cycle 4"):
+            self.with_packs(["a"], ["list", "with_fix"], since=4)
+        self.assertEqual(len(self.with_packs(["a"], ["list", "with_fix"], since=3).calls), 1)
 
 
 class Running(unittest.TestCase):
@@ -330,8 +356,64 @@ class SettingUp(Base):
             up(first.chain, first)
         self.assertEqual(self.node.calls, [])
         first.register_subnet()
-        self.node.refuse = 2
+        self.node.refuse = 40  # a fast local node takes an owner's settings only in one block of ten
         up(first.chain, first)
+        self.assertEqual(self.node.calls, self.EXPECTED)
+
+    def test_a_transaction_of_unknown_fate_is_waited_for(self):
+        """The SDK may lose sight of one that still lands within 128 blocks. Sending it again would pay twice."""
+        for lost in ("RegisterSubnet", "AddStake", "Transfer", "list_rule"):
+            with self.subTest(lost=lost):
+                self.node = Node()
+                (self.root / "testnet.json").unlink(missing_ok=True)
+                execute, list_rule, wait, landing = Node.execute, TestChain.list_rule, Node.wait_for_block, []
+
+                def lose(send):
+                    lost_now = SimpleNamespace(success=False, data={"submission_outcome_unknown": True})
+                    if any(name == lost for name, _ in self.node.calls) or landing:
+                        return send()
+                    landing.append((self.node.block + 100, send))
+                    return lost_now
+
+                def later(node, block=None):
+                    wait(node, block)
+                    if landing and landing[0] and node.block >= landing[0][0]:
+                        landing[0], (_, send) = None, landing[0]
+                        send()
+
+                def executed(node, intent, wallet):
+                    send = lambda: execute(node, intent, wallet)
+                    return lose(send) if intent.op == lost else send()
+
+                def listed(chain, *args):
+                    if lost != "list_rule":
+                        return list_rule(chain, *args)
+                    result = lose(lambda: list_rule(chain, *args))
+                    if not isinstance(result, dict):
+                        chain.record("list_rule", "team", result)
+                    return result
+
+                with patch.object(Node, "execute", executed), patch.object(Node, "wait_for_block", later), \
+                        patch.object(TestChain, "list_rule", listed):
+                    for _ in range(2):
+                        again = self.setup()
+                        try:
+                            up(again.chain, again)
+                        except RuntimeError:  # the command stops, and is simply started again
+                            continue
+                        break
+                    self.node.wait_for_block(self.node.block + 200)  # whatever is still on its way lands now
+                self.assertEqual(self.node.calls, self.EXPECTED)
+
+    def test_a_subnet_that_lands_just_after_the_stop_is_found(self):
+        first = self.setup()
+        first.register_subnet()
+        ours = {key: self.node.store.pop(key) for key in list(self.node.store) if key[1] == 6}
+        (self.root / "testnet.json").unlink()
+        again = self.setup()
+        with patch.object(self.node, "wait_for_block", side_effect=lambda block=None: (
+                self.node.store.update(ours), Node.wait_for_block(self.node, block))):
+            up(again.chain, again)
         self.assertEqual(self.node.calls, self.EXPECTED)
 
     def test_a_registration_that_lands_after_the_stop_is_not_an_error(self):
@@ -383,6 +465,7 @@ class SettingUp(Base):
         self.assertEqual(new_key(bytes.fromhex(json.loads(secret)["secret"]))[1].hex(), record["team_key"])
         self.assertNotIn(json.loads(secret)["secret"], json.dumps(record))
         self.assertEqual(record["embargo"], 20)
+        self.assertEqual(record["packs"], [letter * 64 for letter in "abcd"])
         (self.root / "testnet.json").unlink()
         self.setup().adopt(6)
         self.assertEqual(json.loads((self.root / "testnet.json").read_text(encoding="utf-8")), record)
@@ -419,6 +502,13 @@ class Reading(Base):
                 self.chain.validator = WALLETS[name]
                 self.node.store["ValidatorPermit", 6] = permits
                 self.assertEqual(self.chain.permitted, allowed)
+
+    def test_whose_rows_count(self):
+        """Anybody may put a weight on themselves. Without a permit it moves nothing, so it is nobody's lie."""
+        for permits, voters in (([], {"validator-1"}), ([False, True], {"validator-1", "finder-1"})):
+            with self.subTest(permits=permits):
+                self.node.store["ValidatorPermit", 6] = permits
+                self.assertEqual(self.chain.voters(1000), voters)
 
     def test_rows_name_the_sender_and_leave_out_empty_ones(self):
         with patch.object(self.node, "query_map", side_effect=lambda item, params, block: (
@@ -470,6 +560,16 @@ class Mining(Base):
             self.submit(Cycle(3).opens + 20)
         self.submit(Cycle(3).seed + 7)
         self.check(Cycle(3))
+
+    def test_a_second_start_does_not_store_the_same_thing_again(self):
+        """The block of the commitment decides who was first, so writing it anew would give the place away."""
+        with patch.object(TestChain, "wait_final", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.submit(Cycle(3).opens + 20)
+        self.submit(Cycle(3).opens + 150)
+        self.check(Cycle(3))
+        self.assertLess(self.node.published[0][1], Cycle(3).opens + 30)
+        self.submit(Cycle(3).closes - 1)
+        self.assertEqual(len(self.node.published), 2)
 
     def test_a_finding_on_a_private_rule_is_sent_to_the_team_and_locked_for_the_others(self):
         fee_trim = Path("strategies/fee_trim.json")

@@ -94,6 +94,13 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(code, 2, text)
         self.assertIn("SyntaxError", text)
 
+    def test_a_rule_that_ends_the_program_is_not_called_clean(self):
+        with self.live.open("w") as file:
+            file.write((self.pack / "after/rule.py").read_text(encoding="utf-8") + "\nraise SystemExit(0)\n")
+        code, text = self.scan("--with", f"{self.live}=after/rule.py")
+        self.assertEqual(code, 2, text)
+        self.assertIn("SystemExit", text)
+
     def test_a_broken_pack_is_not_called_clean(self):
         with (self.pack / "after/rule.py").open("a") as file:
             file.write("\n# edited by hand\n")
@@ -104,6 +111,7 @@ class ScanTests(unittest.TestCase):
     def test_wrong_arguments_are_refused(self):
         for args in (["--with", "nonsense"], ["--with", f"{self.live}=after/rule.py"],
                      ["--with", f"{self.pack / 'pack.py'}=after/nowhere.py"], ["--with", f"{self.pack / 'pack.py'}=../x.py"],
+                     ["--with", f"{self.pack / 'pack.py'}=pack.py"],  # the pack itself is loaded before the copy
                      ["--with", f"{self.pack / 'pack.py'}={(self.pack / 'after/rule.py').resolve()}"]):
             with self.subTest(args=args), self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
                 self.scan(*args)

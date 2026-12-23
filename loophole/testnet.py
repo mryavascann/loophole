@@ -50,7 +50,7 @@ SETTINGS = {"tempo": ("Tempo", CYCLE), "min_allowed_weights": ("MinAllowedWeight
             "commit_reveal_weights_enabled": ("CommitRevealWeightsEnabled", 0)}
 STAKE = TAO                # for each validator
 CHEAP = TAO // 50          # wait until a hotkey costs no more than this. The price of a new subnet falls for hours
-TRIES = 20
+TRIES = 60
 SPARE = TAO // 2           # for the fees of one wallet
 RENAME = TAO // 100        # burned to name another pack for an open listing
 CHAIN_FIELD = 512          # bytes in one commitment
@@ -120,12 +120,15 @@ class PublicChain(SubtensorChain):
         return {names[uid]: (sent[uid], {to: weight for to, weight in row if weight})
                 for uid, row in stored if row and uid in names}
 
+    def voters(self, block):
+        """Hotkeys whose rows count. The chain gives permits at the end of an epoch, and the owner needs none."""
+        uids, permits = self.uids_at(block), self.query("ValidatorPermit", self.netuid, block=block) or []
+        return {key for key, uid in uids.items() if key != OWNER
+                and (uid == uids[OWNER] or uid < len(permits) and permits[uid])}
+
     @property
     def permitted(self):
-        """Whether the chain takes our row. It gives permits at the end of an epoch, and the owner needs none."""
-        uid = self.validator_uid
-        permits = self.query("ValidatorPermit", self.netuid)
-        return uid is not None and (uid == self.uids[OWNER] or bool(uid < len(permits) and permits[uid]))
+        return self.validator.hotkey.ss58_address in self.voters(None)
 
     def alpha_value(self, hotkey):
         """Rao of TAO that the stake of a hotkey is worth at the present price."""
@@ -206,8 +209,7 @@ class Setup:
                     lambda: self.chain.list_rule(team, *self.args.listed[name], self.listing_fee()))
 
     def listing_fee(self):
-        """A tenth above the minimum, because the price may move before the burn lands."""
-        return minimum_fee(self.chain.sub.runtime(COST, []), floor=self.chain.floor) * 11 // 10
+        return listing_fee(self.chain)
 
     def stake(self, name):
         wallet, chain = self.wallets[name], self.chain
@@ -227,6 +229,7 @@ class Setup:
             self.chain.record(label, wallet.coldkeypub.ss58_address, result)
         else:
             print(f"  {label}: refused, {getattr(result, 'message', '')}")
+            self.chain.wait_out(result)
             self.chain.sub.wait_for_block(self.chain.sub.block + 10)
         return result.success
 
@@ -265,9 +268,15 @@ class Setup:
         path.parent.mkdir(parents=True, exist_ok=True)
         _save(path, {"secret": secret.hex()})
         record = {"genesis": chain.genesis, "netuid": netuid, "since": since, "team_key": public.hex(), "embargo": self.args.embargo}
-        _save(self.args.record, record)
         self.args.accept(record)
+        # Burns name packs by hash, so a later start has to find the same ones.
+        _save(self.args.record, {**record, "packs": [digest for _, digest in self.args.listed.values()]})
         chain.unread = since
+
+
+def listing_fee(chain):
+    """A tenth above the minimum, because the price may move before the burn lands."""
+    return minimum_fee(chain.sub.runtime(COST, []), floor=chain.floor) * 11 // 10
 
 
 def plan(chain, setup):
@@ -287,6 +296,8 @@ def plan(chain, setup):
 def up(chain, setup):
     # A transaction sent just before an earlier run stopped may still be on its way.
     chain.advance(chain.sub.block + 2)
+    if chain.netuid is None:
+        setup.find()
     for step in setup.steps():
         tries = 0
         while not step.done():
@@ -345,7 +356,8 @@ def validate(connect, args, since):
 
 
 def submit(chain, args, wallet):
-    """Both halves of a miner's round. The salt is on disk before the digest is on chain, so a stop costs nothing."""
+    """Both halves of a miner's round. The salt is on disk before the digest is on chain, and nothing is stored
+    twice, so whoever stops this only has to start it again."""
     key, data = wallet.hotkey.ss58_address, args.file.read_bytes()
     team_key, embargo = next((privacy(versions[-1].pack) for versions in args.targets.values()
                               if args.rule in versions[-1].pack.RULES), (None, 0))
@@ -368,13 +380,16 @@ def submit(chain, args, wallet):
         _save(path, {"salt": salt.hex(), "data": data.hex()})
     digest = naming(commitment(key, salt, data), args.rule)
     chain.sub.wait_for_block(cycle.opens)
-    if chain.sub.block < cycle.seed:
+    stored = chain.read_commitment(key, chain.sub.block)
+    if chain.sub.block < cycle.seed and not (stored and stored[0] >= cycle.opens and stored[1] == digest.hex()):
         chain.publish(key, digest)
     print(f"cycle {cycle.number}: the seed is block {cycle.seed}, reveals count up to {cycle.closes}", flush=True)
     chain.wait_final(cycle.seed)
     stored = chain.read_commitment(key, cycle.seed - 1)
     if not stored or stored[0] < cycle.opens or stored[1] != digest.hex():
         raise SystemExit("the commitment did not land in time. Nothing was revealed, so try the next cycle")
+    if chain.read_commitment(key, chain.sub.block)[0] >= cycle.seed:
+        return print("it is revealed already")
     chain.publish(key, seal(team_key, salt, data, opening(chain, cycle, embargo)) if team_key else salt + data)
     if chain.extrinsics[-1]["block"] > cycle.closes:
         raise SystemExit("the reveal landed after the cycle had closed")
@@ -408,11 +423,15 @@ def list_rule(chain, args, wallet):
     """Open a listing, or add to the open one of this wallet and name the pack to use from now on."""
     chain.advance()
     rule, digest = args.listed[args.pack]
+    counts = Cycle.at(chain.block).number + 1
+    if args.since[digest] > counts:
+        raise SystemExit(f"validators use this pack from cycle {args.since[digest]} on, and a burn made now counts from "
+                         f"cycle {counts}. Until then the listing would pay for nothing, so name the pack later")
     budget = Budget(chain.burns, floor=chain.floor)
     budget.at(chain.block + 1)
     is_open = any(listing.lister == wallet.coldkeypub.ss58_address and listing.rule == rule and listing.open_at(chain.block)
                   for listing in budget.listings.values())
-    fee = RENAME if is_open else minimum_fee(chain.sub.runtime(COST, []), floor=chain.floor) * 11 // 10
+    fee = RENAME if is_open else listing_fee(chain)
     entry = chain.list_rule(wallet, rule, digest, round(args.tao * TAO) if args.tao else fee)
     print(f"{'added to the open listing' if is_open else 'opened a listing'}, pack {digest}\n"
           f"it counts from block {Cycle(Cycle.at(entry['block']).number + 1).opens}")
@@ -483,10 +502,15 @@ def main(argv=None):
     args.team_key = TEAM_KEY
 
     def accept(record):
-        args.targets = story((root / "packs").resolve(), record.get("team_key"), record.get("embargo"))
+        # Each command has its own copies, or `submit` would replace the files of a running validator.
+        args.targets = story((root / f"packs-{args.command}").resolve(), record.get("team_key"), record.get("embargo"))
         private = args.targets.get(PRIVATE_TARGET, [])
         args.listed = {name: (PRIVATE_RULE if name == PRIVATE else RULE, version.digest)
                        for name, version in zip(VERSIONS, args.targets["bitmind"] + private)}
+        args.since = {version.digest: version.since for version in args.targets["bitmind"] + private}
+        if set(record.get("packs", ())) - set(args.since):
+            raise SystemExit(f"the packs in this checkout are not those that {args.record} names. Go back to the commit "
+                             "that wrote it. A change of a pack goes next to the old one, as a new pack")
 
     args.accept = accept
     accept(record or {})
@@ -512,10 +536,10 @@ def main(argv=None):
     if args.command == "list":
         return list_rule(chain, args, wallet(TEAM))
     setup = Setup(chain, args, {**{key: wallet(coldkey, key) for key, coldkey in HOTKEYS.items()}, TEAM: wallet(TEAM)})
-    if record is None:
-        setup.find()
     if args.command == "up":
         return up(chain, setup)
+    if chain.netuid is None:
+        setup.find()
     if chain.netuid is not None:
         chain.advance()
     return int(not plan(chain, setup))

@@ -41,7 +41,7 @@ stops the node.
 ## Run it on GitHub
 
 The [localnet workflow](../.github/workflows/localnet.yml) runs `localnet_demo` and the five cases of
-`localnet_validators`, each on its own GitHub machine with its own new chain. Nothing has to be built, and it
+`localnet_validators`, and [the rehearsal of our test network](testnet.md#the-rehearsal), each on its own GitHub machine with its own new chain. Nothing has to be built, and it
 needs no secret. Fork this repository, enable workflows under **Actions**, choose **localnet** and press
 **Run workflow**. Every case leaves its output, the JSON file and the node's log on the page of the run. A case
 that stops with an error turns red.
@@ -133,9 +133,10 @@ burns and 254 for payments. Blocks and their transactions stay, but events are s
 validator that asks too late gets an error and stops. It never skips a block.
 
 So a validator has to follow the chain without longer gaps, or use an archive node (the SDK takes
-`archive_endpoints`). To survive a restart without one it would have to store every burn, every epoch's
-payments, the commitments and reveals of each round, the seed block hashes and the last block it read. Our
-code keeps burns and payments in memory only.
+`archive_endpoints`). `localnet_demo` and `localnet_validators` keep burns and payments in memory only.
+`loophole.testnet validate` saves them with its ledger after every cycle, so a restart within those 51 minutes
+needs no archive node. After a longer stop it does. Bittensor's public test endpoint is one: on 23 December 2026
+it still answered for the state of a million blocks earlier.
 
 ## Three validators, one of them dishonest
 
@@ -220,8 +221,7 @@ strategies need the HTTP path that `loophole.validator` already has.
 
 The fast runtime makes blocks every 0.25 seconds instead of 12 and epochs 10 blocks long
 instead of 360. The weights rate limit keeps its default, which is why the script waits
-before it submits. On a public network the root settings are not ours to change, and
-commit-reveal should stay on.
+before it submits. On a public network the root settings are not ours to change.
 
 ## Notes for reading the output
 

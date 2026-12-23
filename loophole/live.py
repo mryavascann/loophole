@@ -5,6 +5,7 @@ reaches the same ledger and the same weights as one that never stopped. So does 
 """
 
 from dataclasses import asdict, dataclass, replace
+from functools import cache
 import json
 from pathlib import Path
 import shutil
@@ -23,6 +24,7 @@ from .validator import Round, _save, covered_by, knowledge, next_weights, owed, 
 CYCLE, COMMIT, REVEAL = 360, 240, 60  # blocks: 72, 48 and 12 minutes
 DIGEST = 32
 LANDING = 15  # blocks that a row may need from the last final block to its own
+CODE = fingerprint(Path(__file__).parent)  # of the code this process runs. Other code may judge an old claim differently
 
 
 @dataclass(frozen=True)
@@ -149,6 +151,8 @@ class LiveRound(Round):
         return opened(owner_key, stored[1], self.chain.unlock(stored[1]))
 
     def version(self):
+        if fingerprint(Path(self.chosen.pack.__file__).parent) != self.chosen.digest:
+            raise SystemExit("the pack's files changed after this validator started, restart it")
         return self.chosen.pack, self.chosen.digest
 
     def burns(self):
@@ -180,8 +184,8 @@ class Validator:
         if self.path.exists():
             saved = json.loads(self.path.read_text(encoding="utf-8"))
             changed = self.accepted ^ set(map(tuple, saved["accepted"]))
-            if any(since < saved["next"] for _, _, since in changed):
-                print("the packs accepted for past cycles are not those of the last start, so all cycles are read again")
+            if saved.get("code") != CODE or any(since < saved["next"] for _, _, since in changed):
+                print("the code, or a pack accepted for past cycles, is not that of the last start, so all cycles are read again")
             else:
                 state = saved
         self.next = Cycle(state["next"])
@@ -198,7 +202,7 @@ class Validator:
     def save(self):
         chain = self.chain
         _save(self.path, {"next": self.next.number, "unread": chain.unread, "burns": [asdict(burn) for burn in chain.burns],
-                          "payouts": chain.payouts, "ledger": read_ledger(chain), "accepted": sorted(self.accepted)})
+                          "payouts": chain.payouts, "ledger": read_ledger(chain), "accepted": sorted(self.accepted), "code": CODE})
 
     def catch_up(self, submit=True):
         """Judge every cycle that is over and final, then send one row. Returns the reports."""
@@ -292,13 +296,14 @@ class Validator:
 
 
 def sent_rows(chain, first, last):
-    """{hotkey: [(block, row)]} of all rows that validators sent in [first, last], also those replaced since."""
-    found, blocks = {}, [last]
+    """{hotkey: [(block, row)]} of all rows that validators sent in [first, last], also those replaced since.
+    Each is read at the block it landed in. The chain clears the weights on a UID when somebody else gets it."""
+    rows_at, found, blocks = cache(chain.rows), {}, [last]
     while blocks:
-        for key, (sent, row) in chain.rows(blocks.pop()).items():
+        for key, (sent, _) in rows_at(blocks.pop()).items():
             rows = found.setdefault(key, [])
-            if sent >= first and (sent, row) not in rows:
-                rows.append((sent, row))
+            if sent >= first and sent not in (block for block, _ in rows):
+                rows.append((sent, rows_at(sent)[key][1]))
                 blocks.append(sent - 1)
     return found
 
@@ -307,10 +312,13 @@ def compare(chain, cycle):
     """The rows that validators sent after this cycle against the ledger rebuilt from chain data.
 
     Call it before the next cycle is judged. A row says who is owed at the block its sender had read. That is
-    the block before it landed, or one before an epoch that paid in between.
+    the block before it landed, or one before an epoch that paid while the row was on its way.
     """
     verdicts, after = {}, Cycle(cycle.number + 1).closes
-    for key, rows in sent_rows(chain, cycle.closes + 1, min(after, chain.final)).items():
+    last, voters = min(after, chain.final), cache(chain.voters)
+    for key, rows in sent_rows(chain, cycle.closes + 1, last).items():
+        if not any(key in voters(block) for block in (last, *(sent for sent, _ in rows))):
+            continue  # consensus does not look at this row either
         if not rows:
             verdicts[key] = "sent nothing" if chain.final >= after else "nothing yet"
         elif all(matches(chain, cycle, sent, row) for sent, row in rows):
@@ -322,7 +330,7 @@ def compare(chain, cycle):
 
 def matches(chain, cycle, sent, row):
     chain.advance(sent - 1)
-    paid = [block for block, _ in chain.payouts if cycle.closes < block < sent]
+    paid = [block for block, _ in chain.payouts if max(cycle.closes, sent - LANDING) < block < sent]
     for block in {sent - 1, *(block - 1 for block in paid)}:
         chain.advance(block)
         expected = steps(next_weights(chain, owed(chain)))

@@ -15,10 +15,11 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import OWNER, Chain, commitment
-from loophole.live import Cycle, Validator, audit, changes, naming, story
-from loophole.packs import fingerprint
+from loophole.live import Cycle, Validator, accept, audit, changes, naming, story
+from loophole.packs import fingerprint, variant
 from loophole.subtensor_chain import steps, stored_bytes
 from loophole.validator import _save, read_ledger
+from targets.bitmind_sn34 import pack as bitmind
 
 SQUARE = Path("strategies/square_video.json").read_bytes()
 COPY = Path("strategies/square_video_copy.json").read_bytes()
@@ -32,6 +33,7 @@ class History:
 
     def __init__(self):
         self.stored, self.burns, self.rows, self.sent, self.head = {}, [], [], {}, 0
+        self.replaced = {}  # uid -> the block in which somebody else got it. The chain then clears the weights on it
 
     def store(self, key, block, data):
         self.stored.setdefault(key, []).append((block, data))
@@ -88,9 +90,14 @@ class Stored(Chain):
         self.history.sent[self.root.name] = self.history.sent.get(self.root.name, []) + [
             (self.block + 2, {self.uids[key]: weight for key, weight in steps(weights).items() if weight})]
 
+    def voters(self, block):
+        return set(self.history.sent) - {"stranger"}
+
     def rows(self, block):
-        return {name: [row for row in rows if row[0] <= block][-1] for name, rows in self.history.sent.items()
+        last = {name: [row for row in rows if row[0] <= block][-1] for name, rows in self.history.sent.items()
                 if rows[0][0] <= block}
+        return {name: (sent, {uid: weight for uid, weight in row.items()
+                              if not sent < self.history.replaced.get(uid, 0) <= block}) for name, (sent, row) in last.items()}
 
 
 class Live(unittest.TestCase):
@@ -264,6 +271,26 @@ class Rounds(Live):
         self.run_until(validator, Cycle(cycle))
         return validator
 
+    def test_a_stranger_who_names_a_newer_pack_never_lowers_a_payment(self):
+        """The newer pack tells two flaws apart, and this plan needs both of them to reach 1.2. The team has not
+        named that pack yet."""
+        rule = "bitmind_before_fix"
+        older = variant(bitmind, self.root / "packs" / "older", f"RULES, FLAWS, EXAMPLES = {{{rule!r}: None}}, {{}}, {{}}\n")
+        newer = variant(bitmind, self.root / "packs" / "newer", "# The same rule, and its fix is known.\n")
+        self.targets = {"bitmind": [accept(older), accept(newer)]}
+        mix = json.dumps({"name": "mix", "deliver": {"480p": [1280, 720], "720p": [854, 480], "1080p": [640, 640]}}).encode()
+        for number in (1, 2, 3):
+            for stranger in (False, True):
+                with self.subTest(number=number, stranger=stranger):
+                    self.history = History()
+                    self.list(100, older, rule=rule)
+                    if stranger:
+                        self.list(101, newer, rule=rule, lister="stranger")
+                    self.history.play("finder", Cycle(number), mix, rule=rule)
+                    validator = self.validator(uuid4().hex)
+                    self.run_until(validator, Cycle(number))
+                    self.assertGreaterEqual(self.awards(validator).get("finder", 0), 4 * POOL // 10)
+
     def test_a_pack_in_force_stays_when_the_listing_that_named_it_ends(self):
         with patch("loophole.budget.LIFE", 800):
             self.list(100, self.fixed, lister="old")
@@ -308,6 +335,20 @@ class Rounds(Live):
         updated, steady = self.finished("behind", 3), self.finished("steady", 3)
         self.assertEqual(self.awards(updated), {"finder": 400_000_000_000})
         self.assertEqual(read_ledger(updated.chain), read_ledger(steady.chain))
+
+    def test_a_validator_with_new_judging_code_starts_over(self):
+        """Its old ledger may hold a decision that the new code would not make, and nobody who starts now has it."""
+        self.list(100, self.any_frame)
+        self.history.play("finder", Cycle(1), SQUARE)
+        validator = self.validator("v1")
+        self.run_until(validator, Cycle(1))
+        before = read_ledger(validator.chain)
+        self.assertEqual(self.validator("v1").next.number, 2)
+        with patch("loophole.live.CODE", "of a newer commit"):
+            validator = self.validator("v1")
+            self.assertEqual(validator.next.number, 0)
+            self.run_until(validator, Cycle(1))
+        self.assertEqual(read_ledger(validator.chain), before)
 
     def test_a_rule_belongs_to_one_target(self):
         self.targets["again"] = self.targets["bitmind"]
@@ -415,6 +456,75 @@ class Rounds(Live):
                 self.assertEqual(rows, [1.0, 1.0, 0.71, 0, 0, 0])
 
 
+class Machine(Live):
+    """What a broken computer does to one validator must not get into its ledger."""
+
+    def setUp(self):
+        super().setUp()
+        self.list(100, self.any_frame)
+        self.history.play("finder", Cycle(1), SQUARE)
+        steady = self.validator("steady")
+        self.run_until(steady, Cycle(1))
+        self.ledger = read_ledger(steady.chain)
+
+    def failing(self, when, error):
+        """The pack's runner, with this error whenever `when` says so."""
+        calls = []
+
+        class Runner(self.any_frame.Runner):
+            def __init__(runner, *args):
+                calls.append(args)
+                if when(len(calls)):
+                    raise error
+                super().__init__(*args)
+        return patch.object(self.any_frame, "Runner", Runner)
+
+    def test_one_failure_is_nobodys_fault(self):
+        for error in (MemoryError(), OSError(24, "Too many open files")):
+            for nth in (1, 2, 3):
+                with self.subTest(error=error, nth=nth), self.failing(lambda call: call == nth, error):
+                    validator = self.validator(uuid4().hex)
+                    self.run_until(validator, Cycle(1))
+                    self.assertEqual(read_ledger(validator.chain), self.ledger)
+
+    def test_a_lasting_failure_stops_the_round_before_anything_is_saved(self):
+        validator = self.validator("v1")
+        with self.failing(lambda call: True, OSError(24, "Too many open files")), self.assertRaises(OSError):
+            self.run_until(validator, Cycle(1))
+        self.assertEqual(read_ledger(validator.chain), [])
+        validator = self.validator("v1")
+        self.run_until(validator, Cycle(1))
+        self.assertEqual(read_ledger(validator.chain), self.ledger)
+
+    def test_a_file_that_breaks_every_machine_stops_nobody(self):
+        """A stranger may send a number that asks for all memory there is."""
+        for error in (MemoryError(), OSError(22, "Invalid argument"), SystemExit(1), RecursionError()):
+            with self.subTest(error=error):
+                self.history = History()
+                self.list(100, self.any_frame)
+                self.history.play("stranger", Cycle(1), COPY, commit=9)
+                self.history.play("finder", Cycle(1), SQUARE)
+                right = self.any_frame.Runner.evaluate
+                name = json.loads(COPY)["name"]
+
+                def evaluate(runner, strategy):
+                    if strategy.name == name:
+                        raise error
+                    return right(runner, strategy)
+
+                with patch.object(self.any_frame.Runner, "evaluate", evaluate):
+                    validator = self.validator(uuid4().hex)
+                    report, = self.run_until(validator, Cycle(1))
+                self.assertEqual([row.get("reason") for row in report["findings"]], ["invalid strategy", "first verified finding"])
+
+    def test_a_pack_that_changed_on_disk_stops_the_validator(self):
+        validator = self.validator("v1")
+        path = Path(self.any_frame.__file__)
+        path.write_text(path.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8", newline="\n")
+        with self.assertRaisesRegex(SystemExit, "changed"):
+            self.run_until(validator, Cycle(1))
+
+
 class Checking(Live):
     """Anybody can rebuild the rounds and compare the rows on chain with the ledger. No key is needed."""
 
@@ -469,6 +579,33 @@ class Checking(Live):
             self.history.head = Cycle(number + 1).opens - 1 if number == 3 else Cycle(number).closes + 5
             validator.catch_up()
         self.assertEqual([rows.get("v1") for rows in self.check(3)], [None, "same", "same", "same"])
+
+    def test_a_row_is_read_as_it_landed(self):
+        """Later the finder's UID went to somebody else, and the chain cleared the weights on it."""
+        self.list(100, self.any_frame)
+        self.history.play("finder", Cycle(1), SQUARE)
+        self.run_until(self.validator("v1"), Cycle(1))
+        self.history.replaced[1] = Cycle(1).closes + 40
+        self.history.head = Cycle(1).closes + 60
+        self.assertEqual([rows.get("v1") for rows in self.check(1)], [None, "same"])
+
+    def test_a_row_without_a_permit_is_not_reported(self):
+        self.list(100, self.any_frame)
+        self.history.play("finder", Cycle(1), SQUARE)
+        self.run_until(self.validator("v1"), Cycle(1))
+        self.history.sent["stranger"] = [(Cycle(1).closes + 20, {2: 65535})]
+        self.history.head = Cycle(1).closes + 30
+        self.assertEqual(self.check(1)[1], {"v1": "same"})
+
+    def test_an_old_row_sent_again_after_the_payment_differs(self):
+        """It was right before the epoch that paid the debt. Sent long after that, it would pay twice."""
+        self.list(100, self.any_frame, alpha=POOL // 10)
+        self.history.play("finder", Cycle(1), SQUARE)
+        self.run_until(self.validator("v1"), Cycle(1))
+        rows = self.history.sent["v1"]
+        rows.append((Cycle(2).opens + 100, rows[0][1]))
+        self.history.head = Cycle(2).opens + 110
+        self.assertEqual([rows.get("v1") for rows in self.check(1)], [None, "differs"])
 
 
 if __name__ == "__main__":
