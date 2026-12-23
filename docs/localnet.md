@@ -38,6 +38,21 @@ of the demo creates a new subnet, so it can be repeated on the same chain. `--pa
 choose the rule and the strategy files. If Ctrl+C is not available, `bash scripts/localnet/stop_node.sh`
 stops the node.
 
+## Run it on GitHub
+
+The [localnet workflow](../.github/workflows/localnet.yml) runs `localnet_demo` and the five cases of
+`localnet_validators`, each on its own GitHub machine with its own new chain. Nothing has to be built, and it
+needs no secret. Fork this repository, enable workflows under **Actions**, choose **localnet** and press
+**Run workflow**. Every case leaves its output, the JSON file and the node's log on the page of the run. A case
+that stops with an error turns red.
+
+It takes the node from the image that subtensor's own workflow
+[published](https://github.com/RaoFoundation/subtensor/actions/runs/51187415940) for `v602`, the release mainnet
+moved to on 22 December 2026, pinned by digest and with the same features as above.
+`scripts/localnet/fetch_node.sh` unpacks the binary and checks the commit written in it, and `start_node.sh`
+starts the four authorities. With Docker it also replaces `build_node.sh` on your own machine, and it names the
+image for `v601`. All six passed in [this run](https://github.com/mryavascann/loophole/actions/runs/51269897352), in under four minutes each.
+
 ## What one run does
 
 It is the case of a customer that does not know its flaws yet.
@@ -156,12 +171,11 @@ First epoch measured after all rows were in, from
 | One liar, whole weight | 35.2% | 100% | 0% | 0.00 | 0.0% | 100.0% |
 | One liar, half the weight | 33.2% | 100% | 0% | 0.50 | 19.9% | 80.1% |
 | Liar with most of the stake | 60.4% | 0% | 100% | 1.00 | 100.0% | 0.0% |
-| One liar, encrypted rows (earlier version) | 32.1% | 100% | 0% | 0.00 | 0.0% | 100.0% |
+| One liar, encrypted rows (`v602`) | 32.3% | 100% | 0% | 0.00 | 0.0% | 100.0% |
 
 Stake is the share of the three validators' alpha at that epoch. The JSON file has ten
-epochs per case and every extrinsic hash. The last row is from an
-[earlier version](../evidence/localnet-validators-earlier.txt) of this code, commit `bbfbbe4`, in which the
-script declared the listing. It was not repeated with the present code.
+epochs per case and every extrinsic hash. The last row is from
+[a run on GitHub](https://github.com/mryavascann/loophole/actions/runs/51269897352) with the same code on the official `v602` node.
 
 - **A lying minority moves nothing.** The copycat's incentive is 0 and the finder keeps all of
   it. A validator that gives its whole weight to the copycat also earns no dividends.
@@ -213,14 +227,15 @@ commit-reveal should stay on.
 
 - `burned_register ... not included, sending again` is expected. The SDK sends registrations
   only in encrypted form, for one coming block author, and they live for 8 blocks. At
-  0.25 seconds per block that is 2 seconds, and some expire. The script sends them again.
+  0.25 seconds per block that is 2 seconds, and some expire. The script sends them again. A `v601` author could
+  not open them after a skipped slot, which [`v602` fixes](https://github.com/RaoFoundation/subtensor/pull/3499).
 - Alice also sends the team and the second and third validator 1,000 TAO each, and one finder 10.
 - `set_mechanism_weights` is the call SDK v11 uses for `SetWeights`.
 - The SDK leaves zero weights out of the row, so the copycat's 0 appears as an absent UID.
 - The node discards state older than 256 blocks, about a minute. The commitments and
   weights are therefore read back right after each round. See
   [how far back a validator can read](#how-far-back-a-validator-can-read).
-- `scripts/localnet/start_node.sh` adds the fourth genesis authority to the three that
+- Up to `v601`, `scripts/localnet/start_node.sh` adds the fourth genesis authority to the three that
   upstream `scripts/localnet.sh` starts. Without it the SDK sometimes refuses to encrypt.
 
 The demo keys are the public Substrate development accounts. The script refuses any
