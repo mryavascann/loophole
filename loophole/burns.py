@@ -23,8 +23,10 @@ def message(rule, pack_sha256):
 
 def _calls(extrinsic):
     """[(pallet, call, arguments)] in a signed batch_all at the top of an extrinsic, otherwise nothing."""
+    if not extrinsic or not extrinsic.get("address"):  # none at all if the SDK could not decode it
+        return []
     call = extrinsic["call"]
-    if not extrinsic.get("address") or (call["call_module"], call["call_function"]) != ("Utility", "batch_all"):
+    if (call["call_module"], call["call_function"]) != ("Utility", "batch_all"):
         return []
     return [(part["call_module"], part["call_function"], {arg["name"]: arg["value"] for arg in part["call_args"]})
             for part in call["call_args"][0]["value"]]

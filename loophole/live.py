@@ -193,7 +193,7 @@ def compare(chain, cycle):
     verdicts = {}
     for key, (sent, row) in chain.rows(min(Cycle(cycle.number + 1).closes, chain.final)).items():
         if sent <= cycle.closes:
-            verdicts[key] = "sent nothing"
+            verdicts[key] = "sent nothing" if chain.final >= Cycle(cycle.number + 1).closes else "nothing yet"
             continue
         chain.advance(sent - 1)
         paid = [block for block, _ in chain.payouts if cycle.closes < block < sent]
@@ -204,3 +204,13 @@ def compare(chain, cycle):
             if {chain.uids[name]: weight for name, weight in expected.items() if weight} == row:
                 verdicts[key] = "same"
     return verdicts
+
+
+def audit(chain, versions, first):
+    """Every finished cycle from chain data alone: (cycle, reports, verdict on each validator's row)."""
+    validator = Validator(chain, versions, first)
+    while validator.next.closes <= chain.final:
+        cycle = validator.next
+        reports = validator.judge(cycle)
+        validator.next = Cycle(cycle.number + 1)
+        yield cycle, reports, compare(chain, cycle)

@@ -17,17 +17,18 @@ jobs:
   localnet:
     name: ${{ matrix.case }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { case: demo, run: loophole.localnet_demo }
-          - { case: all-honest, run: loophole.localnet_validators --scenario all-honest }
-          - { case: one-liar, run: loophole.localnet_validators --scenario one-liar }
-          - { case: half-lie, run: loophole.localnet_validators --scenario half-lie }
-          - { case: liar-majority, run: loophole.localnet_validators --scenario liar-majority }
-          - { case: one-liar-hidden, run: loophole.localnet_validators --scenario one-liar-hidden }
+          - { case: demo, run: -m loophole.localnet_demo }
+          - { case: all-honest, run: -m loophole.localnet_validators --scenario all-honest }
+          - { case: one-liar, run: -m loophole.localnet_validators --scenario one-liar }
+          - { case: half-lie, run: -m loophole.localnet_validators --scenario half-lie }
+          - { case: liar-majority, run: -m loophole.localnet_validators --scenario liar-majority }
+          - { case: one-liar-hidden, run: -m loophole.localnet_validators --scenario one-liar-hidden }
+          - { case: testnet-rehearsal, run: scripts/localnet/rehearse_testnet.py }
     env:
       CASE: ${{ matrix.case }}
       PYTHONUNBUFFERED: 1
@@ -46,12 +47,16 @@ jobs:
           timeout 180 bash -c 'for port in 9944 9945 9946 9947; do
             until (: < /dev/tcp/127.0.0.1/$port) 2>/dev/null; do sleep 1; done
           done'
-          if ss -Hltn | grep ':994[4-7] ' | grep -vE '(127\.0\.0\.1|\[::1\]):994'; then
+          if [ "$CASE" = testnet-rehearsal ]; then
+            nohup bash scripts/localnet/start_archive.sh > "runs/ci/$CASE-archive.log" 2>&1 &
+            timeout 60 bash -c 'until (: < /dev/tcp/127.0.0.1/9948) 2>/dev/null; do sleep 1; done'
+          fi
+          if ss -Hltn | grep ':994[4-8] ' | grep -vE '(127\.0\.0\.1|\[::1\]):994'; then
             echo "the node's RPC must listen on this machine only" >&2
             exit 1
           fi
       - name: Run ${{ matrix.case }}
-        run: ~/loophole-chain/venv/bin/python -m ${{ matrix.run }} --json "runs/ci/$CASE.json" 2>&1 | tee "runs/ci/$CASE.txt"
+        run: ~/loophole-chain/venv/bin/python ${{ matrix.run }} --json "runs/ci/$CASE.json" 2>&1 | tee "runs/ci/$CASE.txt"
       - name: Stop the node
         if: always()
         run: bash scripts/localnet/stop_node.sh

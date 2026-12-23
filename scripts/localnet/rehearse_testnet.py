@@ -1,0 +1,153 @@
+"""The whole test network plan on a local chain, with the commands a person would type and no root access.
+
+    python scripts/localnet/rehearse_testnet.py --json runs/ci/rehearsal.json
+
+Needs start_node.sh and start_archive.sh. It stops `up` half way and runs it again, kills a validator and
+starts it again, lets three miners play the story of the demo, and ends with `verify`.
+Only the money comes from the development account //Alice, as test TAO comes from a person on the public network.
+"""
+
+import argparse
+import json
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from loophole.live import Cycle  # noqa: E402
+from loophole.localnet_demo import dev_wallet, fund  # noqa: E402
+from loophole.subtensor_chain import SubtensorChain  # noqa: E402
+from loophole.testnet import HOTKEYS, TEAM, VERSIONS  # noqa: E402
+
+NODE, ARCHIVE = "ws://127.0.0.1:9944", "ws://127.0.0.1:9948"
+RECORD = Path("runs/rehearsal/testnet.json")
+MONEY = {"loophole-owner": 1100, "loophole-validator": 10, "loophole-miners": 10, TEAM: 300}  # a subnet costs 1,000 here
+PRICE = ("--max-cost", "1050", "--max-burn", "1")
+
+
+def command(*words):
+    """Everything goes through the archive node, because the public endpoint is one."""
+    return [sys.executable, "-u", "-m", "loophole.testnet", "--dev", "--endpoint", ARCHIVE, "--record", str(RECORD), *words]
+
+
+def run(*words, code=0):
+    print(f"\n$ loophole.testnet {' '.join(map(str, words))}", flush=True)
+    done = subprocess.run(command(*map(str, words)))
+    if done.returncode != code:
+        raise SystemExit(f"exit code {done.returncode}, expected {code}")
+
+
+def interrupt(words, at):
+    """Run a command and kill it without warning when it prints `at`."""
+    print(f"\n$ loophole.testnet {' '.join(words)}   (killed at: {at})", flush=True)
+    process = subprocess.Popen(command(*words), stdout=subprocess.PIPE, text=True)
+    for line in process.stdout:
+        print(line, end="", flush=True)
+        if at in line:
+            time.sleep(1)
+            process.kill()
+            process.wait()
+            return
+    raise SystemExit(f"it ended before {at!r}")
+
+
+class Watch:
+    """A validator in its own process, with its own files."""
+
+    def __init__(self, name):
+        self.name, self.log = name, Path(f"runs/ci/rehearsal-{name}.txt")
+        self.start()
+
+    def start(self):
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        with self.log.open("a") as log:
+            self.process = subprocess.Popen(command("validate", "--as", self.name), stdout=log, stderr=subprocess.STDOUT)
+        print(f"\n{self.name} started, see {self.log}", flush=True)
+
+    def stop(self, how=signal.SIGKILL):
+        if self.process.poll() is not None:
+            raise SystemExit(f"{self.name} had stopped by itself: {self.log.read_text()[-3000:]}")
+        self.process.send_signal(how)
+        self.process.wait()
+        print(f"\n{self.name} stopped", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--json", type=Path, required=True, help="the evidence that `verify` writes")
+    args = parser.parse_args()
+    RECORD.parent.mkdir(parents=True, exist_ok=True)
+
+    run("plan", *PRICE, code=1)  # the wallets are empty
+    alice = dev_wallet("//Alice", "//Alice")
+    bank = SubtensorChain(NODE, None, alice, [])
+    for name, tao in MONEY.items():
+        fund(bank, alice, dev_wallet(f"//Loophole//{name}", "//nobody"), tao)
+    run("plan", *PRICE)
+    interrupt(("up", *PRICE), at="now      set")          # the subnet exists, its record may not
+    RECORD.unlink(missing_ok=True)                        # not even the record is needed
+    interrupt(("up", *PRICE), at="now      register finder-1")
+    run("up", *PRICE)
+    run("up", *PRICE)                                     # nothing left to do
+    netuid, since = (json.loads(RECORD.read_text())[key] for key in ("netuid", "since"))
+
+    def cycle():
+        return Cycle.at(bank.sub.block)
+
+    def wait(number):
+        bank.sub.wait_for_block(Cycle(number).opens)
+
+    validators = [Watch("validator-1"), Watch("validator-2")]
+    start = cycle().number + 1
+    wait(start)                                                               # the listing counts from here
+    run("submit", "strategies/square_video.json", "--as", "finder-1")         # the pack cannot read it
+    run("list", "any_frame")                                                  # counts from the next cycle on
+    validators[1].stop()                                                      # and misses the payout
+    wait(start + 1)
+    run("submit", "strategies/square_video_copy.json", "--as", "copycat")
+    run("list", "with_fix")
+    wait(start + 2)
+    validators[1].start()
+    run("submit", "strategies/honest.json", "--as", "finder-2")               # nothing gained, nothing paid
+    last = start + 5
+    bank.wait_final(Cycle(last).closes + 30)
+    for validator in validators:
+        validator.stop(signal.SIGTERM)
+    run("verify", "--json", args.json)
+
+    evidence = json.loads(args.json.read_text())
+    names = {dev_wallet("//x", f"//Loophole//{name}").hotkey.ss58_address: name for name in HOTKEYS}
+    decisions = {names[row["hotkey"]]: row["decision"] for one in evidence["cycles"] for report in one["rounds"]
+                 for row in report["findings"]}
+    paid = dict.fromkeys(names.values(), 0)
+    for _, payout in evidence["payouts"]:
+        for key, rao in payout.items():
+            paid[names[key]] += rao
+    awarded = sum(award["rao"] for one in evidence["cycles"] for report in one["rounds"]
+                  for row in [*report["settled"], *report["findings"]] for award in row["awards"])
+    rows = {names[key]: [one["weights"].get(key) for one in evidence["cycles"] if start <= one["cycle"] < last]
+            for key in names if names[key].startswith("validator")}
+    owned = [number for number, key in bank.sub.query_map(("SubtensorModule", "SubnetOwnerHotkey"))
+             if names.get(key) == "validator-1"]
+    checks = {
+        "one subnet, although `up` was killed twice": owned == [netuid],
+        "one opening burn and two that name a pack": len(evidence["burns"]) == len(VERSIONS),
+        "decisions": decisions == {"finder-1": "unread", "copycat": "pending", "finder-2": "rejected"},
+        "finder-1 got what it was awarded, nobody else got anything":
+            awarded > 0 and paid["finder-1"] >= awarded and sum(paid.values()) == paid["finder-1"],
+        "at most 80% of the burn was awarded": awarded <= sum(burn["alpha"] for burn in evidence["burns"]) * 0.8,
+        "validator-1 sent the right row every cycle": set(rows["validator-1"]) == {"same"},
+        "validator-2 sent the right row in every cycle it was running":
+            "differs" not in rows["validator-2"] and rows["validator-2"][2:] == ["same"] * (last - start - 2),
+    }
+    print(f"\nsubnet {netuid}, registered at block {since}\nrows {rows}\ndecisions {decisions}\npaid in rao {paid}, awarded {awarded}")
+    for name, passed in checks.items():
+        print(f"{'PASS' if passed else 'FAIL'}  {name}")
+    return int(not all(checks.values()))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

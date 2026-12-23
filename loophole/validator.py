@@ -153,7 +153,13 @@ class Attribution:
 def _save(path, data):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    temporary.replace(path)
+    for wait in (0.1, 0.5, 2, None):
+        try:
+            return temporary.replace(path)
+        except PermissionError:  # on Windows, while another program has the old file open
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def knowledge(target, pack_sha256):

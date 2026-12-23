@@ -6,6 +6,7 @@ or replaced, and must still reach the same ledger and the same weights.
 
 from contextlib import redirect_stdout
 import io
+import json
 from pathlib import Path
 import shutil
 import unittest
@@ -13,10 +14,10 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.chain import OWNER, Chain, commitment
-from loophole.live import Cycle, Validator, changes, compare, naming, story
+from loophole.live import Cycle, Validator, audit, changes, naming, story
 from loophole.packs import fingerprint
-from loophole.subtensor_chain import steps
-from loophole.validator import read_ledger
+from loophole.subtensor_chain import steps, stored_bytes
+from loophole.validator import _save, read_ledger
 
 SQUARE = Path("strategies/square_video.json").read_bytes()
 COPY = Path("strategies/square_video_copy.json").read_bytes()
@@ -132,6 +133,38 @@ class Clock(unittest.TestCase):
         self.assertEqual(changes(counter, 0, 1000), moved)
         self.assertLess(len(asked), 100)
         self.assertEqual(changes(counter, 1000, 5000), [])
+
+
+class Storage(unittest.TestCase):
+    def test_whatever_a_stranger_stores_can_be_read(self):
+        """The SDK shows bytes as text if they are valid UTF-8, and otherwise as 0x and hex. Text that only
+        looks like the second kind once stopped every validator, because nobody caught the error."""
+        def sdk(data):
+            try:
+                return data.decode("utf-8")
+            except UnicodeDecodeError:
+                return "0x" + data.hex()
+
+        for data in (b"", b"0x", b"0xzz", b"0x123", b"0x" + b"g" * 64, b"0x4142", "0xé".encode(), b"plain text",
+                     bytes(range(256)), b"\xff", SALT + SQUARE, naming("ab" * 32, RULE)):
+            with self.subTest(data=data[:12]):
+                self.assertEqual(stored_bytes(sdk(data)), data)
+
+
+    def test_a_file_that_is_open_for_a_moment_does_not_stop_a_round(self):
+        """On Windows a virus scanner can hold a file while it is replaced. We saw it once in thousands of saves."""
+        folder = Path(f"test-{uuid4().hex}")
+        folder.mkdir()
+        self.addCleanup(shutil.rmtree, folder)
+        self.enterContext(patch("time.sleep"))
+        path = folder / "state.json"
+        with patch.object(Path, "replace", autospec=True, side_effect=[PermissionError, PermissionError, None]) as replace:
+            _save(path, [1])
+        self.assertEqual(replace.call_count, 3)
+        _save(path, [2])
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), [2])
+        with patch.object(Path, "replace", autospec=True, side_effect=PermissionError), self.assertRaises(PermissionError):
+            _save(path, [3])
 
 
 class Rounds(Live):
@@ -256,12 +289,9 @@ class Checking(Live):
 
     def check(self, last):
         self.history.head += 10  # the last rows are in
-        observer, found = self.validator(uuid4().hex), []
-        while observer.next.number <= last:
-            cycle = observer.next
-            observer.judge(cycle)
-            observer.next = Cycle(cycle.number + 1)
-            found.append(compare(observer.chain, cycle))
+        chain = Stored(self.history, self.root / uuid4().hex)
+        found = [verdicts for _, _, verdicts in audit(chain, self.versions, 1)]
+        self.assertEqual(len(found), last + 1)
         return found
 
     def test_an_honest_row_matches_and_a_lie_does_not(self):
@@ -282,7 +312,7 @@ class Checking(Live):
         self.list(100, self.any_frame)
         self.run_until(self.validator("v1"), Cycle(1))
         self.history.head = Cycle(3).closes + 5
-        self.assertEqual([rows.get("v1") for rows in self.check(3)], [None, "same", "sent nothing", "sent nothing"])
+        self.assertEqual([rows.get("v1") for rows in self.check(3)], [None, "same", "sent nothing", "nothing yet"])
 
     def test_an_epoch_between_reading_and_sending_is_no_lie(self):
         """The row was computed before an epoch paid, and landed after it."""

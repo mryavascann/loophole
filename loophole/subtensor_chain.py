@@ -26,6 +26,20 @@ def steps(row):
     return {key: (floor if key == OWNER else ceil)(weight / largest * 65535) for key, weight in row.items()}
 
 
+def stored_bytes(text):
+    """What a commitment holds. The SDK shows it as text, or as 0x and hex if it is no valid UTF-8. Anybody can
+    store text that starts with 0x, so only hex that could not be shown as text is taken for hex."""
+    if text.startswith("0x"):
+        try:
+            data = bytes.fromhex(text[2:])
+            data.decode("utf-8")
+        except UnicodeDecodeError:
+            return data
+        except ValueError:
+            pass
+    return text.encode("utf-8")
+
+
 class SubtensorChain:
     """`block` is the finalized block this object last looked at, not the live head.
 
@@ -203,9 +217,7 @@ class SubtensorChain:
         stored = view.identity.commitment(netuid=self.netuid, hotkey_ss58=hotkey)
         if stored is None:
             return None
-        # The SDK shows bytes as text when they happen to be valid UTF-8.
-        text = stored.data
-        return stored.block, text[2:] if text.startswith("0x") else text.encode().hex()
+        return stored.block, stored_bytes(stored.data).hex()
 
     def wait_for_weights(self):
         """Wait until the chain takes a new row, and read what happened meanwhile. Call this before the
