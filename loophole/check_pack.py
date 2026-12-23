@@ -30,6 +30,7 @@ import time
 from typing import NamedTuple
 
 from targets.common import world_seeds
+from .cell import Guard, confine
 from .packs import (MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, find, fingerprint, index, live_subnet,
                     load, normal, privacy)
 
@@ -54,42 +55,6 @@ class Problem(Exception):
     def __init__(self, reason, fix):
         super().__init__(reason)
         self.reason, self.fix = reason, fix
-
-
-# What a pack must leave alone. Everything it does is seen through Python's audit events.
-
-TOUCHES = ("socket.", "subprocess.", "shutil.", "urllib.", "http.", "ftplib.", "smtplib.", "winreg.",
-           "ctypes.", "os.system", "os.exec", "os.fork", "os.posix_spawn", "os.spawn", "os.startfile", "os.remove",
-           "os.rename", "os.mkdir", "os.rmdir", "os.link", "os.symlink", "os.truncate", "os.chmod")
-
-
-class Guard:
-    """Record and block network, writes and processes. Record reads that the pack's hash does not cover."""
-
-    def __init__(self, folder):
-        self.on, self.seen = False, {}
-        self.readable = [Path(os.path.realpath(path)) for path in
-                         (folder, SHARED, Path(__file__).parent, sys.base_prefix, sys.prefix)]
-        sys.addaudithook(self.hook)
-
-    def hook(self, event, args):
-        if not self.on:
-            return
-        if event.startswith(TOUCHES):
-            self.block(f"{event} {args[-1] if args else ''}")
-        elif event == "sqlite3.connect" and args[0] != ":memory:":
-            self.block(f"opens the database {args[0]}")
-        elif event == "open" and isinstance(args[0], (str, bytes)):
-            name, mode, flags = args
-            if set(mode or "") & set("wax+") or (flags or 0) & (os.O_WRONLY | os.O_RDWR):
-                self.block(f"writes {os.fsdecode(name)}")
-            path = Path(os.path.realpath(os.fsdecode(name)))
-            if not any(path.is_relative_to(root) for root in self.readable):
-                self.seen[f"reads {path}"] = True
-
-    def block(self, what):
-        self.seen[what] = True
-        raise PermissionError(f"check_pack blocked this: {what}")
 
 
 def watch_clock(folder, shift):
@@ -490,7 +455,8 @@ def child(folder, limit, second):
         random.seed(1)
     dice = random.getstate()
     clock = watch_clock(folder, 1000 * 86400 + 4321.5 if second else 0)
-    guard = Guard(folder)
+    confine(folder, guard=False)  # the kernel blocks what our own guard only sees
+    guard = Guard([folder, SHARED, Path(__file__).parent, sys.base_prefix, sys.prefix])
 
     def run(subject, action, private=False):
         guard.on = not private

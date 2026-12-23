@@ -24,7 +24,9 @@ import traceback
 from typing import Callable
 from urllib.parse import urlparse
 
+from .accept import LIST, read_list
 from .budget import ALPHA, MIN_FEE, TAO, Budget, minimum_fee
+from .cell import Cell
 from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
 from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, fixes, has_sent, in_force, judged_from, named, naming,
@@ -535,6 +537,7 @@ def main(argv=None):
     parser.add_argument("--endpoint", default=ENDPOINT)
     parser.add_argument("--record", type=Path, default=RECORD, help="where the number of our subnet is kept")
     parser.add_argument("--dev", action="store_true", help="public development keys, for a node on this machine")
+    parser.add_argument("--accepted", type=Path, default=LIST, help="the packs of other teams that validators use")
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("plan", "up"):
         command = commands.add_parser(name)
@@ -579,11 +582,15 @@ def main(argv=None):
 
     def accept(record):
         # Each command has its own copies, or `submit` would replace the files of a running validator.
-        args.targets = story((root / f"packs-{args.command}").resolve(), record.get("team_key"), record.get("embargo"))
+        args.targets = story((root / f"packs-{args.command}").resolve(), record.get("team_key"), record.get("embargo"), Cell)
         private = args.targets.get("taoshi", [])
         args.listed = {name: (PRIVATE_RULE if name == PRIVATE else RULE, version.digest)
                        for name, version in zip(VERSIONS, args.targets["bitmind"] + private)}
-        args.since = {version.digest: version.since for version in args.targets["bitmind"] + private}
+        others = read_list(args.accepted)
+        if both := args.targets.keys() & others.keys():
+            raise SystemExit(f"{args.accepted} uses a name of our example team: {', '.join(both)}")
+        args.targets |= others
+        args.since = {version.digest: version.since for versions in args.targets.values() for version in versions}
         if set(record.get("packs", ())) - set(args.since):
             raise SystemExit(f"the packs in this checkout are not those that {args.record} names. Go back to the commit "
                              "that wrote it. A change of a pack goes next to the old one, as a new pack")
@@ -601,6 +608,9 @@ def main(argv=None):
         return chain
 
     if args.command == "validate":
+        walls = {wall: None for versions in args.targets.values() for version in versions
+                 for wall in getattr(version.pack, "WALLS", ())}
+        print(f"every pack runs in a process of its own, held there by: {', '.join(walls)}", flush=True)
         return validate(connect, args, since)
     chain = connect()
     if args.command == "verify":

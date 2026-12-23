@@ -59,12 +59,13 @@ def live_subnet(pack):
     return number
 
 
-def variant(pack, folder, text):
-    """Another version of a pack: a copy with `text` added to pack.py. Its files differ, so its hash does too."""
+def variant(pack, folder, text, run=load):
+    """Another version of a pack: a copy with `text` added to pack.py. Its files differ, so its hash does too.
+    `run` decides how its code runs: loaded here, or in a `Cell`."""
     shutil.copytree(Path(pack.__file__).parent, folder, ignore=shutil.ignore_patterns("__pycache__"))
     with (Path(folder) / "pack.py").open("a", encoding="utf-8", newline="\n") as file:
         file.write("\n" + text)
-    return load(folder)
+    return run(folder)
 
 
 def no_fix(rule):
