@@ -2,11 +2,11 @@
 
 **Find the hole in your subnet's reward rule before miners do.**
 
-You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
+You bring the reward rule, miners race to break it, and you get the exact strategy that beats ordinary work.
 
-[![Watch the 86-second video of our Checkpoint 2 version](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
+[![BitMind's reward rule of July 2026 in the browser: a square frame for everything earns 3.5 times the pay of ordinary work, and BitMind's fix closes it](docs/images/try.gif)](https://mryavascann.github.io/loophole/#try)
 
-*The video shows our Checkpoint 2 version. The demo below is newer.*
+**[Break this rule in your browser](https://mryavascann.github.io/loophole/#try)** or [watch the video](https://mryavascann.github.io/loophole/).
 
 ## See it work
 
@@ -113,7 +113,7 @@ python -m loophole.check_pack my_rule
 
 | Real | Simulated |
 | --- | --- |
-| The scoring code of [BitMind](targets/bitmind_sn34/SOURCE.md), [Taoshi](targets/taoshi_sn8/SOURCE.md) and [InfiniteQuant](targets/infinitequant_sn89/SOURCE.md) before and after their fixes, of [REAX](targets/reax_s1/upstream/SOURCE.md), and of [our own payout](targets/loophole_payout/SOURCE.md), byte for byte | The work itself: which challenges arrive, how fast a GPU answers, prices and trading signals, other miners. Each source page lists it |
+| The scoring code of [BitMind](targets/bitmind_sn34/SOURCE.md), [Taoshi](targets/taoshi_sn8/SOURCE.md) and [InfiniteQuant](targets/infinitequant_sn89/SOURCE.md) before and after their fixes, of [REAX](targets/reax_s1/upstream/SOURCE.md), and of [our own payout](targets/loophole_payout/SOURCE.md), byte for byte. The page loads the BitMind files from this repository | The work itself: which challenges arrive, how fast a GPU answers, prices and trading signals, other miners. Each source page lists it |
 | Search, commit and reveal, replay, ledger and weights | In `loophole.demo`, the chain, block hashes, burns and miner pay. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
 | BitMind's published challenge mix and price table, for both reward and cost | Live price lookups are off |
 

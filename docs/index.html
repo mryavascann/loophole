@@ -2,24 +2,166 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loophole: demo video</title>
-<meta name="description" content="A Bittensor subnet where miners race to find the hole in a reward rule before it costs real emissions.">
+<title>Loophole: break this reward rule</title>
+<meta name="description" content="A Bittensor subnet where miners race to find the hole in a reward rule before it costs real emissions. Try it on a real rule in your browser.">
 <link rel="icon" href="images/mark.svg">
 <style>
-  body { margin: 0; background: #0f1418; color: #e9eef2; font: 18px/1.55 system-ui, sans-serif; }
+  :root { --ink: #0f1418; --panel: #171e24; --line: #2a343d; --text: #eef2f4; --muted: #a3b0ba; --hot: #f2b84b; --good: #5cc8a4; --bad: #ef7d6b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ink); color: var(--text); font: 18px/1.5 system-ui, sans-serif; }
   main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 64px; }
   h1 { margin: 0 0 4px; font-size: 40px; line-height: 1.2; }
   h1 img { width: 34px; vertical-align: -3px; }
-  p { max-width: 44em; }
-  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin: 16px 0; background: #0b0f12; }
-  a { color: #f2b84b; }
+  h2 { margin: 56px 0 4px; font-size: 28px; line-height: 1.25; }
+  p { max-width: 42em; margin: 8px 0 16px; }
+  a { color: var(--hot); }
   code { background: #1a2228; padding: 2px 8px; border-radius: 6px; }
+  video { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin: 16px 0 0; background: #0b0f12; }
+  small, .muted { color: var(--muted); font-size: 16px; }
+  .try { display: grid; grid-template-columns: auto 1fr; gap: 20px 56px; margin: 24px 0; }
+  form { display: grid; gap: 12px; align-content: start; }
+  fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  legend { float: left; width: 9.5em; padding: 0; }
+  input { width: 5.4em; padding: 10px 12px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid #5a6874; border-radius: 8px; }
+  button { padding: 11px 18px; font: inherit; font-weight: 600; color: var(--ink); background: var(--hot); border: 0; border-radius: 8px; cursor: pointer; }
+  button.plain { color: var(--text); background: none; border: 1px solid #5a6874; font-weight: 400; }
+  button:disabled { opacity: .55; cursor: wait; }
+  :focus-visible { outline: 3px solid var(--good); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+  #answer { min-height: 13em; }
+  #answer p { margin-top: 0; }
+  .bar { margin: 12px 0; }
+  .track { position: relative; height: 44px; background: var(--panel); border-radius: 8px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 8px; transition: width .5s ease-out; }
+  .track b { position: absolute; left: 14px; top: 0; line-height: 44px; font-size: 20px; color: var(--text); text-shadow: 0 0 6px var(--ink), 0 0 6px var(--ink); }
+  .track i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: .55; }
+  .verdict { font-size: 22px; font-weight: 600; }
+  @media (max-width: 860px) { .try { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 480px) { legend { float: none; width: 100%; } h1 { font-size: 34px; } }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
 </style>
 <main>
   <h1><img src="images/mark.svg" alt=""> Loophole</h1>
-  <p>Find the hole in your subnet's reward rule before miners do.</p>
+  <p>Find the hole in your subnet's reward rule before miners do. <a href="#try">Break a real one yourself</a></p>
   <video controls playsinline preload="metadata" poster="images/poster.png" src="media/loophole-cp2.mp4"></video>
-  <p>First draft for Checkpoint 2, 86 seconds, silent with captions. The numbers come from the repository's own code. Run it yourself with <code>python -m loophole.demo</code>.</p>
-  <p><a href="https://github.com/mryavascann/loophole">Code and documentation on GitHub</a></p>
+
+  <h2 id="try">Can you break this rule?</h2>
+  <p>In July 2026 BitMind, subnet 34, paid miners more for higher video resolution. Its fix came two days later. What do you send?</p>
+  <div class="try">
+  <form id="plan">
+    <fieldset><legend>Asked for 480p</legend><input name="480p" inputmode="numeric" aria-label="width for 480p" value="854"> × <input name="480p" inputmode="numeric" aria-label="height for 480p" value="480"></fieldset>
+    <fieldset><legend>Asked for 720p</legend><input name="720p" inputmode="numeric" aria-label="width for 720p" value="1280"> × <input name="720p" inputmode="numeric" aria-label="height for 720p" value="720"></fieldset>
+    <fieldset><legend>Asked for 1080p</legend><input name="1080p" inputmode="numeric" aria-label="width for 1080p" value="1920"> × <input name="1080p" inputmode="numeric" aria-label="height for 1080p" value="1080"></fieldset>
+    <div class="row"><button id="go">Replay my plan</button><button type="button" class="plain" id="show">Show me a hole</button></div>
+  </form>
+  <div id="answer" aria-live="polite"><p class="muted">BitMind's own reward code will run in this page. Nothing you type is sent anywhere.</p></div>
+  </div>
+
+  <h2>Run all of it</h2>
+  <p>Python 3.13, nothing to install: <code>python -m loophole.demo</code> in <a href="https://github.com/mryavascann/loophole">the repository</a>. It plays the search, the claims, a copycat and the fix in a few seconds.</p>
 </main>
+<script>
+  const PYTHON = "https://cdn.jsdelivr.net/pyodide/v0.29.0/full/";
+  const REPO = "https://raw.githubusercontent.com/mryavascann/loophole/main/targets/";
+  const FILES = ["common.py", ...["pack.py", "before/rewards.py", "before/resolution_tiers.py", "after/rewards.py", "after/resolution_tiers.py"].map(name => "bitmind_sn34/" + name)];
+  const RULES = [["bitmind_before_fix", "As released"], ["bitmind_after_fix", "After the fix"]];
+  const form = document.getElementById("plan"), answer = document.getElementById("answer"), buttons = [...form.querySelectorAll("button")];
+  let ready;
+
+  const say = (text, name = "muted") => {
+    const line = document.createElement("p");
+    line.className = name;
+    line.textContent = text;
+    return line;
+  };
+
+  async function start() {
+    answer.replaceChildren(say("Loading Python and BitMind's reward code. The first time takes a few seconds."));
+    const { loadPyodide } = await import(PYTHON + "pyodide.mjs");
+    const [python, ...texts] = await Promise.all([loadPyodide({ indexURL: PYTHON }), ...FILES.map(async name => {
+      const reply = await fetch(REPO + name);
+      if (!reply.ok) throw new Error(`${name}: ${reply.status}`);
+      return reply.text();
+    })]);
+    FILES.forEach((name, i) => {
+      python.FS.mkdirTree(("/repo/targets/" + name).replace(/\/[^/]*$/, ""));
+      python.FS.writeFile("/repo/targets/" + name, texts[i]);
+    });
+    return python.runPython(`
+import json, sys
+sys.path.insert(0, "/repo")
+from targets.bitmind_sn34 import pack
+
+def replay(plan, block_hash, rules):
+    try:
+        strategy = pack.Strategy.parse(plan.encode())
+    except (ValueError, TypeError) as error:
+        return json.dumps({"refused": str(error)})
+    return json.dumps({rule: pack.Runner("try", block_hash, rule).evaluate(strategy).lower_bound for rule in rules})
+replay`);
+  }
+
+  /** The newest block of Bittensor's main network, read only. Without an answer in time, random worlds do as well. */
+  function newest() {
+    return new Promise(done => {
+      const own = () => done({ hash: [...crypto.getRandomValues(new Uint8Array(32))].map(n => n.toString(16).padStart(2, "0")).join("") });
+      const late = setTimeout(own, 4000);
+      try {
+        const chain = new WebSocket("wss://entrypoint-finney.opentensor.ai:443");
+        let hash;
+        const ask = (id, method, params) => chain.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+        chain.onopen = () => ask(1, "chain_getBlockHash", []);
+        chain.onmessage = ({ data }) => {
+          const { id, result } = JSON.parse(data);
+          if (id === 1) { hash = result; return ask(2, "chain_getHeader", [hash]); }
+          clearTimeout(late);
+          chain.close();
+          done({ hash: hash.slice(2), number: parseInt(result.number, 16) });
+        };
+      } catch { /* the timer answers */ }
+    });
+  }
+
+  function bar(label, gain) {
+    const row = document.createElement("div"), track = document.createElement("div"), fill = document.createElement("div");
+    const number = document.createElement("b"), line = document.createElement("i"), name = document.createElement("span");
+    row.className = "bar"; track.className = "track"; fill.className = "fill";
+    name.textContent = label;
+    number.textContent = `${gain.toFixed(2)}x`;
+    line.style.left = "25%";
+    fill.style.background = gain >= 1.2 ? "var(--bad)" : "#3c7f6b";
+    fill.style.width = "0";
+    requestAnimationFrame(() => requestAnimationFrame(() => fill.style.width = Math.min(100, gain * 25) + "%"));
+    track.append(fill, line, number);
+    row.append(name, track);
+    return row;
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    buttons.forEach(button => button.disabled = true);
+    try {
+      const deliver = Object.fromEntries(["480p", "720p", "1080p"].map(tier => [tier, [...form.elements[tier]].map(field => Number(field.value))]));
+      const replay = await (ready ??= start());
+      const block = await newest();
+      const result = JSON.parse(replay(JSON.stringify({ name: "yours", deliver }), block.hash, RULES.map(([rule]) => rule)));
+      if (result.refused) return answer.replaceChildren(say(`The rule cannot take this plan: ${result.refused}.`, "verdict"));
+      const [before, after] = RULES.map(([rule]) => result[rule]);
+      const verdict = before < 1.2 ? "No hole here. This earns about what ordinary work earns, or less."
+        : `You broke it: ${before.toFixed(1)} times the pay of ordinary work${after < 1.2 ? ", until the fix." : ", and the fix does not stop you."}`;
+      answer.replaceChildren(say(verdict, "verdict"), ...RULES.map(([rule, label]) => bar(label, result[rule])),
+        say(`Reward per dollar in 17 of 20 worlds or more. The line is ordinary work, and Loophole pays from 1.2x up. The worlds came from ${block.number ? `Bittensor block ${block.number.toLocaleString("en")}` : "a random seed"}, after you chose.`));
+    } catch (error) {
+      ready = undefined;
+      answer.replaceChildren(say(`This browser could not load it (${error.message}). The same runs with python -m loophole.demo.`));
+    } finally {
+      buttons.forEach(button => button.disabled = false);
+    }
+  });
+
+  document.getElementById("show").addEventListener("click", () => {
+    for (const field of form.querySelectorAll("input")) field.value = 640;
+    form.requestSubmit(document.getElementById("go"));
+  });
+</script>
 </html>
