@@ -79,6 +79,7 @@ The rounds pay with this rule, and `python -m loophole.economics` simulates it o
 - **The test worlds do not exist until commitments close.** They come from a later block's hash.
 - **One root cause is paid once.** Each known flaw goes to the first strategy that still earns when only that flaw is left open. Tweaking a paid strategy or mixing paid flaws shows nothing new. While no fix exists, the first finding is paid and later ones are recorded. The fix then settles them in the order they were committed, so a copycat who waits for it gets nothing.
 - **A move your pack cannot read is not lost.** It is recorded as the miner sent it, and judged in the same order when a later pack reads it.
+- **On a live rule, your team reads a finding first.** The miner seals it, for you at once and for everybody else after a time you set. Then it is paid, whether you have fixed it or not. [How that works](docs/incentive-design.md#live-rules-the-team-reads-first).
 - **An empty round pays nobody.** The weight goes to the subnet owner's slot, and Bittensor burns what lands there.
 
 ## We attack our own rule too
@@ -98,6 +99,8 @@ python -m unittest
 ```
 
 The first command lists what pays on the released rule and writes the best plan: square frames for everything earn about 3.6, 480p for everything about 2.0. The second finds nothing above 1.2. BitMind's target is small on purpose, so you can check every answer by hand.
+
+**Mine with ideas.** `python -m loophole.miner bitmind_before_fix` prints the whole job for a coding agent or for you: which files to read, what a strategy looks like, what counts. With `--try ideas.jsonl` it tests your ideas and answers each one.
 
 **A rule too large to list.** In April 2024 Taoshi (SN8) [patched a fee loophole](https://github.com/taoshidev/vanta-network/commit/6a88e8ca502eaf6cf6ff59a75d4fa79bd3dbe4dc) in its trading rule: the fee followed the last leverage before the close, so shrinking a position a minute earlier avoided almost all of it. A strategy there is a schedule of up to six orders, so there are 2.5 × 10^29 of them. Checking one takes under 0.2 s.
 
