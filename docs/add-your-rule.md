@@ -53,6 +53,22 @@ PYTHONPATH=../loophole python -m loophole.scan loophole_pack --with src/reward.p
 
 A scan that finds nothing has tried your own list. To pay miners for a move that is not on it, [list the rule](economics.md) with the pack hash the scan prints. Validators read a new pack before they accept it, and only then a listing can name it.
 
+## If your rule is already live
+
+Let your team read every finding first. Make a key, add its public half and an embargo to `pack.py`, and keep the secret half to yourself:
+
+```console
+pip install pynacl
+python -c "from loophole.private import new_key; print(*map(bytes.hex, new_key()))"
+```
+
+```python
+OWNER_KEY = "the second value"
+EMBARGO = 60  # cycles of 72 minutes, so three days
+```
+
+You see a finding minutes after it was made, and everybody else when the embargo ends. The miner is paid then, whether you have fixed it or not. [How it works](incentive-design.md#live-rules-the-team-reads-first).
+
 ## When a miner sends something your pack cannot read
 
 The round report lists it as `unread`, with the file as the miner sent it. If it is a move your scoring code would accept, let `Strategy` read it, run the check again, and once validators have accepted the new pack, name its hash with any burn on your listing. The claim is then judged at its old place in the order. [The rule and its limits](incentive-design.md#moves-the-pack-cannot-read-yet).

@@ -59,6 +59,27 @@ A team writes its first pack from what it can think of. The hole may sit in a mo
 
 A team can also try to take the reward itself. It sends a file that says nothing, `{"preset": 7}`, before anybody has found the move. Later it writes a pack that reads this file as the move somebody else sent. Its file is older, so it is paid. No rule in the round can tell, because the pack decides what a file means. Validators can: they accept a pack before it counts, and `python -m loophole.check_pack my_pack --ledger ledger.json` shows them what it reads into every waiting file.
 
+### Live rules: the team reads first
+
+While a rule is live, an open finding tells everybody how to use it. So a pack can carry its team's public key and an embargo, for example `OWNER_KEY` and `EMBARGO = 60` cycles, which is three days. Then a miner does not show its file. It stores two sealed copies, in one commitment.
+
+1. **One copy opens with the team's key.** The team reads the finding minutes after it was made, with `python -m loophole.testnet read`, and sees what it earns.
+2. **The other opens for everybody when the embargo ends.** It is locked with [drand](https://docs.drand.love), the public random beacon that Bittensor itself uses to hide weights until a set time. Nobody can open it earlier, and once it is stored, nobody can stop it from opening, not even the miner.
+3. **Then every validator judges the claim as usual,** with the seed, the pack and the listings of the cycle in which it was made. Only the payment comes later. The team cannot stop it.
+
+Nobody has to believe the miner or the team about the first copy. Its one-time key comes from the salted file itself. So once the second copy is open, every validator makes the first one again and compares each byte.
+
+| Attempt | What stops it |
+| --- | --- |
+| Send the team garbage or another file, and collect the reward later | The copy made again differs, so the claim does not count |
+| Lock the second copy for a longer or shorter time | The claim counts only with the one drand round that follows from the seed block |
+| Show the file in the open on a private rule | It does not count |
+| Read a finding as the team and claim it yourself | Commitments of that cycle are already closed, and a later one is behind the finder's |
+| Change the pack or stop paying after reading | The pack and the listings of a cycle are fixed before it opens, and the alpha is burned |
+| Make a validator crash with a broken lock | It rejects that file only. If the beacon cannot be reached, the validator waits and tries again |
+
+The commitment names the rule, so everybody sees that somebody claims a finding. What it is stays closed. [`tests/test_private.py`](../tests/test_private.py) plays every row of this table.
+
 ### Why this rule
 
 The obvious rule is to call two strategies the same if the same fixes close them. BitMind shows why that fails. Sending 480p for everything is closed by the second fix alone. Square frames for 720p requests are closed by the first alone. Square frames for everything need both, so a mix of two paid flaws would look like a third finding and be paid again.
@@ -125,11 +146,11 @@ Every validator derives the same worlds from the same block, and each report nam
 
 So a minority cannot redirect rewards, and lying costs it income but not its stake. Against a majority the protection is visibility: commitments, reveals and the seed are public, so anyone can rerun the round and point to the wrong row.
 
-## Open design questions
+## Four questions this design had to answer
 
-The first and last are decided and in the round code, with burns that are real on our local node. The other two are being designed for the final submission.
+All four are decided and in the code, with burns that are real on our local node.
 
 - **Planted holes.** Decided: a listing burns alpha and at most 80% of it can ever be paid out, so an owner who plants a hole and wins everything still loses. This fails if payouts reach 100% of the burn or somebody else pays the fee. [Numbers and limits](economics.md#can-an-owner-plant-a-hole-and-collect).
-- **Slot spam.** A window closes after a fixed number of commits, so someone could fill it with empty ones. Plan: a time-based window and one commit per registered hotkey, so spam costs registrations.
-- **Disclosure.** Findings on live subnets must reach the owner before the public. Plan: miners encrypt the reveal to the validator set, the owner is told first, and publication follows a fix or a deadline.
+- **Slot spam.** Decided: [on a public chain](testnet.md#one-cycle) the block number opens and closes the window, and the chain keeps one commitment per registered hotkey. So nobody can fill it, and spam costs registrations.
+- **Disclosure.** Decided: on a live rule [the team reads a finding first](#live-rules-the-team-reads-first), and everybody else when the embargo ends.
 - **Keeping miners when nothing is found.** Decided: nobody is paid for a close attempt, because ordinary work would collect it. Searching needs no registration, and an unfound hole keeps its reward for 90 days. [What a miner earns](economics.md#what-a-miner-earns).

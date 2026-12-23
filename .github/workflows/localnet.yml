@@ -40,6 +40,9 @@ jobs:
         run: bash scripts/localnet/fetch_node.sh
       - name: Install the SDK
         run: bash scripts/localnet/setup_sdk.sh
+      - name: The real drand beacon opens our locks
+        if: matrix.case == 'testnet-rehearsal'
+        run: ~/loophole-chain/venv/bin/python -m unittest -v tests.test_private
       - name: Start four authorities
         run: |
           mkdir -p runs/ci

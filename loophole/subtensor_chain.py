@@ -40,6 +40,11 @@ def stored_bytes(text):
     return text.encode("utf-8")
 
 
+def raw(data):
+    """One field of a commitment that holds these bytes as they are."""
+    return {f"Raw{len(data)}" if len(data) <= 128 else "BigRaw": data}
+
+
 class SubtensorChain:
     """`block` is the finalized block this object last looked at, not the live head.
 
@@ -205,9 +210,10 @@ class SubtensorChain:
         self.commitments[hotkey] = self.read_commitment(hotkey)
 
     def publish(self, hotkey, data):
-        """Store up to 512 bytes under the miner's hotkey, replacing what was there."""
-        info = {"fields": [{f"Raw{len(data)}" if len(data) <= 128 else "BigRaw": data}]}
-        call = self.bt.calls.Commitments.set_commitment(netuid=self.netuid, info=info)
+        """Store up to 512 bytes, or a lock, under the miner's hotkey. It replaces what was there."""
+        fields = [raw(data)] if isinstance(data, bytes) else [
+            raw(data.copy), {"TimelockEncrypted": {"encrypted": data.locked, "reveal_round": data.round}}]
+        call = self.bt.calls.Commitments.set_commitment(netuid=self.netuid, info={"fields": fields})
         self.record("Commitments.set_commitment", hotkey,
                     self.sub.submit_call(call, self.miners[hotkey], signer="hotkey"))
 
@@ -218,6 +224,30 @@ class SubtensorChain:
         if stored is None:
             return None
         return stored.block, stored_bytes(stored.data).hex()
+
+    def read_lock(self, hotkey, block):
+        """(block, lock) as stored at a block, or None if the hotkey stored anything else."""
+        from .private import Lock  # needs PyNaCl, which open rules do without
+        stored = self.sub.at(block).identity.commitment(netuid=self.netuid, hotkey_ss58=hotkey)
+        fields = [item for field in stored.fields if isinstance(field, dict) for item in field.items()] if stored else []
+        if [name.rstrip("0123456789") for name, _ in fields] not in (["Raw", "TimelockEncrypted"], ["BigRaw", "TimelockEncrypted"]):
+            return None
+        (_, copy), (_, lock) = fields
+        copy, locked = (stored_bytes(data) if isinstance(data, str) else bytes(data) for data in (copy, lock["encrypted"]))
+        return stored.block, Lock(copy, locked, int(lock["reveal_round"]))
+
+    def unlock(self, lock):
+        from .private import unlock
+        return unlock(lock)
+
+    def time_at(self, block):
+        """When a block was made, in milliseconds."""
+        return self.sub.query(("Timestamp", "Now"), block=block)
+
+    @property
+    def block_time(self):
+        """Milliseconds from one block to the next, if none is missed."""
+        return 2 * self.sub.constant(("Timestamp", "MinimumPeriod"))
 
     def wait_for_weights(self):
         """Wait until the chain takes a new row, and read what happened meanwhile. Call this before the

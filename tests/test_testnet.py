@@ -1,7 +1,7 @@
 """The commands for the public test network, against a stand-in for the SDK. The real one is tried on a local node."""
 
 from argparse import ArgumentTypeError
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -11,12 +11,19 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
+try:
+    from loophole.private import Lock, new_key, owner_copy, read_copy
+except ModuleNotFoundError as error:
+    if error.name != "nacl":
+        raise
+    raise unittest.SkipTest("needs PyNaCl") from error
+
 from loophole import testnet
 from loophole.budget import TAO
 from loophole.chain import OWNER, Burn, commitment
-from loophole.live import Cycle, Version, naming
-from loophole.testnet import (HOTKEYS, MAINNET, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup, main, plan, refusal,
-                              signer, submit, up)
+from loophole.live import Cycle, Version, naming, opening, story
+from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup,
+                              main, plan, read, refusal, signer, submit, up)
 
 DEFAULTS = {"Tempo": 360, "MinAllowedWeights": 8, "CommitRevealWeightsEnabled": True, "Burn": TAO // 1000}
 
@@ -140,8 +147,20 @@ class TestChain(PublicChain):
         self.extrinsics.append({"call": "publish", "block": self.sub.block})
 
     def read_commitment(self, hotkey, block=None):
-        seen = [(at, data.hex()) for key, at, data in self.sub.published if key == hotkey and at <= block]
-        return seen[-1] if seen else None
+        seen = [(at, data) for key, at, data in self.sub.published if key == hotkey and at <= block]
+        return (seen[-1][0], "" if isinstance(seen[-1][1], Lock) else seen[-1][1].hex()) if seen else None
+
+    def read_lock(self, hotkey, block):
+        seen = [(at, data) for key, at, data in self.sub.published if key == hotkey and at <= block]
+        return seen[-1] if seen and isinstance(seen[-1][1], Lock) else None
+
+    def time_at(self, block):
+        return 1_692_900_000_000 + 12_000 * block
+
+    block_time = 12_000
+
+    def rpc(self, method, *params):
+        return "0x" + "ab" * 32
 
     def wait_final(self, block):
         self.sub.wait_for_block(block)
@@ -157,8 +176,10 @@ class Base(unittest.TestCase):
         self.enterContext(redirect_stdout(self.output))
 
     def setup(self, netuid=None):
-        args = SimpleNamespace(max_cost=3, max_burn=TAO // 50, record=self.root / "testnet.json",
-                               versions={name: Version(None, letter * 64) for name, letter in zip(VERSIONS, "abc")})
+        args = SimpleNamespace(max_cost=3, max_burn=TAO // 50, record=self.root / "testnet.json", embargo=20,
+                               team_key=self.root / "team-key.json", accept=lambda record: None,
+                               listed={name: (PRIVATE_RULE if name == PRIVATE else RULE, letter * 64)
+                                       for name, letter in zip(VERSIONS, "abcd")})
         chain = TestChain(self.node, netuid, self.root)
         found = Setup(chain, args, WALLETS)
         if netuid is None:
@@ -185,12 +206,70 @@ class Refusing(unittest.TestCase):
         node = Node()
         with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder, MAINNET)), \
                 patch.object(testnet, "dev_wallet", lambda *_: WALLETS["finder-1"]), \
-                patch.object(testnet, "story", lambda folder: {"bitmind": [None] * 3}):
+                patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a")] * 3}):
             for command in (["up"], ["list", "with_fix"], ["submit", "strategies/honest.json", "--as", "finder-1"],
-                            ["validate", "--as", "validator-1", "--once"]):
+                            ["validate", "--as", "validator-1", "--once"], ["list", "private"]):
                 with self.subTest(command=command[0]), self.assertRaisesRegex(SystemExit, "mainnet"):
                     main(["--dev", "--record", str(record), *command])
         self.assertEqual((node.calls, node.published), ([], []))
+
+
+class Running(unittest.TestCase):
+    """A validator runs for days, and connections do not."""
+
+    def run_validator(self, *results, once=False):
+        """Each result is what one connection gives: an error, or a number of cycles after which it breaks."""
+        waits, left = [], list(results)
+
+        class Judge:
+            def __init__(self, chain, *_):
+                self.cycles, self.next = chain.cycles, Cycle(3)
+
+            def catch_up(self, submit):
+                if not self.cycles:
+                    raise ConnectionError("lost")
+                self.cycles -= 1
+                return []
+
+            def save(self):
+                pass
+
+        def connect():
+            if not left:
+                raise KeyboardInterrupt
+            if isinstance(left[0], Exception):
+                raise left.pop(0)
+            return SimpleNamespace(permitted=True, block=1, final=Cycle(3).closes, cycles=left.pop(0))
+
+        args = SimpleNamespace(targets={}, once=once)
+        with patch.object(testnet, "Validator", Judge), patch.object(testnet.time, "sleep", waits.append), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            try:
+                testnet.validate(connect, args, 1)
+            except KeyboardInterrupt:
+                pass
+        return waits
+
+    def test_a_long_outage_is_waited_out(self):
+        waits = self.run_validator(1, *[ConnectionError("down")] * 40, 1)
+        self.assertEqual(waits[:6], [30, 60, 120, 240, 480, 600])
+        self.assertEqual(max(waits), 600)
+        self.assertEqual(waits[-1], 30)  # it worked again, so the next outage starts from the beginning
+
+    def test_a_start_that_never_worked_says_so_at_once(self):
+        with self.assertRaises(ValueError):
+            self.run_validator(ValueError("wrong wallet"), 1)
+        with self.assertRaises(ConnectionError):
+            self.run_validator(0, once=True)
+
+    def test_verify_fails_for_a_wrong_row_in_any_cycle(self):
+        chain = SimpleNamespace(burns=[], payouts=[], netuid=6)
+        for rows, code in ((("same", "same"), 0), (("differs", "same"), 1), (("same", "differs"), 1), (("sent nothing", "same"), 0)):
+            cycles = [(Cycle(number), [], {"ann": verdict}) for number, verdict in enumerate(rows, 1)]
+            with self.subTest(rows=rows), patch.object(testnet, "audit", lambda *_: iter(cycles)), \
+                    redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(testnet.verify(chain, SimpleNamespace(targets={}, json=None), 1), code)
+                self.assertEqual("ann in cycle 1" in output.getvalue(), rows[0] == "differs")
 
 
 class Naming(unittest.TestCase):
@@ -208,7 +287,7 @@ class SettingUp(Base):
                 ("SetSubnetIdentity", "validator-1"), ("AddStake", "validator-1"), ("Transfer", "loophole-validator"),
                 ("Transfer", "loophole-miners"), ("Transfer", "loophole-team"), ("BurnedRegister", "validator-2"),
                 ("BurnedRegister", "finder-1"), ("BurnedRegister", "finder-2"), ("BurnedRegister", "copycat"),
-                ("AddStake", "validator-2"), ("list_rule", "a" * 64)]
+                ("AddStake", "validator-2"), ("list_rule", "a" * 64), ("list_rule", "d" * 64)]
 
     def test_up_does_everything_once_and_then_nothing(self):
         first = self.setup()
@@ -272,7 +351,7 @@ class SettingUp(Base):
         first = self.setup()
         with patch.object(TestChain, "burns", []), self.assertRaisesRegex(SystemExit, "does not show"):
             up(first.chain, first)
-        self.assertEqual(self.node.calls, self.EXPECTED)
+        self.assertEqual(self.node.calls, self.EXPECTED[:-1])
 
     def test_a_dear_subnet_or_hotkey_is_not_bought(self):
         first = self.setup()
@@ -288,13 +367,25 @@ class SettingUp(Base):
         self.assertEqual(self.node.store["Burn", 6], TAO // 100)
 
     def test_the_plan_sends_nothing_and_says_how_much_to_ask_for(self):
-        """1 for the subnet, 1 for each stake, 1.1 to list, 0.02 for each of four hotkeys, 0.5 to each wallet for fees."""
+        """1 for the subnet, 1 for each stake, 1.1 for each of two listings, 0.02 for each of four hotkeys, 0.5 to
+        each wallet for fees."""
         first = self.setup()
         self.assertTrue(plan(first.chain, first))
         self.node.money["loophole-owner"] = 5 * TAO
         self.assertFalse(plan(first.chain, first))
-        self.assertIn("needs 6.18 TAO and has 5", self.output.getvalue())
+        self.assertIn("needs 7.28 TAO and has 5", self.output.getvalue())
         self.assertEqual(self.node.calls, [])
+
+    def test_the_team_key_is_made_once_and_its_secret_half_stays_out_of_the_record(self):
+        self.setup().adopt(6)
+        secret = (self.root / "team-key.json").read_text(encoding="utf-8")
+        record = json.loads((self.root / "testnet.json").read_text(encoding="utf-8"))
+        self.assertEqual(new_key(bytes.fromhex(json.loads(secret)["secret"]))[1].hex(), record["team_key"])
+        self.assertNotIn(json.loads(secret)["secret"], json.dumps(record))
+        self.assertEqual(record["embargo"], 20)
+        (self.root / "testnet.json").unlink()
+        self.setup().adopt(6)
+        self.assertEqual(json.loads((self.root / "testnet.json").read_text(encoding="utf-8")), record)
 
     def test_a_wallet_gets_only_what_it_lacks(self):
         self.node.money |= {"loophole-team": 5 * TAO, "loophole-miners": TAO // 100}
@@ -351,11 +442,14 @@ class Mining(Base):
     def setUp(self):
         super().setUp()
         self.node.keys[6] = {0: "validator-1", 1: "finder-1"}
+        self.secret, public = new_key()
+        self.targets = story(self.root / "packs", public.hex(), 20)
 
-    def submit(self, block, file=FILE):
+    def submit(self, block, file=FILE, rule=RULE):
         self.node.block = block
         chain = TestChain(self.node, 6, self.root)
-        submit(chain, SimpleNamespace(file=file, rule=RULE), WALLETS["finder-1"])
+        submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets), WALLETS["finder-1"])
+        return chain
 
     def check(self, cycle):
         (_, sent, digest), (_, shown, data) = self.node.published
@@ -376,6 +470,38 @@ class Mining(Base):
             self.submit(Cycle(3).opens + 20)
         self.submit(Cycle(3).seed + 7)
         self.check(Cycle(3))
+
+    def test_a_finding_on_a_private_rule_is_sent_to_the_team_and_locked_for_the_others(self):
+        fee_trim = Path("strategies/fee_trim.json")
+
+        def seal(key, salt, data, round):
+            return Lock(owner_copy(key, salt, data), b"locked", round)
+
+        with patch("loophole.testnet.seal", seal):
+            chain = self.submit(Cycle(3).opens + 20, fee_trim, PRIVATE_RULE)
+        (_, _, digest), (_, shown, lock) = self.node.published
+        self.assertGreaterEqual(shown, Cycle(3).seed)
+        self.assertEqual(lock.round, opening(chain, Cycle(3), 20))
+        self.assertEqual(read_copy(self.secret, lock.copy)[1], fee_trim.read_bytes())
+        # The team sees it now, with what it earns.
+        self.node.keys[6][2] = "copycat"
+        args = SimpleNamespace(team_key=self.root / "team-key.json", targets=self.targets, embargo=20)
+        args.team_key.write_text(json.dumps({"secret": self.secret.hex()}), encoding="utf-8")
+        self.node.store |= {("Owner", key): "somebody" for key in ("finder-1", "copycat")}
+        self.node.published += [("copycat", shown, b"x" * 40)]
+        read(chain, args, 1)
+        told = self.output.getvalue()
+        self.assertRegex(told, r"finder-1 +cycle 3 +G 1\.\d\d")
+        self.assertIn(fee_trim.read_text(encoding="utf-8").strip(), told)
+        self.assertIn("2023-", told)  # when everybody else can read it
+        self.assertNotIn("copycat", told)
+
+    def test_a_private_file_has_to_leave_room_for_the_lock(self):
+        big = self.root / "big.json"
+        big.write_bytes(b"x" * 433)
+        with self.assertRaisesRegex(SystemExit, "432 fit"):
+            self.submit(Cycle(3).opens, big, PRIVATE_RULE)
+        self.assertEqual(self.node.published, [])
 
     def test_a_miner_without_a_uid_is_told_what_to_do(self):
         self.node.keys[6] = {0: "validator-1"}

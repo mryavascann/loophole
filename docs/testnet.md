@@ -2,7 +2,7 @@
 
 The same rounds as in the demo, with nobody in charge of the clock. Commitments, reveals, listings and weights are on Bittensor's test network, and the block number says whose turn it is.
 
-You need Linux or WSL, Python 3.13 and `pip install bittensor==11.3.16`. The number of our subnet is in `testnet.json`. Until that file is in the repository, the subnet is not registered yet, and [the rehearsal](#the-rehearsal) is what you can run.
+You need Linux or WSL, Python 3.13 and `pip install bittensor==11.3.16 pynacl==1.6.2`. The number of our subnet is in `testnet.json`. Until that file is in the repository, the subnet is not registered yet, and [the rehearsal](#the-rehearsal) is what you can run.
 
 ## Check us. No wallet needed
 
@@ -37,6 +37,8 @@ python -m loophole.search bitmind_derived_only_shape_open --out found.json
 python -m loophole.testnet submit found.json --as YOUR_WALLET/YOUR_HOTKEY
 ```
 
+There is a second rule, `taoshi_before_fix`, which plays a rule that is live. Add `--rule taoshi_before_fix` for it. Then the command seals your file: [the team reads it first](incentive-design.md#live-rules-the-team-reads-first), everybody else 20 cycles later, and only then it is judged and paid. Here a file can have 432 bytes.
+
 The command commits, waits for the seed block and reveals. If it stops in between, run it again: the salt is on your disk before the digest is on chain. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
 
 ## Run a validator
@@ -55,18 +57,21 @@ It needs a permit, which the chain gives by stake at the end of an epoch. It can
 python -m loophole.testnet plan
 python -m loophole.testnet up
 python -m loophole.testnet list any_frame
+python -m loophole.testnet read
 ```
+
+`up` also makes the key of our example team. Its public half goes into `testnet.json`, the secret half stays in `runs/`. `read` opens what miners sealed for that team.
 
 ## What differs from mainnet
 
 | | Test network | Mainnet plan |
 | --- | --- | --- |
 | Smallest listing | 1 TAO, because test TAO is handed out by hand | 10 TAO |
-| Who lists | An example team of ours, with BitMind's old rule | Teams with their own rule |
+| Who lists | An example team of ours, with old rules of BitMind and Taoshi | Teams with their own rule |
 | Weights | In the open. They follow from public data, so hiding them would protect nothing | The same |
 
 The commands refuse to sign anything on mainnet.
 
 ## The rehearsal
 
-[`scripts/localnet/rehearse_testnet.py`](../scripts/localnet/rehearse_testnet.py) plays all of this on a private node with these same commands, and without root access to the chain. It kills `up` twice and a validator once, and it fails if a second subnet appears, a burn is repeated, or a row differs from the ledger. [How to start the node](localnet.md).
+[`scripts/localnet/rehearse_testnet.py`](../scripts/localnet/rehearse_testnet.py) plays all of this on a private node with these same commands, and without root access to the chain. It kills `up` twice and a validator once. It fails if a second subnet appears, a burn is repeated, a row differs from the ledger, or the team cannot read a finding before everybody else. [How to start the node](localnet.md).

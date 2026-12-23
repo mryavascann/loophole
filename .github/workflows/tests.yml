@@ -23,3 +23,7 @@ jobs:
       - name: Every pack gives the same digits on this machine
         shell: bash
         run: python scripts/digits.py | diff --strip-trailing-cr evidence/digits.txt -
+      - name: Private rules and the test network commands, which need one package
+        run: |
+          python -m pip install -q pynacl==1.6.2
+          python -m unittest tests.test_private tests.test_testnet tests.test_check_pack

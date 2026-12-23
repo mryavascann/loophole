@@ -31,6 +31,9 @@ BROKEN = {
                    ("SOURCE.md", "[1111111](https://github.com/ORG/REPO/commit/1111111)", "none")],
                   "files", "SOURCE.md"),
     "unknown_fix": ([("pack.py", '"example_after_fix", "example', '"nowhere", "example')], "rules", "nowhere"),
+    "key_without_embargo": ([("pack.py", "QUESTIONS = 100", f"OWNER_KEY = {'ab' * 32!r}\nQUESTIONS = 100")], "rules", "EMBARGO"),
+    "useless_key": ([("pack.py", "QUESTIONS = 100", f"OWNER_KEY = {'00' * 32!r}\nEMBARGO = 60\nQUESTIONS = 100")],
+                    "rules", "OWNER_KEY"),
     "unknown_open_rule": ([("pack.py", "QUESTIONS = 100", 'FLAWS = {"example_before_fix": {"a": "nowhere"}}\n'
                             "QUESTIONS = 100")], "rules", "nowhere"),
     "taken_name": ([("pack.py", '"example_after_fix": None}', '"example_after_fix": None, "reax_s1": None}'),

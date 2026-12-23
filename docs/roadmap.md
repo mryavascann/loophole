@@ -10,13 +10,13 @@
 | 23 December | The chain is the clock: rounds follow from the block number, and a validator that starts late rebuilds all of them | [`loophole/live.py`](../loophole/live.py) and its tests |
 | 23 December | The node tests on `v602`, the version public networks run, on GitHub's machines | [The run](https://github.com/mryavascann/loophole/actions/runs/51269897352) |
 | 23 December | One command for each job on the public test network | [The guide](testnet.md) |
+| 23 December | Private disclosure, so that live rules can be listed too: the team reads a finding first, everybody else after a set time | [How it works](incentive-design.md#live-rules-the-team-reads-first), and [its tests](../tests/test_private.py) |
 
 ## Next
 
 | When | What | Done when |
 | --- | --- | --- |
 | By 10 January | Our subnet on the public test network, with two validators and listings paid by real burns | The NetUID is published, a listing pays its finder and nobody else, and `loophole.testnet verify` finds every row right |
-| By 12 January | Private disclosure, so that live rules can be listed too | A finding is readable for the owner first, and for everybody else only after a set time |
 | By 14 January | A stronger reference miner that reads a rule and proposes strategies | It finds a documented, already fixed flaw it was not told about |
 | By 16 January | Outside teams scan their own rule | First pack written by someone outside this team |
 | 19 January | Final submission: testnet NetUID, live round on video, go-to-market summary | Submitted |

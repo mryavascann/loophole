@@ -41,6 +41,16 @@ def load(folder):
     return import_module(f"{package}.pack")
 
 
+def privacy(pack):
+    """(the team's key, cycles that only the team can read a finding), or (None, 0) for open rules."""
+    key, embargo = getattr(pack, "OWNER_KEY", None), getattr(pack, "EMBARGO", 0)
+    if key is None and embargo == 0:
+        return None, 0
+    if type(key) is not str or len(bytes.fromhex(key)) != 32 or type(embargo) is not int or embargo < 1:
+        raise ValueError("a private pack needs both OWNER_KEY, 32 bytes in hex, and EMBARGO, a number of cycles")
+    return bytes.fromhex(key), embargo
+
+
 def variant(pack, folder, text):
     """Another version of a pack: a copy with `text` added to pack.py. Its files differ, so its hash does too."""
     shutil.copytree(Path(pack.__file__).parent, folder, ignore=shutil.ignore_patterns("__pycache__"))

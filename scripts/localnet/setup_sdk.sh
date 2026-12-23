@@ -11,5 +11,5 @@ if [ ! -x venv/bin/pip ]; then
   curl -fsSL https://bootstrap.pypa.io/get-pip.py -o get-pip.py
   venv/bin/python get-pip.py -q
 fi
-venv/bin/pip install -q "bittensor==${BITTENSOR_VERSION:-11.3.16}"
+venv/bin/pip install -q "bittensor==${BITTENSOR_VERSION:-11.3.16}" pynacl==1.6.2
 venv/bin/pip list 2>/dev/null | grep -i bittensor

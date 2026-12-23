@@ -139,7 +139,7 @@ Example: a median subnet, a flaw that earns 2.0 times ordinary work (BitMind's c
 | Miner sits on a flaw | Pays only in the cases above |
 | Minority of validators pays a friend | Moves nothing on our [local node test](localnet.md#three-validators-one-of-them-dishonest): a liar with 32% of the stake lost all its dividends |
 | Majority of validators pays a friend | **Works.** It can take the whole miner slot, listing or not. Anybody can recompute the debts and see it, but the chain follows the stake |
-| Somebody lists another team's live rule as "not launched" to get it attacked | **Not solved.** It costs at least 10 TAO, but validators cannot recognise edited code. Until owner-first disclosure works, packs that resemble a live rule should be refused by hand |
+| Somebody lists another team's live rule as "not launched" to get it attacked | **Not solved by code.** It costs at least 10 TAO, but validators cannot recognise edited code. They read every pack before they accept it, and should refuse an open pack that resembles a live rule. A live rule belongs in a [private pack](incentive-design.md#live-rules-the-team-reads-first) |
 | Somebody fills the queue so that finders wait | The oldest debt is always paid first, so a later listing never delays it. To put 30 days of debt in front of a new finder somebody has to burn 110,700 alpha, more than the starting pool holds |
 
 ## Listings in the round code
@@ -178,7 +178,7 @@ Amounts are whole numbers of rao, a billionth of an alpha, so no validator needs
 
 ## Built and not built
 
-Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, moves that wait for a pack that reads them, debts that become weights, and a new row of weights every cycle.
+Built and tested, in the round code: listings, top-ups, the minimum fee for a rule that is not live, the halving rule, the expiry, claims that wait for a fix, moves that wait for a pack that reads them, debts that become weights, findings on a live rule that its team reads first, and a new row of weights every cycle.
 
 **Real on our [local node](localnet.md):** the burn that opens a listing, its message, the registration cost behind the minimum fee, and what each epoch paid a miner. Validators read all four from the chain. **Still simulated:** in `loophole.demo` the chain keeps burns and emission in memory, and one round of weights counts as one tempo. **Missing:** the check that only the owner lists a live rule and its higher minimum fee, a market price for our alpha, and a testnet run ([ready to start](testnet.md)). Two limits come from the chain. An epoch that covers more blocks than usual overpays a little. And if the validators that set weights hold less than half of the active stake, no miner is paid at all. Our subnet turns encrypted weights off, because they would pay a tempo late and there is nothing to hide: every row follows from public data.
 

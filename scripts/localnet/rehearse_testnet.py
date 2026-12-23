@@ -3,7 +3,8 @@
     python scripts/localnet/rehearse_testnet.py --json runs/ci/rehearsal.json
 
 Needs start_node.sh and start_archive.sh. It stops `up` half way and runs it again, kills a validator and
-starts it again, lets three miners play the story of the demo, and ends with `verify`.
+starts it again, lets three miners play the story of the demo, lets the team read a finding on its private rule before
+anybody else can, and ends with `verify`.
 Only the money comes from the development account //Alice, as test TAO comes from a person on the public network.
 """
 
@@ -17,15 +18,15 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from loophole.live import Cycle  # noqa: E402
+from loophole.live import CYCLE, Cycle  # noqa: E402
 from loophole.localnet_demo import dev_wallet, fund  # noqa: E402
 from loophole.subtensor_chain import SubtensorChain  # noqa: E402
-from loophole.testnet import HOTKEYS, VERSIONS  # noqa: E402
+from loophole.testnet import HOTKEYS, PRIVATE_RULE, RULE, VERSIONS  # noqa: E402
 
 NODE, ARCHIVE = "ws://127.0.0.1:9944", "ws://127.0.0.1:9948"
 RECORD = Path("runs/rehearsal/testnet.json")
 MONEY = 1500  # TAO for the owner's wallet. A subnet costs 1,000 here
-PRICE = ("--max-cost", "1050", "--max-burn", "1")
+PRICE = ("--max-cost", "1050", "--max-burn", "1", "--embargo", "1")
 
 
 def command(*words):
@@ -111,7 +112,13 @@ def main():
     wait(start + 2)
     validators[1].start()
     run("submit", "strategies/honest.json", "--as", "finder-2")               # nothing gained, nothing paid
-    last = start + 5
+    wait(start + 3)
+    run("submit", "strategies/fee_trim.json", "--as", "finder-2", "--rule", PRIVATE_RULE)
+    print("\n$ loophole.testnet read", flush=True)
+    told = subprocess.run(command("read"), stdout=subprocess.PIPE, text=True).stdout
+    early = bank.time_at(Cycle(start + 3).seed) + CYCLE * bank.block_time - 1000 * time.time()
+    print(f"{told}{early / 1000:.0f} seconds before anybody else can", flush=True)
+    last = start + 6
     bank.wait_final(Cycle(last).closes + 30)
     for validator in validators:
         validator.stop(signal.SIGTERM)
@@ -119,25 +126,30 @@ def main():
 
     evidence = json.loads(args.json.read_text())
     names = {dev_wallet("//x", f"//Loophole//{name}").hotkey.ss58_address: name for name in HOTKEYS}
-    decisions = {names[row["hotkey"]]: row["decision"] for one in evidence["cycles"] for report in one["rounds"]
-                 for row in report["findings"]}
+    findings = [row for one in evidence["cycles"] for report in one["rounds"] for row in report["findings"]]
+    decisions = {(names[row["hotkey"]], row["rule"]): row["decision"] for row in findings}
     paid = dict.fromkeys(names.values(), 0)
     for _, payout in evidence["payouts"]:
         for key, rao in payout.items():
             paid[names[key]] += rao
-    awarded = sum(award["rao"] for one in evidence["cycles"] for report in one["rounds"]
-                  for row in [*report["settled"], *report["findings"]] for award in row["awards"])
+    awarded = dict.fromkeys(names.values(), 0)
+    for one in evidence["cycles"]:
+        for report in one["rounds"]:
+            for row in [*report["settled"], *report["findings"]]:
+                awarded[names[row["hotkey"]]] += sum(award["rao"] for award in row["awards"])
     rows = {names[key]: [one["weights"].get(key) for one in evidence["cycles"] if start <= one["cycle"] < last]
             for key in names if names[key].startswith("validator")}
     owned = [number for number, key in bank.sub.query_map(("SubtensorModule", "SubnetOwnerHotkey"))
              if names.get(key) == "validator-1"]
     checks = {
         "one subnet, although `up` was killed twice": owned == [netuid],
-        "one opening burn and two that name a pack": len(evidence["burns"]) == len(VERSIONS),
-        "decisions": decisions == {"finder-1": "unread", "copycat": "pending", "finder-2": "rejected"},
-        "finder-1 got what it was awarded, nobody else got anything":
-            awarded > 0 and paid["finder-1"] >= awarded and sum(paid.values()) == paid["finder-1"],
-        "at most 80% of the burn was awarded": awarded <= sum(burn["alpha"] for burn in evidence["burns"]) * 0.8,
+        "two opening burns and two that name a pack": len(evidence["burns"]) == len(VERSIONS),
+        "decisions": decisions == {("finder-1", RULE): "unread", ("copycat", RULE): "pending",
+                                   ("finder-2", RULE): "rejected", ("finder-2", PRIVATE_RULE): "accepted"},
+        "both finders got what they were awarded, nobody else got anything":
+            all(paid[name] >= awarded[name] > 0 if name.startswith("finder") else paid[name] == 0 for name in paid),
+        "the team read the private finding first": early > 0 and Path("strategies/fee_trim.json").read_text().strip() in told,
+        "at most 80% of the burn was awarded": sum(awarded.values()) <= sum(burn["alpha"] for burn in evidence["burns"]) * 0.8,
         "validator-1 sent the right row every cycle": set(rows["validator-1"]) == {"same"},
         "validator-2 sent the right row in every cycle it was running":
             "differs" not in rows["validator-2"] and rows["validator-2"][2:] == ["same"] * (last - start - 2),

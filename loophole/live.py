@@ -11,11 +11,12 @@ import shutil
 from types import ModuleType
 
 from targets.bitmind_sn34 import pack as bitmind
+from targets.taoshi_sn8 import pack as taoshi
 from .budget import Budget
 from .burns import MESSAGE
 from .chain import SALT_BYTES, Burn
 from .demo import ANY_FRAME, FIRST_DRAFT, WITH_FIX
-from .packs import fingerprint, variant
+from .packs import fingerprint, privacy, variant
 from .subtensor_chain import steps
 from .validator import Round, _save, covered_by, knowledge, next_weights, owed, pay, read_ledger
 
@@ -91,12 +92,27 @@ class Version:
     since: int = 0
 
 
-def story(folder):
-    """What our own subnet accepts, by target and oldest first: the three versions of the demo. Built anew on every start."""
+def accept(pack, since=0):
+    return Version(pack, fingerprint(Path(pack.__file__).parent), since)
+
+
+def story(folder, team_key=None, embargo=0):
+    """What our own subnet accepts, by target and oldest first: the three versions of the demo and, once the example
+    team has a key, a rule whose findings that team reads first. Built anew on every start."""
     shutil.rmtree(folder, ignore_errors=True)
     packs = [variant(bitmind, Path(folder) / name, text) for name, text in
              (("live_first_draft", FIRST_DRAFT), ("live_any_frame", ANY_FRAME), ("live_with_fix", WITH_FIX))]
-    return {"bitmind": [Version(pack, fingerprint(Path(pack.__file__).parent)) for pack in packs]}
+    targets = {"bitmind": [accept(pack) for pack in packs]}
+    if team_key:
+        secret = f"OWNER_KEY = {team_key!r}\nEMBARGO = {embargo!r}\n"
+        targets["taoshi"] = [accept(variant(taoshi, Path(folder) / "live_private", secret))]
+    return targets
+
+
+def opening(chain, cycle, embargo):
+    """The drand round that must open the findings of a cycle: `embargo` cycles after its seed block."""
+    from .private import round_at  # needs PyNaCl, which open rules do without
+    return round_at(chain.time_at(cycle.seed) + embargo * CYCLE * chain.block_time)
 
 
 class LiveRound(Round):
@@ -104,17 +120,33 @@ class LiveRound(Round):
 
     def __init__(self, chain, cycle, name, version, burns, rule, commitments):
         super().__init__(chain, f"{name}-{cycle.number}", rule, 1)
-        self.phase, self.chosen, self.known = "reveal", version, burns
+        self.phase, self.cycle, self.chosen, self.known = "reveal", cycle, version, burns
         self.rules = {key: rule for key, (_, _, rule) in commitments.items()}
         chain.commitments.update({key: (block, digest) for key, (block, digest, _) in commitments.items()})
+        read = self.unlock if privacy(version.pack)[0] else self.read
         for key in commitments:
-            stored = chain.read_commitment(key, cycle.closes)
-            if stored and stored[0] >= cycle.seed:
-                data = bytes.fromhex(stored[1])
+            if file := read(key):
                 try:
-                    self.reveal(key, data[:SALT_BYTES], data[SALT_BYTES:])
+                    self.reveal(key, *file)
                 except ValueError as error:
                     print(f"  {key}: {error}")
+
+    def read(self, key):
+        """(salt, file) that a miner stored in the open."""
+        stored = self.chain.read_commitment(key, self.cycle.closes)
+        if stored and stored[0] >= self.cycle.seed:
+            data = bytes.fromhex(stored[1])
+            return data[:SALT_BYTES], data[SALT_BYTES:]
+        return None
+
+    def unlock(self, key):
+        """(salt, file) behind a lock that has opened by now, if the team was sent the same file."""
+        from .private import opened
+        owner_key, embargo = privacy(self.chosen.pack)
+        stored = self.chain.read_lock(key, self.cycle.closes)
+        if not stored or stored[0] < self.cycle.seed or stored[1].round != opening(self.chain, self.cycle, embargo):
+            return None
+        return opened(owner_key, stored[1], self.chain.unlock(stored[1]))
 
     def version(self):
         return self.chosen.pack, self.chosen.digest
@@ -134,6 +166,12 @@ class Validator:
         rules = [rule for versions in targets.values() for rule in {rule for version in versions for rule in version.pack.RULES}]
         if len(rules) != len(set(rules)):
             raise ValueError("a rule is in two targets")
+        self.embargo = {}  # by target. All its cycles wait equally long, so an older claim is never judged later
+        for name, versions in targets.items():
+            (_, self.embargo[name]), *others = {privacy(version.pack) for version in versions}
+            if others:
+                raise ValueError(f"all packs of {name} need the same key and embargo")
+        self.first = Cycle.at(first).number
         self.accepted = {(name, version.digest, version.since) for name in targets for version in targets[name]}
         self.path = chain.root / "state.json"
         state = {"next": Cycle.at(first).number, "unread": first, "burns": [], "payouts": [], "ledger": []}
@@ -152,7 +190,7 @@ class Validator:
         _save(chain.root / "ledger.json", state["ledger"])
         for folder in chain.root.iterdir():
             name, _, number = folder.name.rpartition("-")
-            if name in targets and number.isdecimal() and int(number) >= self.next.number:
+            if name in targets and number.isdecimal() and int(number) + self.embargo[name] >= self.next.number:
                 shutil.rmtree(folder)
 
     def save(self):
@@ -165,8 +203,7 @@ class Validator:
         reports = []
         while True:
             while self.next.closes <= self.chain.final:
-                reports += self.judge(self.next)
-                self.next = Cycle(self.next.number + 1)
+                reports += self.judge()
                 self.save()
             if not submit:
                 return reports
@@ -179,7 +216,17 @@ class Validator:
             # The row would land after the next cycle, so it has to know that one too.
             self.chain.wait_final(self.next.closes)
 
-    def judge(self, cycle):
+    def judge(self):
+        """Everything that can be read now that the next cycle is over: its open targets, and each private target's
+        cycle whose locks have opened. Then go on to the cycle after it."""
+        reports = []
+        for embargo in sorted(set(self.embargo.values())):
+            if self.next.number - embargo >= self.first:
+                reports += self.rounds(Cycle(self.next.number - embargo), embargo)
+        self.next = Cycle(self.next.number + 1)
+        return reports
+
+    def rounds(self, cycle, embargo):
         """One round per target that was attacked, or whose older claims have to be looked at again."""
         chain = self.chain
         chain.advance(cycle.seed)
@@ -191,7 +238,8 @@ class Validator:
             if stored and stored[0] >= cycle.opens and (entry := named(bytes.fromhex(stored[1]))):
                 commitments[key] = stored[0], *entry
         burns = [burn for burn in chain.burns if burn.block < cycle.opens]
-        return [report for name in sorted(self.targets) if (report := self.round(cycle, name, burns, commitments))]
+        return [report for name in sorted(self.targets) if self.embargo[name] == embargo
+                and (report := self.round(cycle, name, burns, commitments))]
 
     def round(self, cycle, name, burns, commitments):
         """The report of this cycle's round for one target, or None if there is nothing to do."""
@@ -277,7 +325,5 @@ def audit(chain, targets, first):
     """Every finished cycle from chain data alone: (cycle, reports, verdict on each validator's row)."""
     validator = Validator(chain, targets, first)
     while validator.next.closes <= chain.final:
-        cycle = validator.next
-        reports = validator.judge(cycle)
-        validator.next = Cycle(cycle.number + 1)
+        cycle, reports = validator.next, validator.judge()
         yield cycle, reports, compare(chain, cycle)
