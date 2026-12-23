@@ -2,6 +2,8 @@
 
 Loophole's commodity is a **verified, reproducible counterexample to a reward rule**: a strategy that earns more per unit of cost than ordinary work, demonstrated on the target subnet's own scoring code. Miners search what the target's pack lets a miner do. A move the pack cannot read yet [keeps its place](#moves-the-pack-cannot-read-yet) until a later version reads it.
 
+The whole design is in three short parts: [one round](#one-round), [the number](#the-number) and [who gets paid](#who-gets-paid). The rest is special cases, attacks and limits.
+
 ## One round
 
 1. **Target.** A target pack wraps a subnet's scoring code, unmodified, together with a cost model and a synthetic workload.
