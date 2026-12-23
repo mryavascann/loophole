@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Take the node from the official localnet image instead of building it. Needs Docker, but only to
+# unpack: start_node.sh then runs the binary directly, as it does after build_node.sh.
+#
+# The digest is what subtensor's own workflow published as v601 from the commit below:
+# https://github.com/RaoFoundation/subtensor/actions/runs/50912144383
+set -euo pipefail
+
+IMAGE="${SUBTENSOR_IMAGE:-ghcr.io/raofoundation/subtensor-localnet@sha256:62ec500505f965efc156e6541bdd651491c918dcae200057f407d7bf6ca0d615}"
+COMMIT="${SUBTENSOR_COMMIT:-26b0fa5537fa93668b3292f3f00563fcc9e291f3}"
+WORK="${LOOPHOLE_CHAIN_DIR:-$HOME/loophole-chain}"
+NODE="$WORK/subtensor/target/fast-runtime/release/node-subtensor"
+
+[ ! -e "$WORK/subtensor" ] || { echo "$WORK/subtensor already exists" >&2; exit 1; }
+docker pull -q "$IMAGE"
+container="$(docker create "$IMAGE")"
+trap 'docker rm "$container" >/dev/null' EXIT
+
+# The image keeps the layout of the source tree, which is what start_node.sh expects.
+mkdir -p "$WORK/subtensor/target"
+docker cp "$container:/target/fast-runtime" "$WORK/subtensor/target/"
+docker cp "$container:/scripts" "$WORK/subtensor/"
+
+# The build writes its commit into the binary.
+"$NODE" --version | grep -F -- "-${COMMIT:0:11}" || { echo "unexpected subtensor commit" >&2; exit 1; }

@@ -38,6 +38,20 @@ of the demo creates a new subnet, so it can be repeated on the same chain. `--pa
 choose the rule and the strategy files. If Ctrl+C is not available, `bash scripts/localnet/stop_node.sh`
 stops the node.
 
+## Run it on GitHub
+
+The [localnet workflow](../.github/workflows/localnet.yml) runs `localnet_demo` and the five cases of
+`localnet_validators`, each on its own GitHub machine with its own new chain. Nothing has to be built, and it
+needs no secret. Fork this repository, enable workflows under **Actions**, choose **localnet** and press
+**Run workflow**. Every case leaves its output, the JSON file and the node's log on the page of the run. A case
+that stops with an error turns red.
+
+It takes the node from the image that subtensor's own workflow
+[published](https://github.com/RaoFoundation/subtensor/actions/runs/50912144383) for `v601`, pinned by digest:
+the same commit and features as above. `scripts/localnet/fetch_node.sh` unpacks the binary, checks the commit
+written in it, and `start_node.sh` starts the same four authorities. With Docker it also replaces
+`build_node.sh` on your own machine.
+
 ## What one run does
 
 It is the case of a customer that does not know its flaws yet.
