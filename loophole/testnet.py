@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from functools import partial
 import json
 from pathlib import Path
+import random
 import secrets
 import tempfile
 import time
@@ -57,7 +58,7 @@ SETTINGS = {"tempo": ("Tempo", CYCLE), "min_allowed_weights": ("MinAllowedWeight
             "commit_reveal_weights_enabled": ("CommitRevealWeightsEnabled", 0)}
 STAKE = TAO                # for each validator
 CHEAP = TAO // 50          # wait until a hotkey costs no more than this. The price of a new subnet falls for hours
-TRIES = 60
+TRIES = 100
 SPARE = TAO // 2           # for the fees of one wallet
 RENAME = TAO // 100        # burned to name another pack for an open listing
 
@@ -250,7 +251,8 @@ class Setup:
         else:
             print(f"  {label}: refused, {getattr(result, 'message', '')}")
             self.chain.wait_out(result)
-            self.chain.sub.wait_for_block(self.chain.sub.block + 10)
+            # Not the same pause each time. A fast local node takes settings in one block of eleven, which it could miss for ever.
+            self.chain.sub.wait_for_block(self.chain.sub.block + random.randint(5, 15))
         return result.success
 
     def register_subnet(self):

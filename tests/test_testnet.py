@@ -7,6 +7,7 @@ from dataclasses import asdict
 import io
 import json
 from pathlib import Path
+import random
 import shutil
 import subprocess
 import sys
@@ -53,7 +54,7 @@ class Node:
         self.block, self.calls, self.burns, self.published = 1000, [], [], []
         self.store = {("SubnetOwnerHotkey", 5): "stranger", ("SubnetOwner", 5): "stranger"}
         self.keys = {5: {0: "stranger"}}
-        self.refuse = 0
+        self.refuse, self.opens = 0, None
         self.money = {"loophole-owner": 10 * TAO}  # all test TAO arrives here
         self.balances = SimpleNamespace(get=lambda address: SimpleNamespace(rao=self.money.get(address, 0)))
 
@@ -90,10 +91,10 @@ class Node:
 
     def execute(self, intent, wallet):
         self.block += 1
-        if self.refuse:
-            self.refuse -= 1
-            return SimpleNamespace(success=False, data=None)
         op, given, data = intent.op, intent.given, None
+        if self.refuse or op == "SetHyperparameter" and self.opens is not None and self.block % 11 != self.opens:
+            self.refuse = max(0, self.refuse - 1)
+            return SimpleNamespace(success=False, data=None)
         self.calls.append((op, given.get("name") or given.get("hotkey_ss58") or given.get("dest_ss58")
                            or wallet.hotkey.ss58_address))
         if op == "RegisterSubnet":
@@ -503,9 +504,20 @@ class SettingUp(Base):
             up(first.chain, first)
         self.assertEqual(self.node.calls, [])
         first.register_subnet()
-        self.node.refuse = 40  # a fast local node takes an owner's settings only in one block of ten
+        self.node.refuse = 40
         up(first.chain, first)
         self.assertEqual(self.node.calls, self.EXPECTED)
+
+    def test_a_node_that_takes_settings_in_one_block_of_eleven_gets_them(self):
+        """As the fast local node does. A fixed pause between two tries can miss that block every time."""
+        for opens in range(11):
+            with self.subTest(opens=opens):
+                self.setUp()
+                self.node.opens = opens
+                random.seed(opens)
+                first = self.setup()
+                up(first.chain, first)
+                self.assertEqual(self.node.calls, self.EXPECTED)
 
     def test_a_transaction_of_unknown_fate_is_waited_for(self):
         """The SDK may lose sight of one that still lands within 128 blocks. Sending it again would pay twice."""
