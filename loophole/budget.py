@@ -114,7 +114,7 @@ class Budget:
                 done = sum(award["listing"] == listing.id for award in claim["awards"])
                 for _, name in claim["holds"][done:]:
                     if rao := listing.pay(claim["block"]):
-                        awards.append({"flaw": name, "listing": listing.id, "rao": rao, "block": block})
+                        awards.append({"flaw": name, "listing": listing.id, "rao": rao, "block": block, "judge": pack_sha256})
         claim["awards"] = claim["awards"] + awards
         return awards
 

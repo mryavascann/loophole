@@ -482,6 +482,20 @@ class Named(Base):
                 versions = [accept(first), accept(wrong, since=5, refused=refused), accept(right, since=8)]
                 self.assertEqual({key: got for key, got in self.paid(versions, story, last=30).items() if got}, {"finder": [.4]})
 
+    def test_a_paid_flaw_stays_paid_when_the_next_pack_measures_a_little_less(self):
+        """The finder was just above the line, and is just below it in the new pack. Its flaw is not for sale again."""
+        less = ("class Runner(Runner):\n    def evaluate(self, strategy):\n"
+                "        return Result([1 + .9 * (gain - 1) for gain in super().evaluate(strategy).gains])\n")
+        first, fixed = self.pack("open"), self.pack("less", "abc", tail=less)
+        still_open = self.pack("less_open", tail=less)
+        for name, finding in (("one flaw", move(a=.21)), ("two together", move(a=.11, b=.1))):
+            for after, versions, story in (
+                    ("a copy waited for the fix", [first, fixed], [(4, "finder", finding), (5, "copycat", move(a=.5)), (6, fixed)]),
+                    ("no fix is known yet", [first, still_open], [(4, "finder", finding), (5, still_open), (7, "copycat", move(a=.5))])):
+                with self.subTest(name, after=after):
+                    paid = self.paid([accept(pack) for pack in versions], story, last=12)
+                    self.assertEqual({key: got for key, got in paid.items() if got}, {"finder": [.4]})
+
     def test_a_burn_that_is_too_small_to_open_a_listing_names_nothing(self):
         version = accept(self.pack("open"))
         known = version.digest

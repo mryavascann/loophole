@@ -92,8 +92,8 @@ class Attribution:
     what its pack leaves out. Once a pack reads the move, it is judged like every other claim.
     """
 
-    def __init__(self, target, ledger=(), knowledge="", named=(), waits=None):
-        self.target, self.knowledge, self.named, self.waits = target, knowledge, named, waits
+    def __init__(self, target, ledger=(), knowledge="", named=(), waits=None, refused=()):
+        self.target, self.knowledge, self.named, self.waits, self.refused = target, knowledge, named, waits, refused
         self.lower_bound = cache(self._lower_bound)
         self.runner = cache(target.Runner)
         self.find_worlds = cache(self._find_worlds)
@@ -188,9 +188,10 @@ class Attribution:
         claim["holds"] = self._first(data, worlds, gains)[:1 if settled else None] if gains and not claim["waits"] else []
         claim["shows"] = [flaw for flaw, gain in gains.items() if gain >= MIN_GAIN] or claim["holds"]
         claim.pop("unread", None)
-        if claim["awards"] and not claim["shows"] and self._earns(data, worlds, claim["pack"]) >= MIN_GAIN:
-            # Paid before the fix was known, and no single flaw explains it. One payment settles one flaw. A file that
-            # does not beat the rule holds none: a pack that was refused since then paid for it by mistake.
+        if claim["awards"] and not claim["shows"] and (any(award["judge"] not in self.refused for award in claim["awards"])
+                                                       or self._earns(data, worlds, claim["pack"]) >= MIN_GAIN):
+            # Paid before, and no single flaw explains it now: the fix was not known, or this pack measures a little
+            # less. One payment settles one flaw. If only refused packs paid for it, it has to beat the rule by itself.
             claim["holds"] = [max(gains, key=gains.get)]
 
     def _record(self, claim):
@@ -382,6 +383,10 @@ class Round:
         """What this round judges with. A claim that was judged with something else gets a new look."""
         return knowledge(target, pack_sha256)
 
+    def refused(self):
+        """The hashes of the packs that validators have refused by now. What they paid for may be nothing."""
+        return ()
+
     def waits(self, claim):
         """Is this claim behind the naming of a pack that does not count yet?"""
         return False
@@ -405,7 +410,7 @@ class Round:
             raise ValueError("unknown target pack")
         ledger = read_ledger(chain)
         budget, uids = Budget(self.burns(), ledger, chain.floor), chain.uids
-        flaws = Attribution(target, ledger, self.knows(target, pack_sha256), self.named(target, pack_sha256), self.waits)
+        flaws = Attribution(target, ledger, self.knows(target, pack_sha256), self.named(target, pack_sha256), self.waits, self.refused())
 
         # Older claims first, so that nobody can be paid now for a flaw that an earlier claim showed.
         budget.at(min((block for block, _ in chain.commitments.values()), default=chain.block))
