@@ -548,7 +548,7 @@ def audit(chain, targets, first):
     """Every finished cycle from chain data alone: (cycle, reports, verdict on each validator's row)."""
     validator = Validator(chain, targets, first)
     while validator.next.closes <= chain.final:
-        validator.update()
+        validator.update(validator.next.number)
         cycle, reports = validator.next, validator.judge()
         validator.save()  # or a pack that is approved meanwhile would start this from the first cycle again
         yield cycle, reports, compare(chain, cycle)

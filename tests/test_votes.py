@@ -366,6 +366,19 @@ class Deciding(Base):
         verdicts = {cycle.number: rows for cycle, _, rows in audit(checked.chain, checked.source, 1)}
         self.assertEqual({verdicts[number]["v"] for number in (3, 4, 5)}, {"same"})
 
+    def test_a_check_stops_where_it_cannot_read_the_votes(self):
+        """Or it would go on with the old packs, and name one cycle while it judges another."""
+        checked, asked = self.validator("checker"), []
+
+        def source(*words):
+            asked.append(words)
+            if len(asked) == 2:
+                raise ConnectionError("lost")
+            return checked.source(*words)
+        self.history.head = Cycle(3).closes + 5
+        with self.assertRaises(ConnectionError), redirect_stdout(io.StringIO()):
+            list(audit(checked.chain, source, 1))
+
     def test_a_vote_that_passes_while_somebody_checks_does_not_start_that_again(self):
         checked, seen = self.validator("checker"), []
         self.history.head = Cycle(3).opens + 5
