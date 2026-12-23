@@ -34,10 +34,11 @@ from .cell import KERNEL, Cell, NoWalls
 from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
 from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, embargo_of, has_sent, in_force, named, naming,
-                   on_offer, opening, story)
+                   on_offer, opening)
 from .localnet_demo import dev_wallet
 from .packs import fingerprint, load, privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
+from .story import story
 from .subtensor_chain import COST, PRICE, SubtensorChain
 from .validator import Attribution, _save, is_move
 from .votes import Approved, Outdated, ballot

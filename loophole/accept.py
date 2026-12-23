@@ -23,8 +23,9 @@ from tempfile import TemporaryDirectory
 from targets.taoshi_sn8 import pack as taoshi
 from .cell import ROOT, Cell
 from .check_pack import NOT_CHECKED, check
-from .live import Version, accept, check_targets, story
+from .live import Version, accept, check_targets
 from .packs import fingerprint
+from .story import story
 from .validator import _save
 from .votes import entries
 

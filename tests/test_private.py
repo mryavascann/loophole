@@ -13,8 +13,9 @@ from uuid import uuid4
 
 from loophole.chain import FIELD, MAX_SEALED, Chain, commitment
 from loophole.demo import ANY_FRAME, FIRST_DRAFT, WITH_FIX
-from loophole.live import Cycle, Validator, accept, audit, in_force, naming, story
+from loophole.live import Cycle, Validator, accept, audit, in_force, naming
 from loophole.packs import no_fix, variant
+from loophole.story import story
 from loophole.subtensor_chain import SubtensorChain
 from loophole.validator import read_ledger
 from targets.bitmind_sn34 import pack as bitmind

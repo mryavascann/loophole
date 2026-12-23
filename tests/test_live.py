@@ -17,8 +17,9 @@ from uuid import uuid4
 
 from loophole import live
 from loophole.chain import OWNER, Chain, commitment
-from loophole.live import Cycle, Validator, Version, accept, audit, changes, naming, story
+from loophole.live import Cycle, Validator, Version, accept, audit, changes, naming
 from loophole.packs import fingerprint, no_fix, variant
+from loophole.story import story
 from loophole.subtensor_chain import steps, stored_bytes
 from loophole.validator import Attribution, _save, read_ledger
 from targets.bitmind_sn34 import pack as bitmind

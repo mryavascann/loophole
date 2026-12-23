@@ -27,8 +27,9 @@ except ModuleNotFoundError as error:
 from loophole import testnet
 from loophole.budget import LIFE, TAO
 from loophole.chain import OWNER, Burn, commitment
-from loophole.live import NOTICE, Cycle, Version, accept, naming, opening, story
+from loophole.live import NOTICE, Cycle, Version, accept, naming, opening
 from loophole.packs import fingerprint, variant
+from loophole.story import story
 from loophole.votes import Outdated, ballot
 from targets.bitmind_sn34 import pack as bitmind
 from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup,

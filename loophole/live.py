@@ -13,13 +13,10 @@ from pathlib import Path
 import shutil
 from types import ModuleType
 
-from targets.bitmind_sn34 import pack as bitmind
-from targets.taoshi_sn8 import pack as taoshi
 from .budget import Budget
 from .burns import MESSAGE
 from .chain import SALT_BYTES, Burn
-from .demo import ANY_FRAME, FIRST_DRAFT, WITH_FIX
-from .packs import fingerprint, live_subnet, load, no_fix, privacy, variant
+from .packs import fingerprint, live_subnet, privacy
 from .subtensor_chain import steps
 from .validator import Round, _save, covered_by, knowledge, next_weights, owed, pay, read_ledger
 
@@ -118,19 +115,6 @@ def accept(pack, since=0, refused=None):
 def embargo_of(versions):
     """Cycles that the findings on a target stay with its team. All its packs have the same."""
     return next((privacy(version.pack)[1] for version in versions if version.runs), 0)
-
-
-def story(folder, team_key=None, embargo=0, run=load):
-    """What our own subnet accepts, by target and oldest first: the three versions of the demo and, once the example
-    team has a key, a rule whose findings that team reads first. Built anew on every start. `run` is how packs run."""
-    shutil.rmtree(folder, ignore_errors=True)
-    packs = [variant(bitmind, Path(folder) / name, text, run) for name, text in
-             (("live_first_draft", FIRST_DRAFT), ("live_any_frame", ANY_FRAME), ("live_with_fix", WITH_FIX))]
-    targets = {"bitmind": [accept(pack) for pack in packs]}
-    if team_key:
-        secret = no_fix("taoshi_before_fix") + f"OWNER_KEY = {team_key!r}\nEMBARGO = {embargo!r}\n"
-        targets["taoshi"] = [accept(variant(taoshi, Path(folder) / "live_private", secret, run))]
-    return targets
 
 
 def may_name(chain, subnet, burn):

@@ -15,8 +15,9 @@ from uuid import uuid4
 from loophole.accept import LIST, add, check_list, example, main, refuse
 from loophole.cell import Cell
 from loophole.check_pack import check
-from loophole.live import check_targets, story
+from loophole.live import check_targets
 from loophole.packs import TARGETS, fingerprint, no_fix, variant
+from loophole.story import story
 from loophole.votes import Approved, ballot, entries
 from targets.taoshi_sn8 import pack as taoshi
 

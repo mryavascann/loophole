@@ -13,8 +13,9 @@ import unittest
 
 from loophole.cell import ROOT, Cell, Lost, NoWalls, move
 from loophole.check_pack import check
-from loophole.live import Cycle, story
+from loophole.live import Cycle
 from loophole.packs import find, fingerprint, load, privacy, variant
+from loophole.story import story
 from loophole.validator import attempt, closed_by, knowledge, read_ledger
 from targets.bitmind_sn34 import pack as bitmind
 from tests.test_live import COPY, RULE, SQUARE, Live as Base

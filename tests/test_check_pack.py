@@ -11,9 +11,9 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from loophole.check_pack import check, main
-from loophole.live import story
 from loophole.packs import TARGETS, TEMPLATE, find, variant
 from loophole.selfaudit import HALF, UNFIXED, WITH_FIX as AUDIT_WITH_FIX
+from loophole.story import story
 from targets.bitmind_sn34 import pack as bitmind
 from tests.letters import letters
 
