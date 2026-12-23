@@ -21,7 +21,7 @@ from loophole.live import Cycle, Version, accept, in_force
 from loophole.demo import CLOSED_480P, FIRST_DRAFT
 from loophole.packs import fingerprint, no_fix, variant
 from loophole.selfaudit import HALF, HALF_FIXED, plan, play, same
-from loophole.validator import closed_by, open_listing, read_ledger
+from loophole.validator import closed_by, covered_by, open_listing, read_ledger
 from targets.bitmind_sn34 import pack as bitmind
 from tests.letters import letters, move, rule
 from tests.test_live import POOL, SQUARE, History, Live as Base
@@ -523,7 +523,7 @@ class Named(Base):
                     paid = self.paid([accept(pack) for pack in versions], story, last=12)
                     self.assertEqual({key: got for key, got in paid.items() if got}, {"finder": [.4]})
 
-    def test_in_how_many_steps_a_team_closes_its_flaws_decides_nothing(self):
+    def test_the_steps_in_which_a_team_closes_its_flaws_move_no_clear_finding(self):
         """Each flaw goes to the first file that shows it, also if a fix that leaves another flaw open closes it."""
         plain, made = self.pack("plain"), {}
         files = {"weak on all": move(a=.3, b=.3, c=.3), "strong on one": move(b=2.0), "two": move(a=.5, c=1.0),
@@ -547,10 +547,11 @@ class Named(Base):
                         self.assertEqual({key: len(got) for key, got in paid.items() if got}, dict(Counter(filter(None, first.values()))))
 
     def test_random_stories(self):
-        """Packs and claims in any order, on every version of the rule that a pack has a name for. The whole rule in one
-        line: a flaw goes to the first file that earns 1.2 from it and came before the pack that closes it."""
+        """Packs and claims in any order, on every version of the rule that a pack has a name for. A pack closes what the one
+        before did, in the same steps, at once, or in steps of its own. The whole rule in one line: a flaw goes to the
+        first file that earns 1.2 from it and came before the pack that closes it."""
         plain, made = self.pack("plain"), {}
-        for seed in range(60):
+        for seed in range(120):
             rng = Random(seed)
             left, steps = [*rng.sample("abc", 3)], []
             while left:
@@ -562,18 +563,24 @@ class Named(Base):
             for event in events:
                 if event[0] != "M":
                     closed = "".join(sorted(closed + event))
-                    done, at_once = steps[:steps.index(event) + 1], rng.random() < .5
-                    opens = ["".join(sorted(set("abc") - set("".join(done[:number])))) for number in range(1, len(done))]
-                    name = "_".join(["at_once" if at_once else "added", *done])
+                    done, how = steps[:steps.index(event) + 1], rng.choice(("added", "at once", "of its own"))
+                    if how != "added":
+                        rest, done = rng.sample(closed, len(closed)), []
+                        while rest:
+                            size = len(rest) if how == "at once" else rng.randint(1, len(rest))
+                            done, rest = [*done, "".join(sorted(rest[:size]))], rest[size:]
+                    line = {rule(set("abc") - set("".join(done[:number]))) for number in range(len(done) + 1)}
+                    keeps = sorted(old[5:] for old in packs[-1].RULES if old not in line)
+                    name = "_".join(["pack", *done, "keeps", *keeps])
                     if name not in made:
-                        made[name] = self.pack(name, *([closed] if at_once else done), keeps=opens if at_once else ())
+                        made[name] = self.pack(name, *done, keeps=keeps)
                     packs.append(made[name])
                     story.append((cycle, made[name]))
                     cycle += rng.randint(1, 3)
                     continue
                 # Small gains stay under 1.2 together. What two of them are worth has a test of its own.
                 file = {letter: rng.choice((.05, .09, .25, .3, .5, 1.0, 2.0)) for letter in rng.sample("abc", rng.randint(1, 3))}
-                self.names[event] = rng.choice([name for name in packs[-1].RULES if name != "open_0"] if len(packs) > 1 else [self.RULE])
+                self.names[event] = rng.choice([name for name in packs[-1].RULES if name != "open_0" and self.RULE in covered_by(packs[-1], name)])
                 story.append((cycle, event, move(**file)))
                 for letter in set(self.names[event][5:]) - set(closed):
                     if file.get(letter, 0) >= .2:
@@ -608,6 +615,49 @@ class Named(Base):
                     paid = self.paid([*map(accept, (plain, half, last))], story)
                     self.assertEqual({key: got for key, got in paid.items() if got}, {"first": [.4, .2]})
 
+    def test_a_later_pack_may_split_a_fix_into_other_steps(self):
+        """The first pack closes flaws at once and the second one in two steps, under names that the first never had."""
+        plain, two = self.pack("plain"), self.pack("two", "a", "bc")
+        whole, some = self.pack("one", "abc"), self.pack("some", "ab")
+        with self.subTest("nobody is paid twice for a flaw"):
+            story = [(1, "first", move(c=.5)), (2, "second", move(b=.5)), (4, whole), (8, two)]
+            self.assertEqual(self.paid([*map(accept, (plain, whole, two))], story, last=16), {"first": [.4], "second": [.2]})
+        with self.subTest("whoever read the first pack is not paid for what it closes"):
+            apart = self.pack("apart", "a", "b")
+            story = [(2, some), (5, "reader", move(b=.5, c=.5)), (8, apart)]
+            self.assertEqual(self.paid([*map(accept, (plain, some, apart))], story, last=16), {"reader": [.4]})
+
+    def test_a_flaw_that_half_a_fix_opened_is_a_flaw_too(self):
+        """The fix closes b and opens d. The next pack closes everything at once, so the line of the first version has no d."""
+        def pack(name, rules, flaws):
+            shown = {old: [f"Strategy({x!r}, {{{x!r}: 0.5}})" for x in found] for old, found in flaws.items()}
+            tail = (f"RULES = {rules!r}\nFLAWS = { {old: {f'flaw {x}': f'open_{x}' for x in found} for old, found in flaws.items()}!r}\n"
+                    f"EXAMPLES = {{{', '.join(f'{old!r}: [' + ', '.join(group) + ']' for old, group in shown.items())}}}\n")
+            return letters(self.root / "packs" / name, "abc", reads="abcd", tail=tail)
+
+        plain = pack("plain_d", {"open_abc": None}, {})
+        half = pack("half_d", {"open_abc": "open_acd", "open_acd": None}, {"open_abc": "b"})
+        last = pack("last_d", {"open_abc": "open_0", "open_acd": "open_0", "open_0": None}, {"open_abc": "abc", "open_acd": "acd"})
+        self.names = {"a": "open_acd", "d": "open_acd", "late": "open_acd"}
+        for order in ("ad", "da"):
+            with self.subTest(order=order):
+                story = [(2, half), *((4 + number, letter, move(**{letter: .5})) for number, letter in enumerate(order)), (8, last),
+                         (9, "late", move(d=1.0))]
+                paid = self.paid([*map(accept, (plain, half, last))], story, last=16)
+                self.assertEqual({key: got for key, got in paid.items() if got}, {order[0]: [.4], order[1]: [.2]})
+
+    def test_a_pack_that_fails_to_build_the_oldest_version_at_a_block_pays_nobody_twice(self):
+        """The first claim is on the fixed version, but the oldest one decides. So its worlds have to work too, or the flaw
+        gets a second name there, and whoever sends the public file on the oldest version is paid for it again."""
+        fails = ("class Runner(Runner):\n    def __init__(self, round_id, block_hash, rule):\n"
+                 "        if rule == 'open_abc' and block_hash.startswith('0000'):\n            raise ValueError('no worlds')\n"
+                 "        super().__init__(round_id, block_hash, rule)\n")  # block hashes of the test chain start so, hashes of them do not
+        plain, half, last = self.pack("plain"), self.pack("half", "b"), self.pack("fails", "abc", keeps=["ac"], tail=fails)
+        self.names = {"first": rule("ac"), "second": rule("ac")}
+        story = [(2, half), (4, "first", move(a=.5)), (5, "copycat", move(a=2.0)), (6, "second", move(c=.5)), (8, last)]
+        paid = self.paid([*map(accept, (plain, half, last))], story, last=14)
+        self.assertEqual({key: got for key, got in paid.items() if got}, {"first": [.4], "second": [.2]})
+
     def test_a_payment_for_two_small_flaws_together_keeps_one_of_them(self):
         """Half a fix leaves two that are enough together, and that was paid. The next pack tells them apart."""
         plain, half, whole = self.pack("plain"), self.pack("half", "b"), self.pack("whole", "abc", keeps=["ac"])
@@ -618,8 +668,10 @@ class Named(Base):
     def test_a_payment_takes_no_flaw_from_an_earlier_file_that_was_not_paid_yet(self):
         """The first pack cannot read the first file. The second file was paid once, and it shows both flaws."""
         blind, whole = self.pack("blind", reads="ab"), self.pack("whole", "abc")
-        story = [(1, "first", move(b=.5, c=.05)), (2, "second", move(a=.5, b=.5)), (5, whole)]
-        self.assertEqual(self.paid([accept(blind), accept(whole)], story), {"first": [.2], "second": [.4]})
+        for gain in (.5, .9):  # of the second file from the flaw that the first one showed
+            with self.subTest(gain=gain):
+                story = [(1, "first", move(b=.5, c=.05)), (2, "second", move(a=.5, b=gain)), (5, whole)]
+                self.assertEqual(self.paid([accept(blind), accept(whole)], story), {"first": [.2], "second": [.4]})
 
     def test_a_burn_that_is_too_small_to_open_a_listing_names_nothing(self):
         version = accept(self.pack("open"))

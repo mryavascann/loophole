@@ -15,6 +15,7 @@ from loophole.live import story
 from loophole.packs import TARGETS, TEMPLATE, find, variant
 from loophole.selfaudit import HALF, UNFIXED, WITH_FIX as AUDIT_WITH_FIX
 from targets.bitmind_sn34 import pack as bitmind
+from tests.letters import letters
 
 UNSAFE_STUB = 'sys.modules["bittensor"] = sys; return load_files('
 EXTRA = """ordinary = HONEST
@@ -124,6 +125,15 @@ class CheckPackTests(unittest.TestCase):
             for pack, lines in zip(packs, pool.map(lambda pack: check(Path(pack.__file__).parent), packs)):
                 with self.subTest(pack=Path(pack.__file__).parent.name):
                     self.assertEqual([line for line in lines if line.status == "FAIL"], [])
+
+    def test_a_version_for_one_flaw_leaves_open_what_only_a_later_fix_closes(self):
+        """Else what a file earns from the later flaw is taken off what it earns from the earlier one."""
+        for name, open_rule, words in (("as_fixed", "open_ac", None), ("too_closed", "open_a", "'c' shows a flaw that only a later fix closes")):
+            with self.subTest(name):
+                pack = letters(self.root / name, "abc", "ab", "c", tail=f"FLAWS['open_abc']['flaw a'] = {open_rule!r}\n")
+                line = next(line for line in check(Path(pack.__file__).parent) if line.subject == "flaws")
+                self.assertEqual(line.status, "FAIL" if words else "PASS", line)
+                self.assertIn(words or "flaw a", line.reason)
 
     def test_each_broken_pack_is_refused_for_the_right_reason(self):
         folders = {name: self.broken(name, edits) for name, (edits, _, _) in BROKEN.items()}

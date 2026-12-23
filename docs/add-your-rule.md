@@ -22,7 +22,7 @@ The folder can also live outside the repository: `python -m loophole.check_pack 
 | `candidates()` | Your guesses, and what our free search tries. Optional, and no limit on what miners may send |
 | `SOURCE.md`, `LICENSE` | Repository, commits, what is real, what is simulated |
 
-If one fix closes several flaws, add `FLAWS` so each can be paid once. [BitMind's pack](../targets/bitmind_sn34/pack.py) shows how. Stub logging and network imports with `load_files(..., stubs=...)`. [InfiniteQuant's pack](../targets/infinitequant_sn89/pack.py) runs a whole validator file that way.
+If one fix closes several flaws, add `FLAWS` so each can be paid once: for each flaw, the fixed version with only that flaw put back. [BitMind's pack](../targets/bitmind_sn34/pack.py) shows how. Stub logging and network imports with `load_files(..., stubs=...)`. [InfiniteQuant's pack](../targets/infinitequant_sn89/pack.py) runs a whole validator file that way.
 
 ## Scan every change of your rule, for free
 
