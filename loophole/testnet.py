@@ -27,7 +27,7 @@ from urllib.parse import urlparse
 from .budget import ALPHA, MIN_FEE, TAO, Budget, minimum_fee
 from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
-from .live import CYCLE, Cycle, Validator, audit, changes, in_force, named, naming, on_offer, opening, story
+from .live import CYCLE, Cycle, Validator, audit, changes, has_sent, in_force, named, naming, on_offer, opening, story
 from .localnet_demo import dev_wallet
 from .packs import privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
@@ -336,12 +336,11 @@ def validate(connect, args, since):
 
     Whatever fails after a first row is tried again until somebody stops the command.
     """
-    worked, wait = False, 30
+    worked, wait = has_sent(args.root), 30
     while True:
         try:
             chain = connect()
             validator = Validator(chain, args.targets, since)
-            worked = worked or validator.sent  # in an earlier process. Its row is on chain, so giving up would pay it again
             while True:
                 permitted = chain.permitted
                 show(validator.catch_up(submit=permitted))
@@ -558,7 +557,7 @@ def main(argv=None):
             raise SystemExit(f"the packs in this checkout are not those that {args.record} names. Go back to the commit "
                              "that wrote it. A change of a pack goes next to the old one, as a new pack")
 
-    args.accept = accept
+    args.accept, args.root = accept, root
     accept(record or {})
 
     def connect():

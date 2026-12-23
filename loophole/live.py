@@ -25,6 +25,7 @@ CYCLE, COMMIT, REVEAL = 360, 240, 60  # blocks: 72, 48 and 12 minutes
 DIGEST = 32
 LANDING = 15  # blocks that a row may need from the last final block to its own
 NOTICE = 20   # cycles, one day
+STATE = "state.json"
 CODE = fingerprint(Path(__file__).parent)  # of the code this process runs. Other code may judge an old claim differently
 
 
@@ -123,8 +124,8 @@ def in_force(chain, versions, cycle):
     It is the latest accepted pack that a listing has named. Every listing that names an accepted one follows,
     so nobody can bring an older pack back, and a stranger's listing cannot leave the team's behind.
 
-    The first pack that a listing names counts from the next cycle on. On a private rule every later one waits until
-    all files from before its naming are open, and NOTICE cycles more. Its team may have read them already, and the
+    A pack counts from the cycle after a listing names it. On a private rule only those of the first cycle do. Every
+    later one waits until all files from before its naming are open, and NOTICE cycles more. The team may have read them already, and the
     pack decides what a file means. So everybody gets the time to run `check_pack --ledger` on it and to refuse it.
     """
     burns = [burn for burn in chain.burns if burn.block < cycle.opens]
@@ -136,8 +137,10 @@ def in_force(chain, versions, cycle):
     start = min((block for block in named_at.values() if block is not None), default=None)
     for version, block in named_at.items():
         embargo = privacy(version.pack)[1]
-        wait = embargo + NOTICE if embargo and block != start else 0
-        if block is not None and block < Cycle(cycle.number - wait).opens:
+        if block is None:
+            continue
+        wait = embargo + NOTICE if embargo and Cycle.at(block) != Cycle.at(start) else 0
+        if block < Cycle(cycle.number - wait).opens:
             found = version
     known = {version.digest for version in versions}
     return found, [replace(burn, pack_sha256=found.digest) if found and burn.pack_sha256 in known else burn for burn in burns]
@@ -236,6 +239,12 @@ def check_privacy(pack):
             raise ValueError(f"the OWNER_KEY of {pack.__file__} seals nothing: {error}") from error
 
 
+def has_sent(root):
+    """Did an earlier process of this validator send a row? Then the chain pays that row until the next one."""
+    path = Path(root) / STATE
+    return path.exists() and json.loads(path.read_text(encoding="utf-8")).get("sent", False)
+
+
 class Validator:
     """Judges every finished cycle once and then says who is owed. `targets` are the accepted packs, oldest first."""
 
@@ -253,7 +262,7 @@ class Validator:
                 raise ValueError(f"all packs of {name} need the same embargo")
         self.first = Cycle.at(first).number
         self.accepted = {(name, version.digest, version.since, version.refused) for name in targets for version in targets[name]}
-        self.path = chain.root / "state.json"
+        self.path = chain.root / STATE
         self.start = first
         self.load()
 

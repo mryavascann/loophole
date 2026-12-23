@@ -281,6 +281,27 @@ class Strategy(Strategy):
         self.assertEqual([in_force(watcher.chain, versions, Cycle(number))[0] for number in range(12)],
                          [None] + [versions[1]] * 11)
 
+    def test_only_the_first_naming_starts_the_wait(self):
+        """Otherwise anybody could keep the team's next pack away by naming it again and again."""
+        versions = self.targets["bitmind"][:2]
+        named, counts = Cycle(2), 3 + EMBARGO + NOTICE
+        self.list(100, self.draft)
+        self.list(named.opens + 5, self.any_frame)
+        for number in range(3, 9):
+            self.list(Cycle(number).opens + 5, self.any_frame, lister="stranger")
+        chain = self.validator("watcher").chain
+        chain.burns = self.history.burns
+        self.assertEqual([in_force(chain, versions, Cycle(number))[0] for number in (counts - 1, counts)], versions)
+
+    def test_two_packs_named_in_the_first_cycle_need_no_wait(self):
+        """No file can be sealed before that cycle ends. So nobody can delay the team by naming its draft first."""
+        versions = self.targets["bitmind"][:2]
+        self.list(100, self.draft, lister="stranger")
+        self.list(105, self.any_frame)
+        chain = self.validator("watcher").chain
+        chain.burns = self.history.burns
+        self.assertEqual(in_force(chain, versions, Cycle(1))[0], versions[1])
+
     def test_a_refused_pack_costs_no_miner_a_reward(self):
         """While the pack waited, the listing that names it paid for the one before. That must stay so."""
         private = variant(taoshi, self.root / "packs" / "good", f"\nOWNER_KEY = {PUBLIC.hex()!r}\nEMBARGO = {EMBARGO}\n")

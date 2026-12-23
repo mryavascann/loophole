@@ -113,13 +113,12 @@ class Intents:
 class TestChain(PublicChain):
     """Everything of PublicChain except the connection, the events and the receipts."""
 
-    def __init__(self, node, netuid=None, root=Path("runs"), genesis=TESTNET):
+    def __init__(self, node, netuid=None, root=Path("runs"), genesis=TESTNET, since=None):
         self.sub, self.netuid, self.root, self.genesis = node, netuid, root, genesis
         self.bt, self.floor, self.block, self.unread = Intents(), TAO, 0, None
         self.miners, self.payouts, self.extrinsics, self.burns = {}, [], [], []
         self.advance()
-        if netuid is not None:
-            self.unread = 1  # as main() does with the record
+        self.unread = since or self.unread
 
     def eventful(self, first, last):
         return [burn.block for burn in self.sub.burns if first <= burn.block <= last]
@@ -189,7 +188,7 @@ class Base(unittest.TestCase):
                                team_key=self.root / "team-key.json", accept=lambda record: None,
                                listed={name: (PRIVATE_RULE if name == PRIVATE else RULE, letter * 64)
                                        for name, letter in zip(VERSIONS, "abcd")})
-        chain = TestChain(self.node, netuid, self.root)
+        chain = TestChain(self.node, netuid, self.root, since=netuid and 1)
         return Setup(chain, args, WALLETS)
 
 
@@ -219,8 +218,8 @@ class Refusing(unittest.TestCase):
                     main(["--dev", "--record", str(record), *command])
         self.assertEqual((node.calls, node.published), ([], []))
 
-    def with_packs(self, packs, command, since=0):
-        """Run one command where the record names these packs, and this checkout holds the packs a, b and c."""
+    def with_packs(self, packs, command, since=0, burns=()):
+        """Run one command where the record names these packs, and this checkout holds the packs a, b, c and d."""
         folder = Path(f"test-{uuid4().hex}")
         self.addCleanup(shutil.rmtree, folder)
         folder.mkdir()
@@ -228,10 +227,13 @@ class Refusing(unittest.TestCase):
         record.write_text(json.dumps({"genesis": TESTNET, "netuid": 6, "since": 1, "packs": packs}), encoding="utf-8")
         node = Node()
         node.store["SubnetOwner", 6] = "loophole-owner"
+        node.keys[6] = {0: "validator-1"}
+        node.burns += burns
         with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder)), \
                 patch.object(testnet, "dev_wallet", lambda *_: WALLETS[TEAM]), \
-                patch.object(testnet, "refusal", lambda *_: None), redirect_stdout(io.StringIO()), \
-                patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a"), Version(None, "b"), Version(None, "c", since)]}):
+                patch.object(testnet, "refusal", lambda *_: None), redirect_stdout(io.StringIO()) as self.output, \
+                patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a"), Version(None, "b"), Version(None, "c", since)],
+                                                         "taoshi": [Version(None, "d")]}):
             main(["--dev", "--record", str(record), *command])
         return node
 
@@ -240,6 +242,14 @@ class Refusing(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "not those"):
             self.with_packs(["a", "b", "older c"], ["list", "with_fix"])
         self.assertEqual(self.with_packs(["a", "b"], ["list", "with_fix"]).calls, [("list_rule", "c")])
+
+    def test_a_command_knows_the_burns_from_before_it_started(self):
+        """A listing that is open costs next to nothing to add to. Whoever does not see it pays the full fee again."""
+        first = Burn(500, 0, WALLETS[TEAM].coldkeypub.ss58_address, RULE, "a", 2 * TAO, 10**12, TAO)
+        node = self.with_packs(["a", "b"], ["list", "with_fix"], burns=[first])
+        self.assertEqual([burn.tao for burn in node.burns], [2 * TAO, testnet.RENAME])
+        self.with_packs(["a", "b"], ["plan"], burns=[first])
+        self.assertRegex(self.output.getvalue(), "first_draft.*done")
 
     def test_a_pack_cannot_be_named_before_validators_use_it(self):
         """The listing would pay for nothing until then. The node is at block 1000, so a burn counts from cycle 3."""
@@ -251,13 +261,13 @@ class Refusing(unittest.TestCase):
 class Running(unittest.TestCase):
     """A validator runs for days, and connections do not."""
 
-    def run_validator(self, *results, once=False, sent=False):
+    def run_validator(self, *results, once=False, sent=None):
         """Each result is what one connection gives: an error, or a number of cycles after which it breaks."""
         waits, left = [], list(results)
 
         class Judge:
             def __init__(self, chain, *_):
-                self.cycles, self.next, self.sent = chain.cycles, Cycle(3), sent
+                self.cycles, self.next = chain.cycles, Cycle(3)
 
             def catch_up(self, submit):
                 if not self.cycles:
@@ -275,7 +285,12 @@ class Running(unittest.TestCase):
                 raise left.pop(0)
             return SimpleNamespace(permitted=True, block=1, final=Cycle(3).closes, cycles=left.pop(0))
 
-        args = SimpleNamespace(targets={}, once=once)
+        folder = Path(f"test-{uuid4().hex}")
+        self.addCleanup(shutil.rmtree, folder)
+        folder.mkdir()
+        if sent is not None:
+            (folder / "state.json").write_text(json.dumps({"sent": sent}), encoding="utf-8")
+        args = SimpleNamespace(targets={}, once=once, root=folder)
         with patch.object(testnet, "Validator", Judge), patch.object(testnet.time, "sleep", waits.append), \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             try:
@@ -293,12 +308,15 @@ class Running(unittest.TestCase):
     def test_a_restart_during_an_outage_goes_on_trying(self):
         """Its last row is on chain and pays again at every epoch until this process sends the next one."""
         self.assertEqual(self.run_validator(0, 0, 1, sent=True)[:2], [30, 60])
+        self.assertEqual(self.run_validator(ConnectionError("down"), 0, 1, sent=True)[:2], [30, 60])
 
     def test_a_start_that_never_worked_says_so_at_once(self):
         with self.assertRaises(ValueError):
             self.run_validator(ValueError("wrong wallet"), 1)
         with self.assertRaises(ConnectionError):
             self.run_validator(0, once=True)
+        with self.assertRaises(ConnectionError):
+            self.run_validator(ConnectionError("down"), 1, sent=False)
 
     def test_verify_fails_for_a_wrong_row_in_any_cycle(self):
         chain = SimpleNamespace(burns=[], payouts=[], netuid=6)
@@ -518,7 +536,7 @@ class Reading(Base):
                             ("Owner", "validator-1"): "loophole-owner", ("Owner", "finder-1"): "loophole-miners",
                             ("Owner", "second-key-of-the-owner"): "loophole-owner",
                             ("LastUpdate", 6): [900, 0, 0]}
-        self.chain = TestChain(self.node, 6, self.root)
+        self.chain = TestChain(self.node, 6, self.root, since=1)
 
     def test_the_owner_cannot_win_because_the_chain_would_never_settle_the_debt(self):
         self.chain.refresh()
@@ -578,13 +596,13 @@ class Mining(Base):
 
     def submit(self, block, file=FILE, rule=RULE):
         self.node.block = block
-        chain = TestChain(self.node, 6, self.root)
+        chain = TestChain(self.node, 6, self.root, since=1)
         submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets), WALLETS["finder-1"])
         return chain
 
     def seal(self, cycle, key="finder-1", data=TRIM, late=0, store=5, commit=True, copy=None):
         """What a miner stores for one finding on the private rule."""
-        chain, salt = TestChain(self.node, 6, self.root), key.encode().ljust(32, b".")
+        chain, salt = TestChain(self.node, 6, self.root, since=1), key.encode().ljust(32, b".")
         if commit:
             self.node.published.append((key, cycle.opens + 10, naming(commitment(key, salt, data), PRIVATE_RULE)))
         lock = Lock(copy or owner_copy(new_key(self.secret)[1], salt, data), b"locked", opening(chain, cycle, 20) + late)
@@ -598,7 +616,7 @@ class Mining(Base):
         path.write_text(json.dumps({"secret": self.secret.hex()}), encoding="utf-8")
         output = io.StringIO()
         with redirect_stdout(output):
-            read(TestChain(self.node, 6, self.root), SimpleNamespace(team_key=path, targets=targets or self.targets), 1)
+            read(TestChain(self.node, 6, self.root, since=1), SimpleNamespace(team_key=path, targets=targets or self.targets), 1)
         return output.getvalue()
 
     def check(self, cycle):
@@ -678,7 +696,7 @@ class Mining(Base):
         text = "RULES = {rule + '_v2': fix and fix + '_v2' for rule, fix in RULES.items()}\n"
         renamed = accept(variant(self.private.pack, self.root / "packs" / "renamed", text))
         self.targets["taoshi"].append(renamed)
-        self.name(renamed.digest, PRIVATE_RULE, 600)
+        self.name(renamed.digest, PRIVATE_RULE, Cycle(2).opens + 5)
         with patch("loophole.testnet.seal", lambda key, salt, data, round: Lock(owner_copy(key, salt, data), b"locked", round)):
             self.submit(Cycle(3).opens + 5, Path("strategies/fee_trim.json"), PRIVATE_RULE)
         self.assertEqual(len(self.node.published), 2)
