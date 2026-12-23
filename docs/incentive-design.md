@@ -161,7 +161,7 @@ Median G over 200 blocks. The last two plans are what our example miners find:
 | Send junk in another miner's name | A reveal that does not match is refused | protocol tests |
 | Stall the validator with an absurd file | Size and value limits, and an error rejects one file, not the round | protocol tests |
 | Put code into a pack that steals a validator's key | The pack runs [apart from it](#a-pack-runs-apart), and a person reads it before it counts | [isolation tests](../tests/test_cell.py) |
-| Get a pack accepted that favours its author | More than half of the stake has to [approve it](add-your-rule.md#how-validators-accept-it), and with that much stake nobody needs a pack to set the weights | [vote tests](../tests/test_votes.py) |
+| Get a pack accepted that favours its author | More than half of the stake has to [approve it](add-your-rule.md#how-validators-accept-it), and with that much stake nobody needs a pack to set the weights. Such a vote [outlasts the stake](add-your-rule.md#how-validators-accept-it), and there is a way out | [vote tests](../tests/test_votes.py) |
 | Make a pack that builds no worlds at some block, or hangs there | Everybody goes on to the hash of that hash. A pack that hangs or runs out of memory there stops the validator before it saves anything, and they [vote it out](add-your-rule.md#how-validators-accept-it) from that cycle on | [live tests](../tests/test_live.py) |
 
 ## A pack runs apart

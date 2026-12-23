@@ -1,5 +1,6 @@
 """Which packs count is what more than half of the validators' stake says on chain. The file only says what a hash means."""
 
+import json
 from pathlib import Path
 from random import Random
 import unittest
@@ -11,7 +12,7 @@ from loophole.chain import FIELD
 from loophole.live import Cycle, Validator, audit
 from loophole.packs import fingerprint, no_fix, variant
 from loophole.validator import read_ledger
-from loophole.votes import SHOWN, Approved, Outdated, ballot, entries, heads, majority, shown
+from loophole.votes import PREFIX, SHOWN, Approved, Outdated, ballot, entries, heads, majority, shown
 from targets.taoshi_sn8 import pack as taoshi
 from tests.letters import letters, move
 from tests.test_live import FEE, POOL, History, Live as Base, Stored
@@ -203,6 +204,80 @@ class Deciding(Base):
         self.assertEqual((validator.next.number, self.paid(validator)), (5, {"ann"}))
         self.assertEqual(self.history.rows[-1][0], self.history.head)
 
+    def test_a_hash_that_stands_for_nothing_stops_us_only_until_we_say_so(self):
+        """Half of the stake in one block is enough to approve 32 bytes that no list explains, and that is never taken back."""
+        self.history.store("a", Cycle(3).opens - 1, PREFIX + b"x" * 32)
+        self.history.store("b", Cycle(3).opens - 1, PREFIX + b"x" * 32)
+        self.vote(Cycle(3).opens, "a", "b", rows=[])
+        with self.assertRaises(Outdated):
+            self.run_until(self.validator("v"), Cycle(5))
+        with patch("loophole.votes.VOID", frozenset({(b"x" * 32).hex()})):
+            validator = self.validator("v")
+            self.run_until(validator, Cycle(5))
+        self.assertEqual(validator.next.number, 6)
+
+    def test_who_runs_on_and_who_restarts_say_the_same_after_a_refusal_for_past_cycles(self):
+        add(self.path, self.folder(self.first), "customer")
+        self.vote(Cycle(2).opens - 1, "a", "b")
+        self.list(100, self.first, rule=RULE)
+        self.history.play("ann", Cycle(4), TRIM, rule=RULE)
+        steady = self.validator("steady")
+        self.run_until(steady, Cycle(6))
+        refuse(self.path, self.folder(self.first), since=4)
+        self.vote(Cycle(7).opens - 1, "a", "b")
+        steady.source = self.validator("reader").source  # it had the new list before the vote
+        self.history.head = Cycle(7).opens + 20
+        steady.chain.advance()
+        steady.update()  # as `validate` does while it waits
+        steady.catch_up()
+        self.validator("restarted").catch_up()
+        self.assertEqual(self.history.rows[-1][1], self.history.rows[-2][1])
+        self.assertNotIn("ann", self.history.rows[-1][1])
+
+    def test_a_count_is_saved_after_every_cycle(self):
+        chain, asked = Stored(self.history, self.root / "v"), []
+        self.history.head = Cycle(9).opens + 5
+
+        def ballots(block):
+            asked.append(block)
+            if len(asked) == 5:
+                raise ConnectionError("lost")
+            return []
+        chain.ballots = ballots
+        with self.assertRaises(ConnectionError):
+            Approved(self.path, 1, Cell)(chain)
+        Approved(self.path, 1, Cell)(chain)
+        self.assertEqual(asked, [Cycle(number).opens - 1 for number in (1, 2, 3, 4, 5, 5, 6, 7, 8, 9)])
+
+    def test_a_count_of_other_code_is_not_trusted(self):
+        chain = Stored(self.history, self.root / "v")
+        self.history.head = Cycle(4).opens + 5
+        Approved(self.path, 1, Cell)(chain)
+        saved = entries(chain.root / "votes.json")
+        saved["cycles"], saved["code"] = {"f" * 64: 2}, "older"
+        (chain.root / "votes.json").write_text(json.dumps(saved), encoding="utf-8")
+        self.assertEqual(Approved(self.path, 1, Cell)(chain, 4), {})
+
+    def test_a_row_counts_with_the_first_later_one_that_does(self):
+        """A vote has room for 15 hashes, so in a long list the old rows are only named by what follows them."""
+        rows = [row | {"pack": f"packs/{number}"} for number, row in enumerate(ROWS[:20])]
+        with patch("loophole.votes.entries", lambda _: rows), patch("loophole.votes.fingerprint", lambda folder: f"{int(folder.name):064x}"):
+            approved = Approved(self.path, 1, Cell)
+        self.vote(Cycle(3).opens - 1, "a", "b", rows=rows)
+        self.history.head = Cycle(4).opens + 5
+        found = approved.approved(Stored(self.history, self.root / "v"))
+        self.assertEqual([cycle for _, cycle in found], [3] * 20)
+
+    def test_the_earliest_of_two_refusals_holds(self):
+        add(self.path, self.folder(self.first), "customer")
+        for since in (6, 4, None):
+            refuse(self.path, self.folder(self.first), since)
+        self.vote(Cycle(2).opens - 1, "a", "b", rows=entries(self.path)[:1])
+        self.vote(Cycle(8).opens - 1, "a", "b")
+        validator = self.validator("v")
+        self.run_until(validator, Cycle(8))
+        self.assertEqual(self.since(validator), [(2, 4)])
+
     def test_a_minority_cannot_stop_anybody(self):
         self.vote(Cycle(3).opens - 1, "a", rows=ROWS[:3])
         validator = self.validator("v")
@@ -249,6 +324,18 @@ class Deciding(Base):
         checked = self.validator("checker")
         verdicts = {cycle.number: rows for cycle, _, rows in audit(checked.chain, checked.source, 1)}
         self.assertEqual({verdicts[number]["v"] for number in (3, 4, 5)}, {"same"})
+
+    def test_a_vote_that_passes_while_somebody_checks_does_not_start_that_again(self):
+        checked, seen = self.validator("checker"), []
+        self.history.head = Cycle(3).opens + 5
+        add(self.path, self.folder(self.first), "customer")
+        source = self.validator("reader").source
+        for cycle, _, _ in audit(checked.chain, lambda *asked: source(*asked), 1):
+            seen.append(cycle.number)
+            if cycle.number == 2:
+                self.vote(Cycle(4).opens - 1, "a", "b")
+                self.history.head = Cycle(6).closes + 5
+        self.assertEqual(seen, [0, 1, 2, 3, 4, 5, 6])
 
 
 del Base

@@ -29,11 +29,27 @@ from .validator import _save
 from .votes import entries
 
 LIST = ROOT / "accepted.json"
+NAME = re.compile("[A-Za-z0-9_-]{1,64}")
 
 
 def example(folder):
     """The targets of our example team, with every rule name that they use."""
     return story(folder) | {"taoshi": [accept(taoshi)]}  # `story` makes a version of this one for the key of that team
+
+
+def check_rows(rows):
+    """A row never changes once it is approved, so a wrong type in it would stop every validator for good."""
+    known = set()
+    for number, row in enumerate(rows, 1):
+        match row:
+            case {"target": str(target), "pack": str(pack), "sha256": str(digest), **rest} if not rest and NAME.fullmatch(target):
+                if ".." not in Path(pack).parts and not Path(pack).is_absolute():
+                    known.add(digest)
+                    continue
+            case {"refuse": str(digest), "since": None | int() as since, **rest} if not rest and digest in known:
+                if since is None or since >= 0 and since is not True and since is not False:
+                    continue
+        raise ValueError(f"row {number} neither accepts a pack nor refuses one that is in the list: {row}")
 
 
 def check_list(path, rows, run=Cell):
@@ -42,6 +58,7 @@ def check_list(path, rows, run=Cell):
     Every pack here is taken as one that counts at once and is refused as late as the list says. A pack that was refused in
     an earlier row is out by the time a later one counts, because rows are approved in their order.
     """
+    check_rows(rows)
     targets = {}
     for number, row in enumerate(rows):
         if "refuse" in row:
@@ -61,7 +78,7 @@ def check_list(path, rows, run=Cell):
 
 def add(path, folder, target, run=Cell):
     """A new row at the end of the list, or the reason why not."""
-    if not re.fullmatch("[A-Za-z0-9_-]{1,64}", target):
+    if not NAME.fullmatch(target):
         raise ValueError(f"{target!r} is no name for a target: up to 64 letters, digits, - and _")
     folder, known = Path(folder).resolve(), entries(path)
     if any(row.get("sha256") == fingerprint(folder) for row in known):

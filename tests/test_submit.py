@@ -73,7 +73,7 @@ class Agreeing(unittest.TestCase):
                 path.write_bytes(data)
                 with patch.object(TestChain, "publish", publish):
                     testnet.submit(TestChain(node, 6, folder, since=1),
-                                   SimpleNamespace(file=path, rule=name, targets={"letters": versions}, anyway=anyway), miner)
+                                   SimpleNamespace(file=path, rule=name, approved=lambda *_: {"letters": versions}, anyway=anyway), miner)
 
             for file in files[:-1]:
                 try:

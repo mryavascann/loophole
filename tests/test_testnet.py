@@ -3,7 +3,7 @@
 from argparse import ArgumentTypeError
 from contextlib import redirect_stderr, redirect_stdout
 from importlib.util import module_from_spec, spec_from_file_location
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import io
 import json
 from pathlib import Path
@@ -29,7 +29,7 @@ from loophole.budget import LIFE, TAO
 from loophole.chain import OWNER, Burn, commitment
 from loophole.live import NOTICE, Cycle, Version, accept, naming, opening, story
 from loophole.packs import fingerprint, variant
-from loophole.votes import ballot
+from loophole.votes import Outdated, ballot
 from targets.bitmind_sn34 import pack as bitmind
 from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup,
                               main, plan, read, refusal, signer, submit, up)
@@ -226,13 +226,13 @@ class Refusing(unittest.TestCase):
         with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder, MAINNET)), \
                 patch.object(testnet, "dev_wallet", lambda *_: WALLETS["finder-1"]), \
                 patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a")] * 3}):
-            for command in (["up"], ["list", "with_fix"], ["submit", "strategies/honest.json", "--as", "finder-1", "--rule", RULE],
+            for command in (["up"], ["list", "with_fix"], ["vote", "--as", "validator-1"], ["submit", "strategies/honest.json", "--as", "finder-1", "--rule", RULE],
                             ["validate", "--as", "validator-1", "--once"], ["list", "private"]):
                 with self.subTest(command=command[0]), self.assertRaisesRegex(SystemExit, "mainnet"):
                     main(["--dev", "--record", str(record), *command])
         self.assertEqual((node.calls, node.published), ([], []))
 
-    def with_packs(self, packs, command, since=0, burns=()):
+    def with_packs(self, packs, command, since=0, burns=(), refused=None):
         """Run one command where the record names these packs, and this checkout holds the packs a, b, c and d."""
         folder = Path(f"test-{uuid4().hex}")
         self.addCleanup(shutil.rmtree, folder)
@@ -246,7 +246,7 @@ class Refusing(unittest.TestCase):
         with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder)), \
                 patch.object(testnet, "dev_wallet", lambda *_: WALLETS[TEAM]), \
                 patch.object(testnet, "refusal", lambda *_: None), redirect_stdout(io.StringIO()) as self.output, \
-                patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a"), Version(None, "b"), Version(None, "c", since)],
+                patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a"), Version(None, "b"), Version(None, "c", since, refused)],
                                                          "taoshi": [Version(None, "d")]}):
             main(["--dev", "--record", str(record), *command])
         return node
@@ -270,6 +270,19 @@ class Refusing(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "from cycle 4"):
             self.with_packs(["a"], ["list", "with_fix"], since=4)
         self.assertEqual(len(self.with_packs(["a"], ["list", "with_fix"], since=3).calls), 1)
+
+    def test_nobody_pays_for_a_pack_that_validators_have_refused(self):
+        first = Burn(500, 0, WALLETS[TEAM].coldkeypub.ss58_address, RULE, "a", 2 * TAO, 10**12, TAO)
+        with self.assertRaisesRegex(SystemExit, "refused"):
+            self.with_packs(["a"], ["list", "with_fix"], burns=[first], refused=2)
+
+    def test_whoever_lacks_an_approved_row_is_told_so_in_one_line(self):
+        def missing(*_):
+            raise Outdated("get the latest commit")
+        with patch.object(testnet.Approved, "count", missing):
+            for command in (["verify"], ["read"], ["list", "with_fix"], ["submit", "strategies/honest.json", "--as", "finder-1", "--rule", RULE]):
+                with self.subTest(command[0]), self.assertRaisesRegex(SystemExit, "latest commit"):
+                    self.with_packs(["a"], command)
 
     def test_an_open_listing_names_the_hash_of_a_fix_before_anybody_sees_the_pack(self):
         first = Burn(500, 0, WALLETS[TEAM].coldkeypub.ss58_address, RULE, "a", 2 * TAO, 10**12, TAO)
@@ -351,6 +364,10 @@ class Voting(Base):
         for words in ("1. accept packs/1 for customer  (counts already)", f"2. refuse {'1' * 64}\n", "more than half of the stake"):
             self.assertIn(words, said)
         self.assertNotIn("no permit", said)
+        self.node.store |= {("SubnetOwnerHotkey", 6): "validator-1", ("ValidatorPermit", 6): [False] * 3}
+        self.vote(rows=self.ROWS[:1])  # the rows of an owner without a permit count, but its vote does not
+        self.assertIn("no permit", self.output.getvalue())
+        self.node.published.pop()
         self.vote()
         self.assertEqual(len(self.node.published), 1)
         (_, _, data), = self.vote(first=1)
@@ -383,6 +400,9 @@ class Running(unittest.TestCase):
             def __init__(self, chain, *_):
                 self.cycles, self.next = chain.cycles, Cycle(3)
 
+            def update(self):
+                pass
+
             def catch_up(self, submit):
                 if not self.cycles:
                     raise ConnectionError("lost")
@@ -412,6 +432,41 @@ class Running(unittest.TestCase):
             except KeyboardInterrupt:
                 pass
         return waits
+
+    def test_a_new_vote_is_looked_for_while_a_cycle_is_open(self):
+        """Not only at its end: a refusal for past cycles changes what is owed now, and some nodes forget 256 blocks fast."""
+        done, final = [], [Cycle(3).opens + 5]
+
+        class Judge:
+            next = Cycle(3)
+
+            def __init__(self, *_):
+                pass
+
+            def catch_up(self, submit):
+                if done:
+                    raise KeyboardInterrupt
+                return []
+
+            def update(self):
+                done.append("update")
+
+            def save(self):
+                done.append("save")
+
+        class Waiting:
+            permitted, block = True, 1
+            final = property(lambda _: final[0])
+
+            def advance(self, block):
+                done.append(block)
+                final[0] = block
+
+        with patch.object(testnet, "Validator", Judge), patch.object(testnet, "has_sent", lambda _: False), \
+                redirect_stdout(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+            testnet.validate(Waiting, SimpleNamespace(approved={}, once=False, root=None), 1)
+        opens = Cycle(3).opens
+        self.assertEqual(done, [opens + 105, "update", "save", opens + 205, "update", "save", Cycle(3).closes, "update", "save"])
 
     def test_a_long_outage_is_waited_out(self):
         waits = self.run_validator(1, *[ConnectionError("down")] * 40, 1)
@@ -723,8 +778,20 @@ class Mining(Base):
         self.node.block = block
         (self.root / "submit").mkdir(exist_ok=True)
         chain = TestChain(self.node, 6, self.root / "submit", since=1)
-        submit(chain, SimpleNamespace(file=file, rule=rule, targets=self.targets, anyway=False), WALLETS[key])
+        submit(chain, SimpleNamespace(file=file, rule=rule, approved=lambda _, number: self.targets_in(number), anyway=False), WALLETS[key])
         return chain
+
+    def targets_in(self, number):
+        """What validators have approved by then."""
+        return self.targets
+
+    def test_votes_that_pass_while_this_command_waits_count(self):
+        """It starts at the end of cycle 3, and from cycle 4 on nobody judges with this pack any more."""
+        refused = {name: [replace(version, refused=4) for version in versions] for name, versions in self.targets.items()}
+        self.targets_in = lambda number: self.targets if number < 4 else refused
+        with self.assertRaisesRegex(SystemExit, "no listing pays|accept no rule"):
+            self.submit(Cycle(3).seed + 7)
+        self.assertEqual(self.node.published, [])
 
     def test_the_rehearsal_on_a_node_sends_what_this_command_lets_through(self):
         spec = spec_from_file_location("rehearse_testnet", "scripts/localnet/rehearse_testnet.py")

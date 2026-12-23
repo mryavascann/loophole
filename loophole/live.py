@@ -92,7 +92,7 @@ def changes(counter, low, high):
 
 @dataclass(frozen=True)
 class Version:
-    """A pack that validators accepted. It counts from cycle `since`, so everybody can update before that.
+    """A pack that validators accepted. It counts from cycle `since`.
 
     One that turns out wrong stays in the list, `refused` from some cycle on. From then on it never judges, and a listing
     that names it keeps paying for the pack before it. What it judged earlier stands, because the chain has paid for it.
@@ -552,4 +552,5 @@ def audit(chain, targets, first):
     while validator.next.closes <= chain.final:
         validator.update()
         cycle, reports = validator.next, validator.judge()
+        validator.save()  # or a pack that is approved meanwhile would start this from the first cycle again
         yield cycle, reports, compare(chain, cycle)

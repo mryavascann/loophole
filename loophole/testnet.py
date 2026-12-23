@@ -139,14 +139,17 @@ class PublicChain(SubtensorChain):
         return {key for key, uid in uids.items() if key != OWNER
                 and (uid == uids[OWNER] or uid < len(permits) and permits[uid])}
 
-    def ballots(self, block):
-        """(stake, what it stores) for every validator, with the stake and the permits that the last epoch before this
-        block left. Yuma weighs their rows with the same numbers, and the chain clears both when a UID changes hands."""
+    def electorate(self, block):
+        """{hotkey: stake} of every validator with a permit, as the last epoch before this block left both. Yuma weighs their rows with the same numbers, and the chain clears both when a UID changes hands."""
         stakes, permits = (self.query(item, self.netuid, block=block) or [] for item in ("StakeWeight", "ValidatorPermit"))
-        counting = {key: stakes[uid] for key, uid in self.keys(block).items()
-                    if uid < min(len(stakes), len(permits)) and permits[uid]}
-        stored = {key: self.read_commitment(key, block) for key in counting}
-        return [(stake, bytes.fromhex(stored[key][1]) if stored[key] else None) for key, stake in counting.items()]
+        return {key: stakes[uid] for key, uid in self.keys(block).items()
+                if uid < min(len(stakes), len(permits)) and permits[uid]}
+
+    def ballots(self, block):
+        """(stake, what it stores) for each of them, voting or not."""
+        stakes = self.electorate(block)
+        stored = {key: self.read_commitment(key, block) for key in stakes}
+        return [(stake, bytes.fromhex(stored[key][1]) if stored[key] else None) for key, stake in stakes.items()]
 
     @property
     def permitted(self):
@@ -370,6 +373,7 @@ def validate(connect, args, since):
                 while (final := chain.final) < validator.next.closes:
                     # Often enough for a node that forgets old blocks, if no rule is private.
                     chain.advance(min(final + 100, validator.next.closes))
+                    validator.update()  # reads the votes, too. A refusal for past cycles changes what is owed at once
                     validator.save()
         except Exception:
             if args.once or not worked:
@@ -398,17 +402,23 @@ def vote(chain, args, wallet):
         return print("this hotkey has approved exactly these rows before")
     chain.publish(key, ballot(rows))
     print("approved. A row counts from the first cycle before which validators with more than half of the stake say the same"
-          + ("" if key in chain.voters(None) else ". This hotkey has no permit yet, so until then its vote decides nothing"))
+          + ("" if key in chain.electorate(None) else ". This hotkey has no permit yet, so until then its vote decides nothing"))
+
+
+def target_of(chain, args, number):
+    """(name, versions) of the target that has this rule, as validators have it in cycle `number`."""
+    targets = args.approved(chain, number)
+    rules = {rule: name for name, versions in targets.items() for version in versions if version.runs for rule in version.pack.RULES}
+    if args.rule not in rules:
+        raise SystemExit(f"validators accept no rule {args.rule!r}. There are {', '.join(rules)}")
+    return rules[args.rule], targets[rules[args.rule]]
 
 
 def submit(chain, args, wallet):
     """Both halves of a miner's round. The salt is on disk before the digest is on chain, and nothing is stored
     twice, so whoever stops this only has to start it again."""
     key, data = wallet.hotkey.ss58_address, args.file.read_bytes()
-    rules = {rule: name for name, versions in args.targets.items() for version in versions if version.runs for rule in version.pack.RULES}
-    if args.rule not in rules:
-        raise SystemExit(f"validators accept no rule {args.rule!r}. There are {', '.join(rules)}")
-    versions = args.targets[rules[args.rule]]
+    name, versions = target_of(chain, args, Cycle.at(chain.final).number)
     embargo = embargo_of(versions)
     most = MAX_SEALED if embargo else MAX_OPEN
     if len(data) > most:
@@ -421,7 +431,9 @@ def submit(chain, args, wallet):
     if chain.sub.block > cycle.seed - 10 and not (chain.root / f"{key}-{cycle.number}.json").exists():
         cycle = Cycle(cycle.number + 1)
     chain.sub.wait_for_block(cycle.opens)
+    chain.wait_final(cycle.opens - 1)  # the last votes about the packs of this cycle
     chain.advance(cycle.opens)
+    name, versions = target_of(chain, args, cycle.number)
     # Known from the first block of the cycle on. Without this a team could stop paying and still read what comes in.
     version, burns, _ = in_force(chain, versions, cycle)
     if version is None or args.rule not in on_offer(version, burns, cycle.seed, chain.floor)[1]:
@@ -437,7 +449,7 @@ def submit(chain, args, wallet):
         chain.advance()
         order = in_force(chain, versions, cycle)[2]
         judged = max(cycle.number, order.judged_from(cycle.seed))
-        if why := doubt(chain, rules[args.rule], versions, order, judged, key, data, args):
+        if why := doubt(chain, name, versions, order, judged, key, data, args):
             if not args.anyway:
                 raise SystemExit(f"{why}, and everybody could read it. Nothing was sent. This is as much as one can tell before the "
                                  "worlds are drawn. --anyway sends it all the same")
@@ -608,6 +620,8 @@ def list_rule(chain, args, wallet):
         known = "have not approved this pack" if since is None else f"use this pack from cycle {since} on"
         raise SystemExit(f"validators {known}, and a burn made now counts from cycle {counts}. A listing that opens with it "
                          "would pay for nothing until then")
+    if digest in args.refused:
+        raise SystemExit("validators have refused this pack, so a burn that names it would pay for the pack before it")
     entry = chain.list_rule(wallet, rule, digest, round(args.tao * TAO) if args.tao else fee)
     print(f"{'added to the open listing' if is_open else 'opened a listing'}, pack {digest}")
     if early:
@@ -728,23 +742,21 @@ def main(argv=None):
         print(f"every pack runs in a process of its own, held there by: {', '.join(dict.fromkeys(args.walls))}", flush=True)
         return validate(connect, args, since)
     chain = connect()
-    if args.command == "verify":
-        return verify(chain, args, since)
-    if args.command == "vote":
-        return vote(chain, args, wallet(*args.signer))
-    if args.command in ("read", "submit", "list"):
-        try:
+    try:
+        if args.command == "verify":
+            return verify(chain, args, since)
+        if args.command == "vote":
+            return vote(chain, args, wallet(*args.signer))
+        if args.command == "submit":
+            return submit(chain, args, wallet(*args.signer))
+        if args.command in ("read", "list"):
             args.targets = args.approved(chain, Cycle.at(chain.final).number)
-        except Outdated as error:
-            raise SystemExit(str(error)) from None
-        args.since = {version.digest: version.since for versions in args.targets.values() for version in versions
-                      if version.refused is None}
-    if args.command == "read":
-        return read(chain, args, since)
-    if args.command == "submit":
-        return submit(chain, args, wallet(*args.signer))
-    if args.command == "list":
-        return list_rule(chain, args, wallet(TEAM))
+            versions = [version for each in args.targets.values() for version in each]
+            args.since = {version.digest: version.since for version in versions if version.refused is None}
+            args.refused = {version.digest for version in versions} - args.since.keys()
+            return read(chain, args, since) if args.command == "read" else list_rule(chain, args, wallet(TEAM))
+    except Outdated as error:
+        raise SystemExit(str(error)) from None
     setup = Setup(chain, args, {**{key: wallet(coldkey, key) for key, coldkey in HOTKEYS.items()}, TEAM: wallet(TEAM)})
     if args.command == "up":
         return up(chain, setup)

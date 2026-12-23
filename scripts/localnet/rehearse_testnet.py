@@ -119,7 +119,7 @@ def main():
     interrupt(("up", *PRICE), at="now      register finder-1")
     run("up", *PRICE)
     run("up", *PRICE)                                     # nothing left to do
-    fund(bank, alice, dev_wallet(f"//Loophole//{TEAM}", "//nobody"), 50)  # for one more listing. `up` counts what is there
+    fund(bank, alice, dev_wallet(f"//Loophole//{TEAM}", "//nobody"), 200)  # for one more listing. `up` counts what is there
     netuid, since = (json.loads(RECORD.read_text())[key] for key in ("netuid", "since"))
 
     def cycle():

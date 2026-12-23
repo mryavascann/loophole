@@ -57,6 +57,19 @@ class Accept(unittest.TestCase):
                 if "pack" in row:
                     self.assertEqual([line for line in check(LIST.parent / row["pack"]) if line.status == "FAIL"], [])
 
+    def test_a_row_that_was_written_by_hand_has_to_be_one_that_everybody_can_read(self):
+        """Once approved it can never be changed, so a wrong type in it would stop every validator for good."""
+        add(self.path, self.pack("trading_1"), "trading")
+        good, = entries(self.path)
+        digest = good["sha256"]
+        check_list(self.path, [good, {"refuse": digest, "since": 4}, {"refuse": digest, "since": None}])
+        for wrong in (good | {"target": "my.rule"}, good | {"target": 3}, good | {"note": "hi"}, good | {"pack": "../packs/trading_1"},
+                      {"target": "x", "pack": "packs/trading_1"}, {"refuse": digest}, {"refuse": digest, "since": "4"},
+                      {"refuse": digest, "since": True}, {"refuse": digest, "since": -1}, {"refuse": digest, "since": 4.0},
+                      {"refuse": "f" * 64, "since": 4}, "refuse", None):
+            with self.subTest(wrong), self.assertRaisesRegex(ValueError, "row 2"):
+                check_list(self.path, [good, wrong])
+
     def test_accept_then_read(self):
         folder = self.pack("trading_1")
         self.assertEqual(add(self.path, folder, "trading"), {"target": "trading", "pack": "packs/trading_1", "sha256": fingerprint(folder)})

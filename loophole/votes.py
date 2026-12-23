@@ -21,6 +21,9 @@ from .validator import _save
 
 PREFIX, SIZE = b"loophole:packs:", 32
 SHOWN = (FIELD - len(PREFIX)) // SIZE  # 15 rows. Whoever is further behind than that approves nothing new
+# Hashes that were approved and that we go on without, as hex. Half of the stake in one block is enough to approve 32 bytes
+# that no list explains, and what is approved stays. The way out is a commit that names them here: whoever runs it goes on.
+VOID = frozenset()
 
 
 class Outdated(Exception):
@@ -86,8 +89,8 @@ class Approved:
             for head in majority(chain.ballots(Cycle(number).opens - 1)):
                 state["cycles"].setdefault(head.hex(), number)
             state["next"] = number + 1
-        _save(saved, state)
-        return state["cycles"]
+            _save(saved, state)
+        return {head: cycle for head, cycle in state["cycles"].items() if head not in VOID}
 
     def approved(self, chain, judging=0):
         """[(row, the first cycle in which it counts)] for the rows that do. No cycle can be judged if a row is missing."""
