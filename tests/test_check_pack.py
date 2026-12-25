@@ -136,6 +136,46 @@ class CheckPackTests(unittest.TestCase):
                 self.assertEqual(line.status, "FAIL" if words else "PASS", line)
                 self.assertIn(words or "flaw a", line.reason)
 
+    def test_a_version_for_one_flaw_leaves_open_what_no_fix_knows(self):
+        """Nothing closes d, and the example for c earns a little from it too. A version that leaves d out pays that example less than
+        the fixed one does, though it has a flaw more. So whoever uses a, c and d in one file can lose a."""
+        for name, open_rule, words in (("whole", "open_acd", None), ("without_d", "open_ac", "scores 1.50 in open_ac")):
+            with self.subTest(name):
+                pack = letters(self.root / name, "abcd", "ab", "c", tail=f"FLAWS['open_abcd']['flaw a'] = {open_rule!r}\n"
+                                                                         "EXAMPLES['open_cd'] = [Strategy('c', {'c': 0.5, 'd': 0.15})]\n")
+                line = next(line for line in check(Path(pack.__file__).parent) if line.subject == "flaws")
+                self.assertEqual(line.status, "FAIL" if words else "PASS", line)
+                self.assertIn(words or "flaw a", line.reason)
+
+    def test_pay_that_moves_from_block_to_block_is_compared_within_a_block(self):
+        """BitMind's square video earns 2.70, 2.85 and 2.71 on the three blocks of this check. And the ordinary miner may earn a
+        little more once a flaw is put back, so the same file earns a little less there."""
+        for name, share, words in (("moves", 0.97, None), ("moves_less", 0.8, "in open_ac")):
+            with self.subTest(name):
+                pack = letters(self.root / name, "abc", "ab", "c", tail=f"""
+class Runner(Runner):
+    def __init__(self, round_id, block_hash, rule):
+        super().__init__(round_id, block_hash, rule)
+        self.pay = (1 + int(str(self.seeds[0])[:2], 16) / 100) * ({share} if rule == "open_ac" else 1)
+
+    def evaluate(self, strategy):
+        return Result([1 + self.pay * (gain - 1) for gain in super().evaluate(strategy).gains])
+""")
+                line = next(line for line in check(Path(pack.__file__).parent) if line.subject == "flaws")
+                self.assertEqual(line.status, "FAIL" if words else "PASS", line)
+                self.assertIn(words or "flaw a", line.reason)
+
+    def test_a_later_fix_may_open_a_flaw_too(self):
+        """The second fix opens d and the third closes it. A version for a flaw of the first rule cannot have d either."""
+        pack = letters(self.root / "opens_later", "abc", reads="abcd", tail="""
+RULES = {"open_abc": "open_c", "open_c": "open_d", "open_d": "open_0", "open_0": None}
+FLAWS = {"open_abc": {"flaw a": "open_ac", "flaw b": "open_bc"}}
+EXAMPLES = {"open_abc": [Strategy("a", {"a": 0.5}), Strategy("b", {"b": 0.5})], "open_c": [Strategy("c", {"c": 0.5})],
+            "open_d": [Strategy("d", {"d": 0.5})]}
+""")
+        line = next(line for line in check(Path(pack.__file__).parent) if line.subject == "flaws")
+        self.assertEqual(line.status, "PASS", line)
+
     def test_a_fix_may_open_a_flaw_that_the_next_one_closes(self):
         """Without FLAWS the version for the first flaw is the team's old rule, where the new one cannot be open."""
         pack = letters(self.root / "opens", "ab", reads="abcd", tail="""RULES, FLAWS = {"open_abc": "open_acd", "open_acd": "open_ac", "open_ac": None}, {}

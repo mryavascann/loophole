@@ -26,7 +26,7 @@ The demo plays that rule as a new customer would. **G** is reward per dollar, co
 | --- | --- | ---: | --- |
 | Self-check | The team runs our free search on the three sizes its rule names, and closes what it finds | **2.0** | nothing to pay |
 | | The same search on the corrected rule | 1.15 | looks clean |
-| Search | A miner also tries square and tall frames, and picks 640x640 | **2.9** | not yet |
+| Search | On the corrected rule, a miner also tries square and tall frames, and picks 640x640 | **2.9** | not yet |
 | Round 1 | The team's pack, its rule wrapped for validators, cannot read a 640x640 file | | the claim keeps its place in line |
 | Round 2 | The team burns 1 TAO more to name a pack that reads any frame | **2.9** | 1,561 alpha to the miner, half of what is on offer |
 | | A copycat commits a tweaked version | 2.9 | 0 |

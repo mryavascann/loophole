@@ -53,9 +53,10 @@ TEAM = "loophole-team"  # the example customer
 PRIVATE = "private"
 PRIVATE_RULE = "taoshi_before_fix"  # plays a rule that is live, so its team reads every finding first
 OWN = "own"  # the rule by which this subnet pays its miners. We list it ourselves, so there is always one to search
-NAMES = {"bitmind": ("first_draft", "any_frame", "with_fix"), "loophole": (OWN,), "taoshi": (PRIVATE,)}  # by target
+OWN_2 = "own_2"  # its next pack
+NAMES = {"bitmind": ("first_draft", "any_frame", "with_fix"), "loophole": (OWN, OWN_2), "taoshi": (PRIVATE,)}  # by target
 VERSIONS = [name for names in NAMES.values() for name in names]
-RULES = {PRIVATE: PRIVATE_RULE, OWN: OWN_RULE}  # the others are versions of RULE
+RULES = {PRIVATE: PRIVATE_RULE, OWN: OWN_RULE, OWN_2: OWN_RULE}  # the others are versions of RULE
 TEAM_KEY = Path("runs/testnet-team-key.json")  # the secret half, for `read`
 SETTINGS = {"tempo": ("Tempo", CYCLE), "min_allowed_weights": ("MinAllowedWeights", 1),
             # A row follows from public data, so there is nothing to hide, and hidden rows would pay a tempo late.
@@ -759,7 +760,7 @@ def main(argv=None):
             args.refused = {version.digest for version in versions} - args.since.keys()
             if args.command == "read":
                 return read(chain, args, since)
-            return list_rule(chain, args, wallet(HOTKEYS["validator-1"] if args.pack == OWN else TEAM))
+            return list_rule(chain, args, wallet(HOTKEYS["validator-1"] if args.pack in NAMES["loophole"] else TEAM))
     except Outdated as error:
         raise SystemExit(str(error)) from None
     setup = Setup(chain, args, {**{key: wallet(coldkey, key) for key, coldkey in HOTKEYS.items()}, TEAM: wallet(TEAM)})

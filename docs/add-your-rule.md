@@ -111,7 +111,7 @@ The round report lists it as `unread`, with the file as the miner sent it. If it
 - The ordinary miner scores about 1 in every world, and different blocks give different worlds.
 - Two processes with a different clock, time zone, environment, random seed and order of work get the same digits.
 - About a hundred broken or extreme strategy files are refused or scored quickly. None stops a round.
-- Each listed flaw is shown by an example and closed by its fix.
+- Each listed flaw is shown by an example and closed by its fix. A version with one flaw put back pays the examples of later flaws no less than the fixed version does.
 - The recorded rule files are unchanged, and they really run while a strategy is scored.
 - No network, no writes, no reads outside the folder, and an answer within 5 seconds.
 

@@ -38,6 +38,7 @@ from .packs import (MAX_FILE, MIN_GAIN, REFUSED, SHARED, TARGETS, TEMPLATE, comp
 BLOCKS = [f"check-block-{number}" for number in range(3)]
 LIMIT = 5.0  # seconds of processor time to build the worlds, and to replay one strategy
 HANG = 6     # times that in real time, and the process is stopped
+KEEPS = 0.95  # of its G has a file to keep once a flaw is put back. The ordinary miner may earn a little more there
 WHOLE = 1800  # seconds for one of the two processes, in case the pack turns that off
 SUBJECTS = ("loads", "files", "rules", "ordinary work", "worlds", "flaws", "strategies", "real code", "speed", "isolated")
 NEEDED = ("RULES", "VENDORED", "Strategy", "HONEST", "EXAMPLES", "Runner")
@@ -278,9 +279,9 @@ class Checks:
             f". For {embargo} cycles only the team can read a finding" if key else "")
 
     def versions(self):
-        """Every rule a validator may have to run: the public ones and those with a single flaw open."""
+        """Every rule a validator may have to run, once: the public ones and those with a single flaw open."""
         flaws = getattr(self.pack, "FLAWS", {})
-        return [*self.pack.RULES, *(rule for versions in flaws.values() for rule in versions.values())]
+        return [*dict.fromkeys([*self.pack.RULES, *(rule for versions in flaws.values() for rule in versions.values())])]
 
     def strategies(self):
         """The ordinary miner, the examples, and a few that the reference miner would try."""
@@ -371,10 +372,14 @@ class Checks:
                                   f"{scores or 'no examples'})", f"Add a strategy to EXAMPLES that reaches {MIN_GAIN} "
                                                                  "on every block through this flaw alone")
                 # Without FLAWS that version is the rule as it was, and a flaw that only its fix opened is not in there.
-                lost = next((number for number in closed_later if min(self.lows[open_rule, number]) < MIN_GAIN), None)
-                if lost is not None and open_rule != rule:
-                    raise Problem(f"{examples[lost][1]!r} shows a flaw that only a later fix closes, and scores "
-                                  f"{min(self.lows[open_rule, lost]):.2f} in {open_rule}, the version for {flaw!r}",
+                # If a file that beats the fixed version earns less in this one, more than the other flaws is closed in it.
+                lost = next(((number, low, fixed) for number in closed_later
+                             for low, fixed in zip(self.lows[open_rule, number], self.lows[fix, number])
+                             if fixed >= MIN_GAIN and low < max(MIN_GAIN, KEEPS * fixed)), None)
+                if lost and open_rule != rule:
+                    number, low, fixed = lost
+                    raise Problem(f"{examples[number][1]!r} shows a flaw that only a later fix closes, and scores {low:.2f} in "
+                                  f"{open_rule}, the version for {flaw!r}, but {fixed:.2f} in {fix}",
                                   f"That version is {fix} with only this one flaw put back. Leave open in it what {fix} leaves open")
                 best = max(alone, key=lambda number: min(self.lows[open_rule, number]))
                 shown.append((rule, flaw, open_rule, best))

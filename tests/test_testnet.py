@@ -201,7 +201,7 @@ class Base(unittest.TestCase):
     def setup(self, netuid=None):
         args = SimpleNamespace(max_cost=3, max_burn=TAO // 50, record=self.root / "testnet.json", embargo=20,
                                team_key=self.root / "team-key.json", accept=lambda record: None,
-                               listed={name: (testnet.RULES.get(name, RULE), letter * 64) for name, letter in zip(VERSIONS, "abcde")})
+                               listed={name: (testnet.RULES.get(name, RULE), letter * 64) for name, letter in zip(VERSIONS, "abcdef", strict=True)})
         chain = TestChain(self.node, netuid, self.root, since=netuid and 1)
         return Setup(chain, args, WALLETS)
 
@@ -276,7 +276,8 @@ class Refusing(unittest.TestCase):
             address = account(coldkey.rpartition("/")[2])
             return SimpleNamespace(coldkey=address, coldkeypub=address)
 
-        for pack, rule, payer in ((testnet.OWN, testnet.OWN_RULE, "loophole-owner"), ("first_draft", RULE, TEAM)):
+        for pack, rule, payer in ((testnet.OWN, testnet.OWN_RULE, "loophole-owner"), (testnet.OWN_2, testnet.OWN_RULE, "loophole-owner"),
+                                  ("first_draft", RULE, TEAM)):
             with self.subTest(pack), patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder)), \
                     patch.object(testnet, "dev_wallet", wallet), patch.object(testnet, "refusal", lambda *_: None), \
                     redirect_stdout(io.StringIO()):
@@ -535,7 +536,7 @@ class SettingUp(Base):
                 ("SetSubnetIdentity", "validator-1"), ("AddStake", "validator-1"), ("Transfer", "loophole-validator"),
                 ("Transfer", "loophole-miners"), ("Transfer", "loophole-team"), ("BurnedRegister", "validator-2"),
                 ("BurnedRegister", "finder-1"), ("BurnedRegister", "finder-2"), ("BurnedRegister", "copycat"),
-                ("AddStake", "validator-2"), ("list_rule", "a" * 64), ("list_rule", "e" * 64), ("list_rule", "d" * 64)]
+                ("AddStake", "validator-2"), ("list_rule", "a" * 64), ("list_rule", "f" * 64), ("list_rule", "d" * 64)]
 
     def test_up_does_everything_once_and_then_nothing(self):
         first = self.setup()
@@ -677,9 +678,9 @@ class SettingUp(Base):
         first = self.setup()
         up(first.chain, first)
         again = self.setup(6)
-        again.args.listed[PRIVATE] = PRIVATE_RULE, "f" * 64
+        again.args.listed[PRIVATE] = PRIVATE_RULE, "g" * 64
         up(again.chain, again)
-        self.assertEqual(self.node.calls, [*self.EXPECTED, ("list_rule", "f" * 64)])
+        self.assertEqual(self.node.calls, [*self.EXPECTED, ("list_rule", "g" * 64)])
         self.assertEqual(self.node.burns[-1].tao, testnet.RENAME)
 
     def test_an_embargo_has_at_least_one_cycle(self):
@@ -718,7 +719,7 @@ class SettingUp(Base):
         self.assertEqual(new_key(bytes.fromhex(json.loads(secret)["secret"]))[1].hex(), record["team_key"])
         self.assertNotIn(json.loads(secret)["secret"], json.dumps(record))
         self.assertEqual(record["embargo"], 20)
-        self.assertEqual(record["packs"], [letter * 64 for letter in "abcde"])
+        self.assertEqual(record["packs"], [letter * 64 for letter in "abcdef"])
         (self.root / "testnet.json").unlink()
         self.setup().adopt(6)
         self.assertEqual(json.loads((self.root / "testnet.json").read_text(encoding="utf-8")), record)
