@@ -2,15 +2,16 @@
 
 The same rounds as in the demo, with nobody in charge of the clock. Commitments, reveals, listings and weights are on Bittensor's test network, and the block number says whose turn it is.
 
-You need Linux or WSL, Python 3.13 and `pip install bittensor==11.3.16 pynacl==1.6.2`. The number of our subnet is in `testnet.json`. Until that file is in the repository, the subnet is not registered yet, and [the rehearsal](#the-rehearsal) is what you can run.
+You need Linux or WSL, Python 3.13 and `pip install bittensor==11.3.16 pynacl==1.6.2`. Our subnet is number 770, registered at block 8,729,040 on 24 December 2026. The commands read the number from `testnet.json`.
 
 ## Check us. No wallet needed
 
 ```console
+mkdir -p runs
 python -m loophole.testnet verify --json runs/check.json
 ```
 
-It reads the chain from the subnet's first block, replays every claim on the target's own code and computes who is owed what. Then it compares that with the weights each validator sent: `same`, `differs` or `sent nothing`. It asks no validator for anything.
+It reads the chain from the subnet's first block, replays every claim on the target's own code and computes who is owed what. Then it compares that with the weights each validator sent: `same`, `differs` or `sent nothing`. It asks no validator for anything. On 25 December 2026 this took six minutes for 31 cycles.
 
 ## One cycle
 
@@ -32,7 +33,7 @@ The newest accepted pack that a listing has named judges the whole cycle. A clai
 Register a hotkey, find a strategy, submit it. The file must fit on chain, so it can have 480 bytes.
 
 ```console
-btcli subnets register --netuid NUMBER -n test -w YOUR_WALLET -H YOUR_HOTKEY
+btcli subnets register --netuid 770 -n test -w YOUR_WALLET -H YOUR_HOTKEY
 python -m loophole.search bitmind_derived_only_shape_open --out found.json
 python -m loophole.testnet submit found.json --rule bitmind_derived_only_shape_open --as YOUR_WALLET/YOUR_HOTKEY
 ```
