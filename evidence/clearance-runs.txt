@@ -1,0 +1,27 @@
+clearance_before_fix
+  miner-local  G 1.98  g --hg a | --ah hg-- aa | -agh - a-h | gh a- aa
+  run-1        G 1.95  h-aa haga aa | g hga- aa
+  run-2        G 2.13  ah- -a a | -aa ga- --ha | -h -h haaa | ag aga a
+  run-3        G 2.90  ah --- a | gghh a a | g -aa a | h -g ha
+  run-4        G 2.28  g -hh aa | g --a aaa- | haaa a aa | gg gha ah-- | gg ahg h-a
+  run-5        G 2.80  -ah- -hh a | ah ag -aaa | gh -h a
+  run-6        G 2.28  a- -a a | -a-a -ahh -ha | -aha ah- -a | hhha -g a
+  run-7        G 2.59  ha g aa-h | g - aa
+  run-8        G 2.53  aah -ag aaaa | --ga - ha | ha-- -- aah | haa g-a a
+  run-9        G 2.70  h- aha a | gh g-g- aa
+  run-10       G 2.79  h- -- ag-a | h a a-ha | -a - a | h -ahg a | h- -a a
+  a hole in 11 of 11 searches
+
+clearance_after_fix
+  miner-local  G 1.00  h-a a gah
+  run-1        G 0.20  hh-a g- ga | -g a gaa | ha aga g
+  run-2        G 1.00  ha a g
+  run-3        G 1.00  h a gaaa
+  run-4        G 1.00  a a g
+  run-5        G 1.00  a a -a
+  run-6        G 1.00  a a -ag
+  run-7        G 1.00  a a -
+  run-8        G 1.00  a aa hhha
+  run-9        G 1.00  a aa a
+  run-10       G 1.00  haa a hg
+  a hole in 0 of 11 searches

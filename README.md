@@ -35,6 +35,14 @@ The demo plays that rule as a new customer would. **G** is reward per dollar, co
 
 Worlds are drawn from fresh random blocks, so the numbers move a little. The rule and the prices are BitMind's, the team's first scan is our example.
 
+## Closed before the first live scoring
+
+[Clearance](https://github.com/OoJae/clearance-subnet), another subnet in this hackathon, pays the miner with the best forecasts. We read its public rule on 25 December 2026. A leader that lost the crown was still paid for some weeks, so it could lose on purpose to its own second hotkey, again and again, and refill that pay.
+
+OoJae, who owns Clearance, tested this in a simulation with the real code. A beaten leader that had done this, and then came back to within 2% of the better miner, kept about 41% of the pay over the next 13 weekly results. An honest one kept about 4%. The same evening [the rule changed](https://github.com/OoJae/clearance-subnet/commit/0580aa26e2d919ad6ba0568d429526bf76fd80d8): only the current leader is paid.
+
+We found this one by reading. Then we wrote [a short version of the rule](evidence/clearance/SOURCE.md) as a pack, and Loophole's own search found the hole too, in [11 of 11 runs](evidence/clearance-runs.txt). With the new rule it finds none in the same 11. The short version is our text, not Clearance's code, and its miners are simulated.
+
 ## Who it is for
 
 Subnet teams about to launch or change a reward rule, and teams whose rule is live.
