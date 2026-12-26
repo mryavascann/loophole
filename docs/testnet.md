@@ -30,28 +30,34 @@ The newest accepted pack that a listing has named judges the whole cycle. A clai
 
 ## Take part as a miner
 
-Register a hotkey, find a strategy, submit it. The file must fit on chain, so it can have 480 bytes.
+Three listings are open on 26 December 2026. We opened all of them, and what they pay is alpha of the test network:
+
+| Rule | What is known |
+| --- | --- |
+| `taoshi_before_fix`, a rule of Taoshi (SN8) that its team [fixed in April 2024](../targets/taoshi_sn8/SOURCE.md) | One hole, and nobody has been paid for it here. The first miner who submits it is |
+| `loophole_v3`, [the code that decides who is paid here](../targets/loophole_payout/SOURCE.md) | No hole. A strategy says when a miner commits, what it sends, from how many hotkeys, and whether it opens a listing itself. If you find a plan that beats honest searching, this subnet pays you for it |
+| `bitmind_derived_only_shape_open`, an old rule of BitMind (SN34) | One hole, paid on 24 December. Its fix is on chain, so `submit` holds back a file that uses it |
+
+Start with the first one. Register a hotkey, find a strategy, submit it. On 26 December 2026 a place cost 0.0005 test TAO.
 
 ```console
 btcli subnets register --netuid 770 -n test -w YOUR_WALLET -H YOUR_HOTKEY
-python -m loophole.search bitmind_derived_only_shape_open --out found.json
-python -m loophole.testnet submit found.json --rule bitmind_derived_only_shape_open --as YOUR_WALLET/YOUR_HOTKEY
+python -m loophole.search taoshi_before_fix --out found.json
+python -m loophole.testnet submit found.json --rule taoshi_before_fix --as YOUR_WALLET/YOUR_HOTKEY
 ```
 
-There is a second rule, `taoshi_before_fix`, which plays a rule that is live. With `--rule taoshi_before_fix` the command seals your file: [the team reads it first](incentive-design.md#live-rules-the-team-reads-first), everybody else 20 cycles later, and only then it is judged and paid. Here a file can have 432 bytes.
+This rule plays one that is live, so `submit` seals your file: [the team reads it first](incentive-design.md#live-rules-the-team-reads-first), everybody else 20 cycles later, and only then it is judged and paid. That is about a day. The file must fit on chain, so here it can have 432 bytes, and on an open rule 480.
 
-The third one, `loophole_v3`, is [the code that decides who is paid here](../targets/loophole_payout/SOURCE.md). A strategy says when a miner commits, what it sends, from how many hotkeys, and whether it opens a listing itself. If you find a plan that beats honest searching, this subnet pays you for it.
-
-`loophole.search` only tries numbers. To mine with ideas, give the task to a coding agent, or read it yourself:
+`loophole.search` only tries numbers from a list or at random. On `loophole_v3` it finds nothing. There you need an idea:
 
 ```console
-python -m loophole.ideas taoshi_before_fix
-python -m loophole.ideas taoshi_before_fix --try runs/ideas.jsonl --out found.json
+python -m loophole.ideas loophole_v3
+python -m loophole.ideas loophole_v3 --try runs/ideas.jsonl --out found.json
 ```
 
-The first command says what to read, what a strategy looks like and what counts. The second tests a file of ideas, one strategy per line, and answers each: a finding, below the bar, lucky in one draw only, or why the pack refuses it.
+`ideas` first says what to read, what a strategy looks like and what counts. Do it yourself, or give the task to a coding agent. With `--try` it tests a file of ideas, one strategy per line, and answers each: a finding, below the bar, lucky in one draw only, or why the pack refuses it. It writes `found.json` only if there is a finding.
 
-`submit` first looks whether a listing pays for this rule in this cycle, and sends nothing if none does. Then it commits, waits for the seed block and reveals. If it stops in between, run the same command again: the salt is on your disk before the digest is on chain, and what is stored already keeps its place in the order. `submit` holds back a file that validators would probably not pay, because everybody could read it. That is the case if a pack that closes the hole was on chain first, or if your hotkey has an open claim already: one per rule that waits for a new pack, one per version that waits for its fix, and one file that the pack cannot read yet. For more, use another hotkey. You know better? `--anyway` sends it. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
+`submit` first looks whether a listing pays for this rule in this cycle, and sends nothing if none does. Then it commits, waits for the seed block and reveals. All of it takes 80 minutes at most. Before the commitment it reads the chain, about three minutes on 26 December 2026, and may wait for the next cycle, so it can be silent for half an hour. If it stops in between, run the same command again: the salt is on your disk before the digest is on chain, and what is stored already keeps its place in the order. `submit` holds back a file that validators would probably not pay, because everybody could read it. That is the case if a pack that closes the hole was on chain first, or if your hotkey has an open claim already: one per rule that waits for a new pack, one per version that waits for its fix, and one file that the pack cannot read yet. For more, use another hotkey. You know better? `--anyway` sends it. Hotkeys that belong to the subnet's owner cannot win, because the chain burns what they earn.
 
 ## Run a validator
 
