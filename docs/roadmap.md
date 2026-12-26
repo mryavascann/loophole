@@ -16,12 +16,12 @@
 | 23 December | Private disclosure, so that live rules can be listed too: the team reads a finding first, everybody else after a set time | [How it works](incentive-design.md#live-rules-the-team-reads-first), and [its tests](../tests/test_private.py) |
 | 23 December | A starting kit for miners: the job in words for a person or a coding agent, and a test bench for their ideas | `python -m loophole.ideas taoshi_before_fix`, and [its tests](../tests/test_ideas.py) |
 | 24 December | We list the rule by which we pay miners ourselves, so whoever breaks Loophole is paid by Loophole | [Its pack](../targets/loophole_payout/SOURCE.md), [the test](../tests/test_loophole_payout.py) that it is the code that runs, and a scan of it at every commit |
+| 24 December | Our subnet on the public test network, number 770: two validators, a listing paid by a real burn of test TAO, and a finder paid by the chain. We ran every account in that round | [The guide](testnet.md). `python -m loophole.testnet verify` replays it, and the payment is the event `IncentiveAlphaEmittedToMiners` in block 8,732,590 |
 
 ## Next
 
 | When | What | Done when |
 | --- | --- | --- |
-| By 10 January | Our subnet on the public test network, with two validators and listings paid by real burns | The NetUID is published, a listing pays its finder and nobody else, and `loophole.testnet verify` finds every row right |
 | By 16 January | Outside teams scan their own rule | First pack written by someone outside this team |
 | 19 January | Final submission: testnet NetUID, live round on video, go-to-market summary | Submitted |
 

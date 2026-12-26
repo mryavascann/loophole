@@ -4,6 +4,8 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
+**Live on Bittensor's test network as subnet 770.** [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims and checks the weights of every validator, no wallet needed.
+
 [![Watch the 86-second video of our Checkpoint 2 version](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
 
 *The video shows our Checkpoint 2 version. The demo below is newer.*
