@@ -419,6 +419,18 @@ def target_of(chain, args, number):
     return rules[args.rule], targets[rules[args.rule]]
 
 
+def read_up(chain):
+    """Read all blocks up to now, in twenty parts, and say after each how far it is. The first time this takes minutes."""
+    first, head, start = chain.unread, chain.final, time.monotonic()
+    if (total := head - first) > CYCLE:
+        print(f"reading {total} blocks of the subnet's history first, nothing is sent before that is done", flush=True)
+        for part in range(1, 21):
+            chain.advance(first + total * part // 20)
+            passed = round(time.monotonic() - start)
+            print(f"  read {part * 5}% of {total} blocks, {passed // 60} min {passed % 60} s", flush=True)
+    chain.advance()
+
+
 def submit(chain, args, wallet):
     """Both halves of a miner's round. The salt is on disk before the digest is on chain, and nothing is stored
     twice, so whoever stops this only has to start it again."""
@@ -431,7 +443,7 @@ def submit(chain, args, wallet):
     if chain.uid(key) is None:
         raise SystemExit(f"{key} has no place on the subnet: btcli subnets register --netuid {chain.netuid} -n test")
     chain.miners = {key: wallet}
-    chain.advance()
+    read_up(chain)
     cycle = Cycle.at(chain.sub.block)
     if chain.sub.block > cycle.seed - 10 and not (chain.root / f"{key}-{cycle.number}.json").exists():
         cycle = Cycle(cycle.number + 1)

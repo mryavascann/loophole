@@ -8,6 +8,7 @@ import io
 import json
 from pathlib import Path
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -799,10 +800,10 @@ class Mining(Base):
     def name(self, digest, rule=RULE, block=500, tao=TAO):
         self.node.burns.append(Burn(block, len(self.node.burns), "team", rule, digest, tao, 10**12, TAO))
 
-    def submit(self, block, file=FILE, rule=RULE, key="finder-1"):
+    def submit(self, block, file=FILE, rule=RULE, key="finder-1", since=1):
         self.node.block = block
         (self.root / "submit").mkdir(exist_ok=True)
-        chain = TestChain(self.node, 6, self.root / "submit", since=1)
+        chain = TestChain(self.node, 6, self.root / "submit", since=since)
         submit(chain, SimpleNamespace(file=file, rule=rule, approved=lambda _, number: self.targets_in(number), anyway=False), WALLETS[key])
         return chain
 
@@ -867,6 +868,31 @@ class Mining(Base):
     def test_too_late_for_this_cycle_waits_for_the_next(self):
         self.submit(Cycle(3).seed - 5)
         self.check(Cycle(4))
+
+    def test_the_first_read_says_how_far_it_is(self):
+        """On a slow line it takes 20 minutes, and nothing is sent before it ends."""
+        for block in (2170, 2171):  # where the tenth part ends, and where the next one starts
+            self.name(self.targets["bitmind"][0].digest, block=block)
+        output = io.StringIO()
+        with redirect_stdout(output):
+            chain = self.submit(Cycle(12).opens + 20)
+        told = output.getvalue()
+        shares = [int(share) for share in re.findall(r"read (\d+)% of 4339 blocks", told)]
+        self.assertGreater(len(shares), 9)
+        self.assertEqual(shares, sorted(set(shares)))
+        self.assertEqual(shares[-1], 100)
+        self.assertLess(told.index("nothing is sent"), told.index("% of"))
+        self.assertLess(told.rindex("% of"), told.index("the seed is block"))
+        at_once = TestChain(self.node, 6, self.root, since=1)
+        at_once.advance()
+        self.assertEqual(chain.burns, at_once.burns)
+        self.check(Cycle(12))
+
+    def test_a_short_read_says_nothing(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.submit(Cycle(2).opens + 20, since=499)
+        self.assertNotIn("% of", output.getvalue())
 
     def test_a_stop_between_the_halves_loses_nothing(self):
         with patch.object(TestChain, "publish", stop_after_publish), self.assertRaises(KeyboardInterrupt):
