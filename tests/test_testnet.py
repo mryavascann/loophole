@@ -865,6 +865,17 @@ class Mining(Base):
         self.submit(Cycle(3).opens + 20)
         self.check(Cycle(3))
 
+    def test_the_last_line_says_where_the_claim_is_and_when_it_is_judged(self):
+        """An outside miner saw the command end without a word and could not tell whether the reveal had landed."""
+        sealed = lambda key, salt, data, round: Lock(owner_copy(key, salt, data), b"locked", round)
+        for cycle, file, rule, judged in ((3, self.FILE, RULE, 3), (4, Path("strategies/fee_trim.json"), PRIVATE_RULE, 24)):
+            with self.subTest(rule), patch("loophole.testnet.seal", sealed):
+                self.submit(Cycle(cycle).opens + 20, file, rule)
+                last = self.output.getvalue().splitlines()[-1]
+                self.assertIn(f"on chain in block {self.node.published[-1][1]}", last)
+                self.assertIn(f"counts for cycle {cycle}", last)
+                self.assertIn(f"when cycle {judged} closes, at block {Cycle(judged).closes}", last)
+
     def test_too_late_for_this_cycle_waits_for_the_next(self):
         self.submit(Cycle(3).seed - 5)
         self.check(Cycle(4))

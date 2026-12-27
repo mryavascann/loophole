@@ -490,8 +490,11 @@ def submit(chain, args, wallet):
         raise SystemExit(f"the cycle closes at block {cycle.closes}. Nothing was revealed, so try the next one")
     _save(path, {"rule": args.rule, "salt": salt.hex(), "data": data.hex(), "block": stored[0]})  # from here on it may be a claim
     chain.publish(key, seal(privacy(version.pack)[0], salt, data, opening(chain, cycle, embargo)) if embargo else salt + data)
-    if chain.extrinsics[-1]["block"] > cycle.closes:
+    if (shown := chain.extrinsics[-1]["block"]) > cycle.closes:
         raise SystemExit("the reveal landed after the cycle had closed")
+    judged = Cycle(cycle.number + embargo)
+    print(f"the reveal is on chain in block {shown} and counts for cycle {cycle.number}. Validators judge it at the earliest "
+          f"when cycle {judged.number} closes, at block {judged.closes}")
 
 
 def read(chain, args, since):
