@@ -262,6 +262,7 @@ EXAMPLES = {{"open_ab": [Strategy("a", {{"a": 0.5}}), Strategy("b", {{"b": 0.5}}
                 self.assertEqual(main([name]), code)
                 self.assertIn("FAIL" if code else "PASS", output.getvalue())
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
     def test_the_recorded_hash_is_the_one_git_and_github_show(self):
         file = TARGETS / TEMPLATE / "after/rule.py"
         blob = subprocess.run(["git", "hash-object", str(file)], capture_output=True, text=True)

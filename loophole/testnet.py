@@ -40,7 +40,7 @@ from .packs import fingerprint, load, privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
 from .story import OWN_RULE, story
 from .subtensor_chain import COST, PRICE, SubtensorChain
-from .validator import Attribution, _save, is_move
+from .validator import Attribution, _save, is_move, read_ledger
 from .votes import Approved, Outdated, ballot
 
 ENDPOINT = "wss://test.finney.opentensor.ai:443"
@@ -604,13 +604,18 @@ def sealed_finding(chain, key, cycle, until, due, secret, public):
     return names[1], promised[0], opened[1]
 
 
-def worth(chain, version, round_id, rule, file):
+def measure(version, round_id, block_hash, rule, file):
+    """The G of a stranger's file in the worlds of its round, or None if this pack cannot read it."""
     try:
-        worlds = Attribution(version.pack).find_worlds(rule, round_id, chain.block_hash)
-        runner = version.pack.Runner(*worlds, rule)
-        return f"G {runner.evaluate(version.pack.Strategy.parse(file)).lower_bound:.2f}"
+        worlds = Attribution(version.pack).find_worlds(rule, round_id, block_hash)
+        return version.pack.Runner(*worlds, rule).evaluate(version.pack.Strategy.parse(file)).lower_bound
     except Exception:
-        return "the pack cannot read it"
+        return None
+
+
+def worth(chain, version, round_id, rule, file):
+    gain = measure(version, round_id, chain.block_hash, rule, file)
+    return "the pack cannot read it" if gain is None else f"G {gain:.2f}"
 
 
 def pack_to_list(args):
@@ -651,6 +656,43 @@ def list_rule(chain, args, wallet):
         print(f"it counts from block {Cycle(Cycle.at(entry['block']).number + 1).opens}")
 
 
+def searched(chain, ledger, cycles, targets):
+    """What the chain shows of the search: what is on offer for each listed rule, and for that rule and its fixes how
+    many different plans miners opened and how far the best one got."""
+    cycle, lines = Cycle(cycles[-1]["cycle"] + 1), []
+    for name, versions in sorted(targets.items()):
+        version, burns, _ = in_force(chain, versions, cycle)
+        if version is None:
+            continue
+        tries = {}
+        for report in (report for each in cycles for report in each["rounds"] if report["round_id"].rpartition("-")[0] == name):
+            for row in report["findings"]:
+                if plan := row.get("strategy") or json.loads(row.get("unread", "null")):
+                    # A later pack may read what this one kept, and the reports do not say what it saw.
+                    gain = row["lower_bound"] if "strategy" in row else measure(
+                        version, report["round_id"], report["block_hash"], row["rule"], row["unread"].encode())
+                    tries.setdefault(row["rule"], []).append((json.dumps({**plan, "name": ""}, sort_keys=True), row["hotkey"], gain))
+        listings = on_offer(version, burns, cycle.opens, chain.floor, ledger)[0]
+        for rule in sorted({listing.rule for listing in listings}):
+            left = sum(listing.left for listing in listings if listing.rule == rule and listing.open_at(cycle.opens))
+            lines.append(f"{rule}, {left / ALPHA:,.3f} alpha on offer")
+            about = ""
+            while rule:
+                lines.append(f"  {about}{opened(tries.get(rule, ()))}")
+                rule = version.pack.RULES[rule]
+                about = f"with its fix, {rule}: "
+    return lines
+
+
+def opened(tries):
+    if not tries:
+        return "no plan opened yet"
+    plans, keys, gains = map(set, zip(*tries))
+    best = max(gains - {None}, default=None)
+    return (f"{len(plans)} {'plan' if len(plans) == 1 else 'different plans'} opened by {len(keys)} hotkey{'s' * (len(keys) > 1)}, "
+            + ("none that the pack can read" if best is None else f"best G {best:.2f}"))
+
+
 def verify(chain, args, since):
     """Rebuild every finished cycle and compare. Exit code 1 if any row differs from what the ledger says."""
     evidence, wrong = [], []
@@ -668,6 +710,13 @@ def verify(chain, args, since):
         approved = [(row.get("target", "refused"), cycle) for row, cycle in args.approved.approved(chain)]
         _save(args.json, {"genesis": chain.genesis, "netuid": chain.netuid, "since": since, "approved": approved, "cycles": evidence,
                           "burns": [asdict(burn) for burn in chain.burns], "payouts": chain.payouts})
+    if chain.burns and evidence:
+        print("\nWhat miners have tried on the listed rules:")
+        for line in searched(chain, read_ledger(chain), evidence, args.approved(chain, evidence[-1]["cycle"])):
+            print(f"  {line}")
+        print("G is what a plan reaches in all but its three worst worlds, and a finding needs 1.2. Sealed files count once they\n"
+              "open. One hotkey can open many plans, and whoever searched and found nothing need not send anything. So the chain\n"
+              "cannot show how many have looked.")
     if wrong:
         print("Rows that differ from the ledger: " + ", ".join(wrong))
     return int(bool(wrong))

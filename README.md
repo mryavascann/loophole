@@ -6,6 +6,8 @@ You bring the reward rule. Miners on the Loophole subnet race to break it, and v
 
 **Live on Bittensor's test network as subnet 770.** [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims and checks the weights of every validator, no wallet needed. On 27 December 2026 a miner from outside our team was paid for the hole in an old Taoshi (SN8) rule: its sealed claim opened, both of our validators reached the same decision, and the chain sent 24.74 test alpha to UID 6 in block 8,752,390.
 
+**We attack our own payout rule too:** [`python -m loophole.selfaudit`](#we-attack-our-own-rule-too) plays seventeen ways to be paid without finding anything new, and all seventeen earn 0.
+
 [![Watch the 86-second video of our Checkpoint 2 version](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
 
 *The video shows our Checkpoint 2 version. The demo below is newer.*
@@ -30,9 +32,9 @@ The demo plays that rule as a new customer would. **G** is reward per dollar, co
 | | The same search on the corrected rule | 1.15 | looks clean |
 | Search | On the corrected rule, a miner also tries square and tall frames, and picks 640x640 | **2.9** | not yet |
 | Round 1 | The team's pack, its rule wrapped for validators, cannot read a 640x640 file | | the claim keeps its place in line |
-| Round 2 | The team burns 1 TAO more to name a pack that reads any frame | **2.9** | 1,561 alpha to the miner, half of what is on offer |
+| Round 2 | The team burns 1 TAO more to name a pack that reads any frame | **2.9** | 1,561 alpha to the miner, half of the 3,122 on offer |
 | | A copycat commits a tweaked version | 2.9 | 0 |
-| Round 3 | BitMind's own fix arrives, and the miner tries again | **1.15** | 0, and 1,774 alpha stays on offer |
+| Round 3 | BitMind's own fix arrives, the team burns 1 TAO more to name it, and the miner tries again | **1.15** | 0, and 1,774 alpha stays on offer, 213 of it from this burn |
 | Round 4 | A false claim: three REAX (SN92) identities share one GPU. On paper it earns 2.7 | **0.9** | 0, REAX pays by measured speed |
 
 Worlds are drawn from fresh random blocks, so the numbers move a little. The rule and the prices are BitMind's, the team's first scan is our example.

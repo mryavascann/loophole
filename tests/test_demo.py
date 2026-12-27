@@ -63,6 +63,33 @@ class DemoTests(unittest.TestCase):
         self.assertEqual([round(alpha) for alpha in paid], [1561, 0, 0])
         self.assertIn("1,774 alpha stays on offer", text)
 
+    def test_a_reader_can_check_every_payment_with_what_is_on_the_screen(self):
+        root, output = Path(f"test-{uuid4().hex}"), io.StringIO()
+        self.addCleanup(shutil.rmtree, root)
+        with patch.object(demo, "demo_root", return_value=root), redirect_stdout(output), \
+                patch.object(demo, "open_listing", side_effect=demo.open_listing) as burning:
+            demo.main()
+        seen, number = [], r"([\d,]+)"
+        for listing in output.getvalue().split("ROUND 4"):  # that round is about another rule, with a listing of its own
+            left = 0
+            for burned, most, paid, stays in re.findall(
+                    f"burns {number} alpha.* At most {number} can be paid out|paid {number} alpha for|{number} alpha stays on offer", listing):
+                burned, most, paid, stays = (int(text.replace(",", "") or 0) for text in (burned, most, paid, stays))
+                if burned:
+                    self.assertAlmostEqual(most, left + burned * 0.8, delta=2)
+                    left = most
+                elif paid:
+                    self.assertAlmostEqual(paid, left / 2, delta=1)
+                    left -= paid
+                else:
+                    self.assertAlmostEqual(stays, left, delta=1)
+                seen.append(most or paid or stays)
+        self.assertEqual(seen, [2909, 3122, 1561, 1774, 1774, 2909])
+        self.assertEqual(burning.call_count, 4)  # and each of them is on the screen
+        table = Path("README.md").read_text(encoding="utf-8")
+        for alpha in (3122, 1561, 1774):
+            self.assertIn(f"{alpha:,}", table)
+
     def test_no_known_attempt_earns_from_our_own_rule(self):
         rows = selfaudit.run()
         self.assertEqual((selfaudit.AT_CHECKPOINT_2, len(rows)), (9, 17))

@@ -784,8 +784,8 @@ class Reading(Base):
 TRIM = Path("strategies/fee_trim.json").read_bytes()
 
 
-class Mining(Base):
-    FILE = Path("strategies/square_video.json")
+class Listed(Base):
+    """Three rules with an open listing each."""
 
     def setUp(self):
         super().setUp()
@@ -799,6 +799,10 @@ class Mining(Base):
 
     def name(self, digest, rule=RULE, block=500, tao=TAO):
         self.node.burns.append(Burn(block, len(self.node.burns), "team", rule, digest, tao, 10**12, TAO))
+
+
+class Mining(Listed):
+    FILE = Path("strategies/square_video.json")
 
     def submit(self, block, file=FILE, rule=RULE, key="finder-1", since=1):
         self.node.block = block
@@ -1159,3 +1163,60 @@ class Mining(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Searched(Listed):
+    """What `verify` says about the search itself. An open listing alone does not tell whether anybody looked."""
+    SQUARE = {"name": "a", "deliver": {tier: [640, 640] for tier in ("480p", "720p", "1080p")}}
+    TRIM = json.loads(TRIM)
+
+    def row(self, hotkey, gain, plan=None, rule=PRIVATE_RULE, **more):
+        return {"hotkey": hotkey, "rule": rule, "lower_bound": gain, **({"strategy": plan} if plan else {}), **more}
+
+    def said(self, *rows, target="taoshi", awards=(), last=9):
+        """The lines about each listed rule."""
+        self.node.block = Cycle(last + 1).opens + 50
+        chain = TestChain(self.node, 6, self.root, since=1)
+        chain.burns = [*self.node.burns]
+        rounds = [{"cycle": 3 + n, "rounds": [{"round_id": f"{target}-{3 + n}", "block_hash": "ab" * 32, "findings": [row]}]}
+                  for n, row in enumerate(rows)]
+        lines = testnet.searched(chain, [{"awards": [{"listing": "500-1", "rao": rao} for rao in awards]}],
+                                 [*rounds, {"cycle": last, "rounds": []}], self.targets)
+        found = {}
+        for line in lines:
+            if not line.startswith(" "):
+                about = found[line.partition(",")[0]] = []
+            about.append(line.strip())
+        return found
+
+    def test_a_rule_that_nobody_tried_does_not_look_like_one_that_held(self):
+        found = self.said()
+        self.assertEqual(found.keys(), {RULE, PRIVATE_RULE, testnet.OWN_RULE})
+        self.assertEqual(found[PRIVATE_RULE], [f"{PRIVATE_RULE}, 800.000 alpha on offer", "no plan opened yet"])
+
+    def test_plans_count_once_and_the_best_one_is_named(self):
+        same = {**self.TRIM, "name": "another"}  # a name changes nothing
+        found = self.said(self.row("ann", 1.49, self.TRIM), self.row("bob", 1.49, same), self.row("ann", 0.8, {"name": "", "orders": [[0, 5]]}),
+                          awards=[400 * 10**9])
+        self.assertEqual(found[PRIVATE_RULE], [f"{PRIVATE_RULE}, 400.000 alpha on offer", "2 different plans opened by 2 hotkeys, best G 1.49"])
+
+    def test_what_attacks_the_fix_belongs_to_the_listing_that_pays_for_it(self):
+        self.name(self.targets["bitmind"][2].digest, block=501)
+        found = self.said(self.row("ann", 1.11, self.SQUARE, rule="bitmind_after_fix"), target="bitmind")
+        self.assertEqual(found.keys(), {RULE, PRIVATE_RULE, testnet.OWN_RULE})
+        self.assertEqual(found[RULE][1:], ["no plan opened yet", "with its fix, bitmind_after_fix: 1 plan opened by 1 hotkey, best G 1.11"])
+
+    def test_a_file_that_only_a_later_pack_can_read_gets_its_g(self):
+        row = self.row("ann", None, rule=RULE, unread=json.dumps(self.SQUARE))
+        self.assertEqual(self.said(row, target="bitmind")[RULE][1], "1 plan opened by 1 hotkey, none that the pack can read")
+        self.name(self.targets["bitmind"][1].digest, block=501)
+        self.assertRegex(self.said(row, target="bitmind")[RULE][1], r"^1 plan opened by 1 hotkey, best G 2\.\d\d$")
+
+    def test_what_never_opened_is_no_try(self):
+        self.assertEqual(self.said(self.row("ann", None, reason="no valid reveal"))[PRIVATE_RULE][1], "no plan opened yet")
+
+    def test_a_listing_offers_nothing_if_it_ended_or_validators_do_not_know_its_pack(self):
+        self.name("a" * 64, rule="no_such_rule")
+        found = self.said(last=Cycle.at(500 + LIFE).number + 1)
+        self.assertEqual(found.keys(), {RULE, PRIVATE_RULE, testnet.OWN_RULE})
+        self.assertEqual(found[PRIVATE_RULE][0], f"{PRIVATE_RULE}, 0.000 alpha on offer")

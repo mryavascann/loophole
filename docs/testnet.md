@@ -11,7 +11,7 @@ mkdir -p runs
 python -m loophole.testnet verify --json runs/check.json
 ```
 
-It reads the chain from the subnet's first block, replays every claim on the target's own code and computes who is owed what. Then it compares that with the weights each validator sent: `same`, `differs` or `sent nothing`. It asks no validator for anything. On 25 December 2026 this took six minutes for 31 cycles.
+It reads the chain from the subnet's first block, replays every claim on the target's own code and computes who is owed what. Then it compares that with the weights each validator sent: `same`, `differs` or `sent nothing`. It asks no validator for anything. At the end it says for each listed rule what is still on offer, how many different plans miners opened and how far the best one got. So a rule that nobody tried does not look like one that held. It is a lower bound: whoever searched and found nothing need not send anything. On 27 December 2026 this took 13 minutes for 67 cycles.
 
 ## One cycle
 

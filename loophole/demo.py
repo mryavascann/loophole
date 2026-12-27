@@ -10,18 +10,19 @@ from contextlib import contextmanager
 from dataclasses import asdict
 from itertools import count
 import json
+from math import inf
 from pathlib import Path
 from unittest.mock import patch
 
 from targets.bitmind_sn34 import pack as bitmind
 from targets.reax_s1 import pack as reax
 from . import validator
-from .budget import ALPHA, PAYABLE, TAO, minimum_fee
+from .budget import ALPHA, TAO, Budget, minimum_fee
 from .chain import OWNER, Chain
 from .economics import TEMPO, first_finding
 from .packs import MIN_GAIN, fingerprint, no_fix, variant
 from .search import search
-from .validator import open_listing, pay, run_round
+from .validator import open_listing, pay, read_ledger, run_round
 
 RELEASED, FIXED = "bitmind_before_fix", "bitmind_after_fix"
 CLOSED_480P = "bitmind_derived_only_shape_open"  # the released rule after the team closed what its scan found
@@ -84,12 +85,16 @@ def show(chain, report):
           "  weights   nobody is paid, the share is burned\n")
 
 
-def list_rule(chain, rule, tao=None):
-    """An example team burns for its rule, by default the minimum. docs/economics.md works out what that buys."""
+def list_rule(chain, rule, tao=None, why=""):
+    """An example team burns for its rule, by default the minimum. docs/economics.md works out what that buys.
+    Returns what to say about it: without the new total nobody could check the next payment."""
     tao = tao or minimum_fee(chain.registration_cost)
     alpha = int(first_finding(tao / TAO)[0] * ALPHA)
     open_listing(chain, "team", rule, tao, alpha)
-    return f"burns {alpha / ALPHA:,.0f} alpha, worth {tao / TAO:.2f} TAO", alpha * PAYABLE[0] // PAYABLE[1] / ALPHA
+    budget = Budget(chain.burns, read_ledger(chain), chain.floor)
+    budget.at(inf)
+    left = sum(listing.left for listing in budget.listings.values() if listing.rule == rule)
+    return f"burns {alpha / ALPHA:,.0f} alpha, worth {tao / TAO:.2f} TAO{why}. At most {left / ALPHA:,.0f} can be paid out"
 
 
 def scan(rule, **part):
@@ -122,27 +127,27 @@ def main():
     path.write_text(json.dumps(asdict(found)) + "\n", encoding="utf-8")
 
     with holding(draft):
-        burns, payable = list_rule(chain, CLOSED_480P)
-        print(f"\nROUND 1  The team {burns}. At most {payable:,.0f} can be paid out")
+        print(f"\nROUND 1  The team {list_rule(chain, CLOSED_480P)}")
+        print("  Each hole earns half of what is left")
         print("  Its pack knows three sizes and cannot read the miner's file. The claim still gets its place in line")
         show(chain, run_round(chain, "round-1", CLOSED_480P, {"miner-1": path}))
 
     with holding(any_frame):
-        list_rule(chain, CLOSED_480P, TAO)
         print("ROUND 2  The team lets its pack read any frame. A copycat commits a tweaked version first")
+        print(f"  The team {list_rule(chain, CLOSED_480P, TAO, ', to name the new pack')}")
         show(chain, run_round(chain, "round-2", CLOSED_480P, {"copycat": Path("strategies/square_video_copy.json")}))
 
     with holding(with_fix):
-        list_rule(chain, CLOSED_480P, TAO)
         print("ROUND 3  BitMind's own fix arrives. The miner tries its plan again")
+        print(f"  The team {list_rule(chain, CLOSED_480P, TAO, ', to name the pack with the fix')}")
         report = run_round(chain, "round-3", FIXED, {"miner-1": path})
         show(chain, report)
         left = sum(listing["left"] for listing in report["listings"] if listing["state"] == "open")
         print(f"  {left / ALPHA:,.0f} alpha stays on offer for the rest of the 90 days, to anyone who breaks the fixed rule.")
         print("  Everybody can see that on chain. A team's own scan cannot show it\n")
 
-    list_rule(chain, "reax_s1")
     print("ROUND 4  Another rule, and a claim that looks great on paper: three REAX identities share one GPU")
+    print(f"  Its team {list_rule(chain, 'reax_s1')}")
     shared = Path("strategies/shared_gpu.json")
     claim = run_round(chain, "round-4", "reax_s1", {"claimant": shared})
     naive = reax.Runner("round-4", claim["block_hash"], "reax_s1_no_capacity_probe")
