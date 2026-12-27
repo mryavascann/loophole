@@ -4,7 +4,7 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
-**Live on Bittensor's test network as subnet 770.** [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims and checks the weights of every validator, no wallet needed.
+**Live on Bittensor's test network as subnet 770.** [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims and checks the weights of every validator, no wallet needed. On 27 December 2026 a miner from outside our team was paid for the hole in an old Taoshi (SN8) rule: its sealed claim opened, both of our validators reached the same decision, and the chain sent 24.74 test alpha to UID 6 in block 8,752,390.
 
 [![Watch the 86-second video of our Checkpoint 2 version](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
 

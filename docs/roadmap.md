@@ -17,6 +17,7 @@
 | 23 December | A starting kit for miners: the job in words for a person or a coding agent, and a test bench for their ideas | `python -m loophole.ideas taoshi_before_fix`, and [its tests](../tests/test_ideas.py) |
 | 24 December | We list the rule by which we pay miners ourselves, so whoever breaks Loophole is paid by Loophole | [Its pack](../targets/loophole_payout/SOURCE.md), [the test](../tests/test_loophole_payout.py) that it is the code that runs, and a scan of it at every commit |
 | 24 December | Our subnet on the public test network, number 770: two validators, a listing paid by a real burn of test TAO, and a finder paid by the chain. We ran every account in that round | [The guide](testnet.md). `python -m loophole.testnet verify` replays it, and the payment is the event `IncentiveAlphaEmittedToMiners` in block 8,732,590 |
+| 27 December | The first payment to a miner from outside our team, 24.74 test alpha, for a sealed claim that both of our validators accepted | `python -m loophole.testnet verify` replays it, and the payment is the event `IncentiveAlphaEmittedToMiners` in block 8,752,390 |
 
 ## Next
 

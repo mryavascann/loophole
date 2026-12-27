@@ -30,15 +30,15 @@ The newest accepted pack that a listing has named judges the whole cycle. A clai
 
 ## Take part as a miner
 
-Three listings are open on 26 December 2026. We opened all of them, and what they pay is alpha of the test network:
+Three listings are open on 27 December 2026. We opened all of them, and what they pay is alpha of the test network:
 
 | Rule | What is known |
 | --- | --- |
 | `loophole_v3`, [the code that decides who is paid here](../targets/loophole_payout/SOURCE.md) | No hole. A strategy says when a miner commits, what it sends, from how many hotkeys, and whether it opens a listing itself. If you find a plan that beats honest searching, this subnet pays you for it |
-| `taoshi_before_fix`, a rule of Taoshi (SN8) that its team [fixed in April 2024](../targets/taoshi_sn8/SOURCE.md) | One hole. Two miners sent a claim on 26 December. Both are judged on 27 December, about 11:35 UTC, and a hole is paid only once |
+| `taoshi_before_fix`, a rule of Taoshi (SN8) that its team [fixed in April 2024](../targets/taoshi_sn8/SOURCE.md) | One hole, paid on 27 December to a miner from outside our team, in block 8,752,390. Its fix is not on chain yet, so a later claim is recorded and [waits for it](incentive-design.md#claims-that-wait-for-a-fix) |
 | `bitmind_derived_only_shape_open`, an old rule of BitMind (SN34) | One hole, paid on 24 December. Its fix is on chain, so `submit` holds back a file that uses it |
 
-Start with `loophole_v3`. A new claim on `taoshi_before_fix` comes behind those two. Find a strategy, then register a hotkey and submit it. On 26 December 2026 a place cost 0.0005 test TAO, or 0.0017 with the fees. We asked for our test TAO in the Telegram group of the hackathon and had it the next morning.
+Start with `loophole_v3`. A new claim on `taoshi_before_fix` is paid only if it uses another hole, and only the fix can show that. Find a strategy, then register a hotkey and submit it. On 26 December 2026 a place cost 0.0005 test TAO, or 0.0017 with the fees. We asked for our test TAO in the Telegram group of the hackathon and had it the next morning.
 
 ```console
 python -m loophole.ideas loophole_v3
