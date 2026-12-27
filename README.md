@@ -45,6 +45,10 @@ OoJae, who owns Clearance, tested this in a simulation with the real code. A bea
 
 We found this one by reading. Then we wrote [a short version of the rule](evidence/clearance/SOURCE.md) as a pack, and Loophole's own search found the hole too, in [11 of 11 runs](evidence/clearance-runs.txt). With the new rule it finds none in the same 11. The short version is our text, not Clearance's code, and its miners are simulated.
 
+## A second subnet changed its rule
+
+In our offline simulation, Loophole's search found that one operator could take about two thirds of the weights in [ClearNet](https://github.com/koredeve/clearnet-subnet), another subnet in this hackathon, by sending different solver settings from six hotkeys. Reading the code, we then saw that a single coldkey was enough. ClearNet confirmed it and closed the single-coldkey case [the same day](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c990522ec8bb930d15580b37f4e934bb5): only the best plan from each coldkey now enters scoring. Separate coldkeys remain a limit that ClearNet documents.
+
 ## Who it is for
 
 Subnet teams about to launch or change a reward rule, and teams whose rule is live.
