@@ -124,6 +124,16 @@ A `NOTE` is not a failure. It marks something to look at, for example an ordinar
 - **Whether another machine agrees.** Both processes run on yours. Use the same Python version everywhere.
 - **Whether the code is honest.** On Linux on x86-64 with Landlock [the kernel](incentive-design.md#a-pack-runs-apart) keeps it away from the network and your files. But a pack that is written to fool this check can, so read a stranger's pack before you check it.
 
+## Measure your real miners once
+
+The check shows that `HONEST` earns the same in every world. It cannot show that your miners work like that. So take a day from your validator's log and write what each miner did as one strategy per line. With the pack in `targets/my_rule`:
+
+```console
+python -m loophole.ideas my_rule --try miners.jsonl
+```
+
+Every line gets its G, the careful low end of 20 simulated rounds. Most of them should be close to 1. If most are well above, `HONEST` is weaker than your miners and every G comes out too high. If most are well below, it is stronger than they are and a real flaw looks small. A line that is refused has a mistake in it, or it is a move that `Strategy` does not read yet.
+
 ## Did two validators run the same pack?
 
 `check_pack` prints a pack hash, and every round report holds it as `pack_sha256`. It covers all files in the folder and the shared `targets/common.py`. Only the `.pyc` files that Python puts into `__pycache__` are left out, and a pack that reads one is stopped. The hash is the same on Windows and Linux. Any edit changes it, comments included. It does not cover Python or the rest of Loophole. A validator whose pack files change while it runs stops before it judges anything with them, also in the middle of a round.
