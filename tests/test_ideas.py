@@ -1,6 +1,6 @@
 """The kit that turns a coding agent, or a person, into a miner."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -55,6 +55,25 @@ class Mining(unittest.TestCase):
         self.assertGreater(rows[1].gain, 1.2)
         self.assertEqual([row.gain for row in rows[2:]], [None] * 3)
         self.assertTrue(all(row.note for row in rows[2:]))
+
+    def test_a_file_from_windows_powershell_is_read(self):
+        """It puts a mark in front of UTF-8, and `>` writes UTF-16. The first idea must not be lost to that."""
+        for encoding in ("utf-8-sig", "utf-16"):
+            with self.subTest(encoding=encoding):
+                file = self.ideas(TRIM, PLAIN)
+                file.write_text(file.read_text(encoding="utf-8"), encoding=encoding)
+                self.assertEqual([row.found for row in try_file(RULE, file)], [True, False])
+
+    def test_a_file_that_cannot_be_read_says_why(self):
+        broken = self.root / "broken.jsonl"
+        broken.write_bytes(b'{"name": "\xff"}')
+        for file, told in ((self.root / "missing.jsonl", "No such file"), (broken, "not UTF-8")):
+            with self.subTest(file=file.name), redirect_stderr(io.StringIO()) as error:
+                with self.assertRaises(SystemExit) as stop:
+                    self.run_main(RULE, "--try", file)
+                self.assertEqual(stop.exception.code, 2)
+                self.assertIn(told, error.getvalue())
+                self.assertIn(file.name, error.getvalue())
 
     def test_the_best_finding_is_written_as_it_was_sent(self):
         out = self.root / "found.json"

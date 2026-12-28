@@ -8,6 +8,7 @@ an agent: claude -p "$(python -m loophole.ideas taoshi_before_fix)"
 """
 
 import argparse
+from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 from dataclasses import asdict, dataclass
 import inspect
 import json
@@ -64,12 +65,18 @@ def task(rule):
                        ordinary=json.dumps(asdict(pack.HONEST)), strategy=inspect.getsource(pack.Strategy), bar=MIN_GAIN)
 
 
+def read_lines(file):
+    """Windows PowerShell puts a mark in front of UTF-8, and its `>` writes UTF-16."""
+    data = file.read_bytes()
+    return data.decode("utf-16" if data.startswith((BOM_UTF16_LE, BOM_UTF16_BE)) else "utf-8-sig").splitlines()
+
+
 def try_file(rule, file, pack=None):
     """One row per idea. Lines that are no strategy get the pack's reason."""
     pack = pack or PACKS[rule]
     runners = [pack.Runner("miner", f"draw-{number}", rule) for number in range(DRAWS)]
     rows = []
-    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+    for number, line in enumerate(read_lines(file), 1):
         if not line.strip():
             continue
         try:
@@ -104,6 +111,12 @@ def main(argv=None):
     if not args.ideas:
         print(task(args.rule))
         return 0
+    try:
+        read_lines(args.ideas)
+    except OSError as error:
+        parser.error(f"cannot read {args.ideas}: {error.strerror}")
+    except UnicodeDecodeError:
+        parser.error(f"{args.ideas} is not UTF-8 text")
     rows = try_file(args.rule, args.ideas)
     for row in sorted(rows, key=lambda row: -1 if row.gain is None else row.gain, reverse=True):
         name = getattr(row.strategy, "name", "")
