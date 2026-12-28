@@ -69,7 +69,11 @@ Subnet teams about to launch or change a reward rule, and teams whose rule is li
 
 ## Why not just run the tool yourself?
 
-Do, it is free and runs on your machine. In the demo it finds a 2.0x hole in seconds. A listing buys what your own scan cannot give you:
+Do, it is free and runs on your machine. In the demo it finds a 2.0x hole in seconds.
+
+> Edy Cu, developer of Dryfork, on whether to act on a Loophole finding: "It comes with a plan I can replay, and that is hard to argue with."
+
+A listing buys what your own scan cannot give you:
 
 - **Moves you did not list.** A search tries what its author wrote down. Miners are paid for the move that is not on your list, and if your pack cannot even read it, the claim waits in line until the pack can.
 - **A price on every hole that is left.** The rest of the budget stays on offer for 90 days, to anyone.
