@@ -24,20 +24,30 @@ python -m loophole.demo
 
 **A real case.** In July 2026 BitMind (SN34) released video rewards that paid more for higher resolution. The rule read the resolution from the frame's shorter side, so a 640x640 video cost as much as 480p and was paid as 720p. Sending 480p to every challenge also paid more per dollar than doing what was asked. The top two miner groups were sending only square video, and 99% of it ignored requests for 720p and 1080p, when [one commit](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052c476fdce6d6821acea016431e04d1c) closed both holes, two days after the release.
 
-The demo plays that rule as a new customer would. **G** is reward per dollar, compared with a miner that does what each challenge asks. A claim is paid from 1.2 up.
+The demo plays that rule as a new customer would. **1x** is what a miner earns per dollar when it does what each challenge asks. From **1.2x** up, we call it a hole.
 
-| Step | What happens | G | Paid |
-| --- | --- | ---: | --- |
-| Self-check | The team runs our free search on the three sizes its rule names, and closes what it finds | **2.0** | nothing to pay |
-| | The same search on the corrected rule | 1.15 | looks clean |
-| Search | On the corrected rule, a miner also tries square and tall frames, and picks 640x640 | **2.9** | not yet |
-| Round 1 | The team's pack, its rule wrapped for validators, cannot read a 640x640 file | | the claim keeps its place in line |
-| Round 2 | The team burns 1 TAO more to name a pack that reads any frame | **2.9** | 1,561 alpha to the miner, half of the 3,122 on offer |
-| | A copycat commits a tweaked version | 2.9 | 0 |
-| Round 3 | BitMind's own fix arrives, the team burns 1 TAO more to name it, and the miner tries again | **1.15** | 0, and 1,774 alpha stays on offer, 213 of it from this burn |
-| Round 4 | A false claim: three REAX (SN92) identities share one GPU. On paper it earns 2.7 | **0.9** | 0, REAX pays by measured speed |
+| What happens | Earns per dollar |
+| --- | ---: |
+| The team searches its rule with the three sizes it names. Sending 480p to every challenge pays too much | **2.0x** |
+| It closes that hole and searches again. The rule looks clean | 1.15x |
+| A miner also tries square and tall videos, and 640x640 pays even more | **2.9x** |
+| BitMind's own fix goes in, and the miner tries the same trick again | **1.15x**, closed |
 
 Worlds are drawn from fresh random blocks, so the numbers move a little. The rule and the prices are BitMind's, the team's first scan is our example.
+
+<details>
+<summary><b>Who gets paid, round by round</b></summary>
+
+Three words first. A **pack** is the team's reward rule in one folder, in the form that validators can run. **Alpha** is our subnet's own token, and miners are paid in it. A team **burns** alpha to list its rule or to name a new pack, and at most 80% of what it burns goes on offer to miners. The demo prints the "earns per dollar" number as **G**.
+
+| Round | What happens | Paid |
+| ---: | --- | --- |
+| 1 | The team lists its rule. Its pack cannot read a 640x640 file yet | Nothing yet. The miner's claim keeps its place in line |
+| 2 | The team burns alpha worth 1 TAO to name a pack that reads any frame. A copycat sends a tweaked version of the claim | 1,561 alpha to the miner, half of the 3,122 on offer. 0 to the copycat |
+| 3 | The team burns alpha worth 1 TAO to name the pack with BitMind's fix. The miner tries again | 0. 1,774 alpha stays on offer to anyone who breaks the fixed rule |
+| 4 | A false claim on another rule: three REAX (SN92) identities share one GPU. It looks like 2.7x on paper, but REAX pays by measured speed, so it earns 0.9x | 0 |
+
+</details>
 
 ## Closed before the first live scoring
 
