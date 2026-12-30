@@ -4,7 +4,11 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
-**Live on Bittensor's test network as subnet 770.** [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims and checks the weights of every validator, no wallet needed. On 27 December 2026 a miner from outside our team was paid for the hole in an old Taoshi (SN8) rule: its sealed claim opened, both of our validators reached the same decision, and the chain sent 24.74 test alpha to UID 6 in block 8,752,390.
+Two words come back all the time. A **pack** is your reward rule in one folder, in the form that validators can run. A **listing** puts a pack on offer: your team burns our token, alpha, and up to 80% of that burn goes to the miners who break the rule.
+
+**A miner from outside our team has been paid.** On 27 December 2026, on Bittensor's test network, it sent the hole in an old Taoshi (SN8) rule. Its sealed claim opened, both of our validators reached the same decision, and the chain sent 24.74 test alpha to UID 6 in block 8,752,390. We run there as subnet 770, and [one command](docs/testnet.md#check-us-no-wallet-needed) replays the claims and checks the weights of every validator, no wallet needed.
+
+**One in five subnets had to close such a hole.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. 11 of the 24 had to do it again. [The list, with a link to every change](docs/closed-holes.md).
 
 **We attack our own payout rule too:** [`python -m loophole.selfaudit`](#we-attack-our-own-rule-too) plays seventeen ways to be paid without finding anything new, and all seventeen earn 0.
 
@@ -33,12 +37,14 @@ The demo plays that rule as a new customer would. **1x** is what a miner earns p
 | A miner also tries square and tall videos, and 640x640 pays even more | **2.9x** |
 | BitMind's own fix goes in, and the miner tries the same trick again | **1.15x**, closed |
 
+Square video earns 2.9x here because the team has already closed the 480p hole. On the rule as BitMind released it, with both holes open, it earns about 3.6x.
+
 Worlds are drawn from fresh random blocks, so the numbers move a little. The rule and the prices are BitMind's, the team's first scan is our example.
 
 <details>
 <summary><b>Who gets paid, round by round</b></summary>
 
-Three words first. A **pack** is the team's reward rule in one folder, in the form that validators can run. **Alpha** is our subnet's own token, and miners are paid in it. A team **burns** alpha to list its rule or to name a new pack, and at most 80% of what it burns goes on offer to miners. The demo prints the "earns per dollar" number as **G**.
+**Alpha** is our subnet's own token, and miners are paid in it. A team burns alpha to list its rule or to name a new pack. The demo prints the "earns per dollar" number as **G**.
 
 | Round | What happens | Paid |
 | ---: | --- | --- |
@@ -49,33 +55,33 @@ Three words first. A **pack** is the team's reward rule in one folder, in the fo
 
 </details>
 
-## Closed before the first live scoring
+## How a round works
 
-[Clearance](https://github.com/OoJae/clearance-subnet), another subnet in this hackathon, pays the miner with the best forecasts. We read its public rule on 25 December 2026. A leader that lost the crown was still paid for some weeks, so it could lose on purpose to its own second hotkey, again and again, and refill that pay.
+![One round: commit, new block, reveal, replay, pay](docs/images/round.svg)
 
-OoJae, who owns Clearance, tested this in a simulation with the real code. A beaten leader that had done this, and then came back to within 2% of the better miner, kept about 41% of the pay over the next 13 weekly results. An honest one kept about 4%. The same evening [the rule changed](https://github.com/OoJae/clearance-subnet/commit/0580aa26e2d919ad6ba0568d429526bf76fd80d8): only the current leader is paid.
+- **A commitment opens only for its owner.** It covers the miner's hotkey and a random salt, so copying a pending hash is useless.
+- **Strategies are data, not code.** A validator never executes anything a miner wrote.
+- **The test worlds do not exist until commitments close.** They come from a later block's hash.
+- **One flaw is paid once.** It goes to the first strategy that still earns when only that flaw is left open. Copies, tweaks and mixes of paid flaws show nothing new.
+- **Whoever was on chain first is paid.** A flaw is paid only to a miner who committed before the hash of its fix. So a team can publish its fix without paying for it.
+- **Validators vote a new rule in.** A team's pack counts once validators with more than half of the stake have [approved it on chain](docs/add-your-rule.md#how-validators-accept-it). No code changes for a new customer.
+- **On a live rule, your team reads a finding first.** Everybody else sees it after a time you set. Then it is paid, whether you have fixed it or not.
 
-We found this one by reading. Then we wrote [a short version of the rule](evidence/clearance/SOURCE.md) as a pack, and Loophole's own search found the hole too, in [11 of 11 runs](evidence/clearance-runs.txt). With the new rule it finds none in the same 11. The short version is our text, not Clearance's code, and its miners are simulated.
+[Incentive design and threat model](docs/incentive-design.md) has the reasons and the attacks, including those that still work.
 
-## Three holes, closed the day they were found
+## Three teams changed their rule after our check
 
-[Assay](https://github.com/AncungAulia/assay), another subnet in this hackathon, pays miners to catch wrong answers from data APIs. Aulia, who owns it, asked us to test its scoring. On 26 December 2026 Loophole's search ran on the real scoring code, in a simulation of its sellers, prices and rival miners. An ordinary miner wins 18 of 48 rounds there.
+All three are subnets in this hackathon, and all three changed the rule on the day they heard. [The full stories, with the numbers and the runs](docs/found-in-other-subnets.md).
 
-In version 4, one wrong price counted again for each spelling, such as `ETH` and `eth`. A right price could pass as an error through its time stamp. We had guessed both from the code and let the search try them. All 7 runs used the first, one also the second, and their plans won 36 to 48 rounds. [Version 5](https://github.com/AncungAulia/assay/commit/6ccfbff57d0a28bfd47abc519f03af937678027d) closed both.
-
-In version 5, an error that Assay had planted to check its miners could count twice: once by its field name, once with the name left empty. For version 4 we had guessed that two fields might do that, but not the empty one. The search found it in all 4 long runs and none of the 5 short ones, before we read the new code. Those plans won 31 to 34 rounds. [Version 6](https://github.com/AncungAulia/assay/commit/fe392ab96928fd8b50eb294d06b6f1aafa9513d3) closed it.
-
-[What the searches printed](evidence/assay-runs.txt), with every plan and the rounds it won.
-
-## A third subnet changed its rule
-
-In our offline simulation, Loophole's search found that one operator could take about two thirds of the weights in [ClearNet](https://github.com/koredeve/clearnet-subnet), another subnet in this hackathon, by sending different solver settings from six hotkeys. Reading the code, we then saw that a single coldkey was enough. ClearNet confirmed it and closed the single-coldkey case [the same day](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c990522ec8bb930d15580b37f4e934bb5): only the best plan from each coldkey now enters scoring. Separate coldkeys remain a limit that ClearNet documents.
+- **[Assay](https://github.com/AncungAulia/assay)** pays miners to catch wrong answers from data APIs. The search ran on its real scoring code, in a simulation, and found three holes. [Version 5](https://github.com/AncungAulia/assay/commit/6ccfbff57d0a28bfd47abc519f03af937678027d) and [version 6](https://github.com/AncungAulia/assay/commit/fe392ab96928fd8b50eb294d06b6f1aafa9513d3) closed them.
+- **[ClearNet](https://github.com/koredeve/clearnet-subnet)**: in our offline simulation, the search found that one operator with six hotkeys could take about two thirds of the weights. [Now](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c990522ec8bb930d15580b37f4e934bb5) only the best plan from each coldkey is scored. Separate coldkeys remain a limit that ClearNet documents.
+- **[Clearance](https://github.com/OoJae/clearance-subnet)** still paid a beaten leader for some weeks, so it could lose on purpose to its own second hotkey. We found this one by reading. The rule [changed](https://github.com/OoJae/clearance-subnet/commit/0580aa26e2d919ad6ba0568d429526bf76fd80d8), and on our short version of it the search found the hole too, in 11 of 11 runs.
 
 ## Who it is for
 
 Subnet teams about to launch or change a reward rule, and teams whose rule is live.
 
-**One in five has been there, and almost half of those more than once.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. 11 of the 24 had to do it again. On Hippius (SN75), 90 families of nodes with about 15 GiB each took 38.7% of the storage emission. On Almanac (SN41), one group of 24 near-identical agents took 74.8% of the forecasting share. [The list, with a link to every change](docs/closed-holes.md).
+What it costs to be late: on Hippius (SN75), 90 families of nodes with about 15 GiB each took 38.7% of the storage emission. On Almanac (SN41), one group of 24 near-identical agents took 74.8% of the forecasting share. Both are on [the list](docs/closed-holes.md).
 
 ## Why not just run the tool yourself?
 
@@ -102,20 +108,6 @@ A team burns Loophole alpha to list its rule. At most 80% of that burn can ever 
 | Owner who plants a hole and wins everything | -2.75 |
 
 [The full economics](docs/economics.md) also covers when a miner is better off reporting a flaw than using it.
-
-## How a round works
-
-![One round: commit, new block, reveal, replay, pay](docs/images/round.svg)
-
-- **A commitment opens only for its owner.** It covers the miner's hotkey and a random salt, so copying a pending hash is useless.
-- **Strategies are data, not code.** A validator never executes anything a miner wrote.
-- **The test worlds do not exist until commitments close.** They come from a later block's hash.
-- **One flaw is paid once.** It goes to the first strategy that still earns when only that flaw is left open. Copies, tweaks and mixes of paid flaws show nothing new.
-- **Whoever was on chain first is paid.** A flaw is paid only to a miner who committed before the hash of its fix. So a team can publish its fix without paying for it.
-- **Validators vote a new rule in.** A team's pack counts once validators with more than half of the stake have [approved it on chain](docs/add-your-rule.md#how-validators-accept-it). No code changes for a new customer.
-- **On a live rule, your team reads a finding first.** Everybody else sees it after a time you set. Then it is paid, whether you have fixed it or not.
-
-[Incentive design and threat model](docs/incentive-design.md) has the reasons and the attacks, including those that still work.
 
 ## We attack our own rule too
 
@@ -147,7 +139,7 @@ cp -r targets/TEMPLATE targets/my_rule
 python -m loophole.check_pack my_rule
 ```
 
-- **Search** finds square frames for everything at about 3.6 on BitMind's released rule, and 480p for everything at 2.0. On `bitmind_after_fix` it finds nothing above 1.2.
+- **Search** finds square frames for everything at about 3.6 on BitMind's released rule, with both holes open, and 480p for everything at 2.0. On `bitmind_after_fix` it finds nothing above 1.2.
 - **Ideas** prints the whole job for a coding agent or for you, and with `--try ideas.jsonl` it tests your ideas. It matters where a list ends: on [Taoshi's (SN8) trading rule](targets/taoshi_sn8/SOURCE.md) there are 2.5 × 10^29 strategies. After 100 tries, random picks found its fee loophole in none of 10 runs and our reference search in 7.
 - **Check** tells you whether validators would agree on your rule. Drop your scoring code into the copied folder first. [Add your rule](docs/add-your-rule.md).
 
