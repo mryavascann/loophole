@@ -4,13 +4,22 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
-Two words come back all the time. A **pack** is your reward rule in one folder, in the form that validators can run. A **listing** puts a pack on offer: your team burns our token, alpha, and up to 80% of that burn goes to the miners who break the rule.
+**Three subnets in this hackathon changed their reward rule the same day we told them what was open:** Assay, ClearNet and Clearance. [What was open and what they changed](#three-teams-changed-their-rule-after-our-check).
 
-**A miner from outside our team has been paid.** On 27 December 2026, on Bittensor's test network, it sent the hole in an old Taoshi (SN8) rule. Its sealed claim opened, both of our validators reached the same decision, and the chain sent 24.74 test alpha to UID 6 in block 8,752,390. We run there as subnet 770, and [one command](docs/testnet.md#check-us-no-wallet-needed) replays the claims and checks the weights of every validator, no wallet needed.
+**A miner from outside our team has been paid.** On 27 December 2026, on Bittensor's test network, it sent the hole in an old Taoshi (SN8) rule, and the chain sent it 24.74 test alpha in block 8,752,390. [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims on our subnet, 770, and checks the weights of every validator. No wallet needed.
 
-**One in five subnets had to close such a hole.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. 11 of the 24 had to do it again. [The list, with a link to every change](docs/closed-holes.md).
+**One in five subnets had to close such a hole.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. [The list, with a link to every change](docs/closed-holes.md).
 
-**We attack our own payout rule too:** [`python -m loophole.selfaudit`](#we-attack-our-own-rule-too) plays seventeen ways to be paid without finding anything new, and all seventeen earn 0.
+One of them is BitMind (SN34). This is what a square 640x640 video, sent to every challenge, earned per dollar next to a miner that did what was asked:
+
+| BitMind's rule, in our simulation | Square video earns |
+| --- | ---: |
+| With the hole open | **2.9x** |
+| With BitMind's own fix | **1.15x** |
+
+Ordinary work earns 1x. Below 1.2x we do not call it a hole, and nobody is paid for it.
+
+**Want yours checked? The first check is free and private.** You give permission and one commit. We write the test, search your rule, and only you see the result. [How it works](docs/go-to-market.md#the-first-offer-a-free-private-pilot).
 
 [![Watch the 86-second video of our Checkpoint 2 version](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
 
@@ -27,7 +36,7 @@ A miner seals its claim on chain, which is its commitment, and opens it later. V
 - **The test worlds do not exist until commitments close.** They come from a later block's hash.
 - **One flaw is paid once.** It goes to the first strategy that still earns when only that flaw is left open. Copies, tweaks and mixes of paid flaws show nothing new.
 - **Whoever was on chain first is paid.** A flaw is paid only to a miner who committed before the team put the hash of its fix on chain. So a team can publish its fix without paying for it.
-- **Validators vote a new rule in.** A team's pack counts once validators with more than half of the stake have [approved it on chain](docs/add-your-rule.md#how-validators-accept-it). No code changes for a new customer.
+- **Validators vote a new rule in.** A team hands in its rule as a **pack**: one folder with its scoring code, in a form that validators can run. It counts once validators with more than half of the stake have [approved it on chain](docs/add-your-rule.md#how-validators-accept-it). No code changes for a new customer.
 - **On a live rule, your team reads a finding first.** Everybody else sees it after a time you set. Then it is paid, whether you have fixed it or not.
 
 [Incentive design and threat model](docs/incentive-design.md) has the reasons and the attacks, including those that still work.
@@ -60,7 +69,7 @@ Square video earns 2.9x here because the team has already closed the 480p hole. 
 <details>
 <summary><b>Who gets paid, round by round</b></summary>
 
-**Alpha** is our subnet's own token, and miners are paid in it. A team burns alpha to list its rule or to name a new pack. The demo prints the "earns per dollar" number as **G**.
+**Alpha** is our subnet's own token, and miners are paid in it. A team burns alpha to put its rule on offer. That offer is a **listing**, and up to 80% of the burn goes to the miners who break the rule. Naming a new pack costs a small burn too. The demo prints the "earns per dollar" number as **G**.
 
 | Round | What happens | Paid |
 | ---: | --- | --- |
@@ -110,7 +119,7 @@ A listing buys what your own scan cannot give you:
 
 ## Who pays, and what miners earn
 
-A team burns Loophole alpha to list its rule. At most 80% of that burn can ever be paid out, so an owner who plants a hole in its own listing loses money. Each flaw earns half of what is left, once. What nobody finds stays burned. Miners search first and register only with a finding in hand.
+A team burns Loophole alpha to open a **listing**, the offer to break its rule for 90 days. At most 80% of that burn can ever be paid out, so an owner who plants a hole in its own listing loses money. Each flaw earns half of what is left, once. What nobody finds stays burned. Miners search first and register only with a finding in hand.
 
 | Worked example, not an offer | TAO |
 | --- | ---: |
