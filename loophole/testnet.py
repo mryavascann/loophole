@@ -24,6 +24,7 @@ import secrets
 import tempfile
 import time
 import traceback
+from types import SimpleNamespace
 from typing import Callable
 from urllib.parse import urlparse
 
@@ -92,6 +93,43 @@ def positive(text):
     if int(text) < 1:
         raise argparse.ArgumentTypeError("at least 1")
     return int(text)
+
+
+class Patient:
+    """A client whose reads wait when a public node says that it has looked up enough old blocks for now.
+
+    Then it connects anew, because after such waits the old connection once stopped answering without a word.
+    Transactions are not tried again here, because one that was refused may have landed all the same."""
+
+    READS = ("query", "query_map", "query_batch", "runtime", "block_info")
+
+    def __init__(self, sub, connect, refused):
+        self.sub, self.connect, self.refused = sub, connect, refused
+
+    def __getattr__(self, name):
+        if name in self.READS:
+            return partial(self.read, lambda *what, **where: getattr(self.sub, name)(*what, **where))
+        return getattr(self.sub, name)
+
+    def at(self, block):
+        """The one thing we ask a view for: what a hotkey had stored by then."""
+        stored = partial(self.read, lambda **asked: self.sub.at(block).identity.commitment(**asked))
+        return SimpleNamespace(identity=SimpleNamespace(commitment=stored))
+
+    def read(self, call, *args, **kwargs):
+        wait, waited = 30, 0
+        while True:
+            try:
+                return call(*args, **kwargs)
+            except self.refused as error:
+                if error.status_code == 403 or waited >= 3600:
+                    raise
+                seconds = int(error.retry_after) if str(error.retry_after).isdecimal() else wait
+            print(f"  the node has looked up enough old blocks for now, waiting {seconds} seconds", flush=True)
+            self.sub.close()
+            time.sleep(seconds)
+            self.sub = self.connect()
+            wait, waited = min(2 * wait, 600), waited + max(1, seconds)
 
 
 class PublicChain(SubtensorChain):
@@ -754,6 +792,8 @@ def main(argv=None):
     command.add_argument("pack", help=f"a folder with your own pack, or one of ours: {', '.join(VERSIONS)}")
     command.add_argument("--rule", help="for your own pack: the rule that the listing is for")
     command.add_argument("--tao", type=float, help="how much to burn, by default the least that works")
+    command.add_argument("--as", dest="signer", type=signer, metavar="NAME",
+                         help="your wallet as wallet/hotkey. Its coldkey pays, and the hotkey need not exist (default: our own)")
     command = commands.add_parser("read")
     command.add_argument("--key", type=Path, default=TEAM_KEY, dest="team_key", metavar="FILE",
                          help="made with `python -m loophole.private FILE` (default: the key of our example team)")
@@ -771,7 +811,7 @@ def main(argv=None):
     if record is None and args.command not in ("plan", "up"):
         parser.error(f"{args.record} is missing: `up` writes it")
     netuid, since = (record["netuid"], record["since"]) if record else (None, None)
-    name = "-".join(args.signer) if "signer" in args else args.command
+    name = "-".join(args.signer) if getattr(args, "signer", None) else args.command
     # `since` tells apart two subnets that once had the same number.
     root = Path(tempfile.mkdtemp()) if args.command == "verify" else Path("runs") / f"testnet-{netuid}-{since}" / name
     args.team_key = getattr(args, "team_key", TEAM_KEY)
@@ -804,6 +844,8 @@ def main(argv=None):
         if args.command not in ("plan", "verify", "read") and (reason := refusal(chain.genesis, args.endpoint, args.dev)):
             raise SystemExit(f"refused: {reason}")
         chain.unread = since or chain.unread
+        if args.command != "validate":  # that one says what it owes before it tries again, see Validator.repeat
+            chain.sub = Patient(chain.sub, partial(chain.bt.Subtensor, args.endpoint), chain.bt.RpcPolicyError)
         return chain
 
     if args.command == "validate":
@@ -824,7 +866,8 @@ def main(argv=None):
             args.refused = {version.digest for version in versions} - args.since.keys()
             if args.command == "read":
                 return read(chain, args, since)
-            return list_rule(chain, args, wallet(HOTKEYS["validator-1"] if args.pack in NAMES["loophole"] else TEAM))
+            ours = (HOTKEYS["validator-1"] if args.pack in NAMES["loophole"] else TEAM,)
+            return list_rule(chain, args, wallet(*(args.signer or ours)))
     except Outdated as error:
         raise SystemExit(str(error)) from None
     setup = Setup(chain, args, {**{key: wallet(coldkey, key) for key, coldkey in HOTKEYS.items()}, TEAM: wallet(TEAM)})

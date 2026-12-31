@@ -85,6 +85,22 @@ The vote is on chain. A row counts from the first cycle that opens after validat
 
 A later version of your rule goes into a folder of its own, under the same `--target`. A validator refuses to start if a folder does not match its hash, and it [runs every pack apart](incentive-design.md#a-pack-runs-apart) from its key. If a pack turns out wrong, `--refuse` writes a row against it, and that one is voted on in the same way. From then on the version before it judges again, or a later one that counts already, and the claims on record get a new look without it. What the pack had judged earlier stands, because the chain has paid for it, and no listing pays more than it burned. A file that it had turned down is not on record, so the first who sends it again is paid. A pack that hangs lets nobody finish the cycle. Then `--refuse --since 1450` names that cycle, and validators go on from there once most of the stake agrees and they have the new list. For cycles before that vote, `verify` judges as if the pack had been out already, so it shows rows as different that were right when they were sent.
 
+## List it for the first time
+
+A listing is what pays miners. On the test network it takes these steps, and only the first and the last are yours:
+
+1. **You** send the pack as above, in one pull request.
+2. **We** read its code and merge it. Then validators approve it, and it counts from the next cycle on, so within 72 minutes.
+3. **You** burn for it with your own wallet:
+
+```console
+python -m loophole.testnet list packs/my_rule_1 --rule my_rule --as YOUR_WALLET/default
+```
+
+Only the coldkey signs. You need no hotkey, no place on our subnet and no alpha: the command buys alpha with your test TAO and burns it in the same transaction. Without `--tao` it takes the least that works, 1.1 test TAO on 31 December 2026, and refuses if validators do not use the pack yet. The listing pays from the next cycle on, for 90 days or until its money is gone. `verify` shows what is left of it and how many plans miners have tried.
+
+Before it signs, the command reads the subnet's history from the public node. That node limits how much of it one address may read at a time, so the command may say that it waits, and then goes on by itself. On 31 December 2026 this took 22 minutes.
+
 ## If your rule is already live
 
 Let your team read every finding first. Make a key and add its public half, which the command prints, to `pack.py` with an embargo and the number of your subnet. The file holds the secret half, so keep it to yourself:

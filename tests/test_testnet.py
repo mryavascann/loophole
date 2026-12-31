@@ -4,6 +4,7 @@ from argparse import ArgumentTypeError
 from contextlib import redirect_stderr, redirect_stdout
 from importlib.util import module_from_spec, spec_from_file_location
 from dataclasses import asdict, replace
+from functools import partial
 import io
 import json
 from pathlib import Path
@@ -233,7 +234,7 @@ class Refusing(unittest.TestCase):
                     main(["--dev", "--record", str(record), *command])
         self.assertEqual((node.calls, node.published), ([], []))
 
-    def with_packs(self, packs, command, since=0, burns=(), refused=None):
+    def with_packs(self, packs, command, since=0, burns=(), refused=None, wallet=lambda *_: WALLETS[TEAM]):
         """Run one command where the record names these packs, and this checkout holds the packs a, b, c and d."""
         folder = Path(f"test-{uuid4().hex}")
         self.addCleanup(shutil.rmtree, folder)
@@ -245,12 +246,47 @@ class Refusing(unittest.TestCase):
         node.keys[6] = {0: "validator-1"}
         node.burns += burns
         with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder)), \
-                patch.object(testnet, "dev_wallet", lambda *_: WALLETS[TEAM]), \
+                patch.object(testnet, "dev_wallet", wallet), \
                 patch.object(testnet, "refusal", lambda *_: None), redirect_stdout(io.StringIO()) as self.output, \
                 patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a"), Version(None, "b"), Version(None, "c", since, refused)],
                                                          "loophole": [Version(None, "e")], "taoshi": [Version(None, "d")]}):
             main(["--dev", "--record", str(record), *command])
         return node
+
+    def test_a_read_waits_when_the_node_has_looked_up_enough_old_blocks(self):
+        """The public node counts reads of old blocks. Every command but `validate` starts with thousands of them."""
+        class Refused(Exception):
+            def __init__(self, status_code=None, retry_after=None):
+                self.status_code, self.retry_after = status_code, retry_after
+
+        answers, asked, waits, closed = [], [], [], []
+
+        def answer(*what, **where):
+            asked.append((what, where))
+            if isinstance(result := answers.pop(0), Exception):
+                raise result
+            return result
+
+        view = SimpleNamespace(identity=SimpleNamespace(commitment=answer))
+        nodes = iter([SimpleNamespace(query=answer, submit_call=answer, at=lambda block: view, block=number,
+                                      close=partial(closed.append, number)) for number in range(200)])
+        reader = testnet.Patient(next(nodes), partial(next, nodes), Refused)
+        with patch.object(testnet.time, "sleep", waits.append), redirect_stdout(io.StringIO()) as output:
+            answers += [Refused(), Refused(retry_after="5"), Refused(), "found"]
+            self.assertEqual(reader.query("item", [1], block=3), "found")
+            self.assertEqual((waits, asked), ([30, 5, 120], [(("item", [1]), {"block": 3})] * 4))
+            self.assertEqual((closed, reader.block), ([0, 1, 2], 3))  # it goes on with a new connection
+            self.assertIn("waiting 30 seconds", output.getvalue())
+            answers += [Refused(), "stored"]
+            self.assertEqual(reader.at(3).identity.commitment(netuid=6), "stored")
+            for method, error in ((reader.submit_call, Refused()), (reader.query, Refused(status_code=403)), (reader.query, KeyError())):
+                answers.append(error)
+                with self.assertRaises(type(error)):  # a transaction is sent once, and no wait helps against a closed door
+                    method()
+            answers += [Refused() for _ in range(100)]
+            with self.assertRaises(Refused):
+                reader.query()
+        self.assertLess(sum(waits), 2 * 3600)
 
     def test_a_checkout_whose_packs_changed_is_refused(self):
         """Burns name packs by hash. With other files every old listing would mean nothing, and all debts be gone."""
@@ -287,6 +323,19 @@ class Refusing(unittest.TestCase):
                 node.keys[6] = {0: "validator-1"}
                 main(["--dev", "--record", str(record), "list", pack])
                 self.assertEqual([(burn.lister, burn.rule) for burn in node.burns], [(payer, rule)])
+
+    def test_any_team_lists_with_a_wallet_of_its_own(self):
+        """A listing belongs to the coldkey that burned for it, so a customer must be able to name its own."""
+        asked = []
+
+        def wallet(coldkey, _):
+            asked.append(coldkey.rpartition("/")[2])
+            return WALLETS[TEAM]
+
+        for command, coldkey in ((["--as", "acme/main"], "acme"), (["--as", "finder-1"], HOTKEYS["finder-1"]), ([], TEAM)):
+            with self.subTest(command):
+                node = self.with_packs(["a", "b"], ["list", "with_fix", *command], wallet=wallet)
+                self.assertEqual((asked.pop(), asked, node.calls), (coldkey, [], [("list_rule", "c")]))
 
     def test_a_listing_cannot_open_with_a_pack_that_validators_do_not_use_yet(self):
         """It would pay for nothing until then. The node is at block 1000, so a burn counts from cycle 3."""
