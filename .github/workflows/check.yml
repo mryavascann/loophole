@@ -1,0 +1,53 @@
+# The check that anybody can run, on GitHub's machine every six hours. It has no wallet, no key and no secret, and it only
+# reads the public test network. The page of each run shows the result. The file that it leaves holds what the chain stored
+# since the newest one in evidence/. Whoever uses that file need not trust it: every value in it is proven when it is read.
+name: check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3,9,15,21 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: check
+defaults:
+  run:
+    shell: bash # with pipefail, so that tee cannot hide a failed check
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120 # the public node opens only so many old blocks a minute, and a check waits for it
+    env:
+      PYTHONUNBUFFERED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -q bittensor==11.3.16 pynacl==1.6.2
+      - name: Replay every claim and compare the weights of every validator
+        run: |
+          mkdir -p runs/new
+          python -m loophole.testnet verify --save --json runs/check.json 2>&1 | tee runs/check.txt
+      - name: Show it on the page of this run
+        if: always()
+        run: |
+          git ls-files --others evidence | xargs -r cp -t runs/new
+          {
+            echo '```text'
+            sed -n '/ cycles on subnet /,$p' runs/check.txt
+            echo '```'
+            echo '<details><summary>Cycle by cycle</summary>'
+            echo
+            echo '```text'
+            cat runs/check.txt
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: check-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runs/
