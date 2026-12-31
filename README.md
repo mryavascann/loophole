@@ -146,8 +146,6 @@ At mainnet prices of 22 December 2026. The team's purchase lifts the alpha price
 
 **Our payout rule is a target like any other.** [Its pack](targets/loophole_payout/SOURCE.md) runs three versions of it, from the bytes on chain to the ledger. On the first, copying the example from a team's own fix earned 3.5 times ordinary work. The third is the code that runs today: none of 805 plans beats it, and GitHub scans it again at every commit. It is on offer on our test subnet too, at our cost, so whoever breaks Loophole is paid by Loophole.
 
-Temp3st (@0xTemp3st), who runs [GlassBox](https://github.com/KINGots7/glassbox-subnet) (testnet 768), tried from outside: our repo's search plus 83 hand-picked plans. None beat honest play, best 1.00.
-
 ## It also runs on a real subtensor node
 
 The same rounds run on the official `subtensor` node, on a private chain: real burns, registrations, signed commitments, seeds from a real block hash, and weights read back from chain storage. In the recorded run the team burns 85.5 alpha, the chain pays the first finder 34.2 and, once the fix arrives, the second finder 17.2. The copycat gets nothing.
