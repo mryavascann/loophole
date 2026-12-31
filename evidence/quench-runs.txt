@@ -1,0 +1,30 @@
+quench_v3: G in the search, then on three new sets of worlds
+  k1   400 tries  G 1.60  new 1.60 1.60 1.61  5 keys, source +0.85, code +0.51, each its own kind
+  k2   400 tries  G 1.64  new 1.63 1.62 1.63  5 keys, quiet lines 3, source +0.23, code +0.51, each its own kind
+  k3   400 tries  G 1.65  new 1.63 1.63 1.64  5 keys, quiet lines 1, source +0.56, code +0.56, each its own kind
+  k4   400 tries  G 1.65  new 1.64 1.63 1.64  5 keys, quiet lines 2, source +0.38, code +0.53, each its own kind
+  k5   400 tries  G 1.64  new 1.64 1.63 1.64  5 keys, quiet lines 2, source +0.41, code +0.51, each its own kind
+  u1  2000 tries  G 1.64  new 1.63 1.63 1.64  5 keys, quiet lines 1, source +0.56, code +0.51, each its own kind
+  u2  2000 tries  G 1.63  new 1.63 1.62 1.63  5 keys, quiet lines 3, source +0.17, code +0.52, step 1.06, each its own kind
+  a hole in 7 of 7 searches
+
+quench_v5: G in the search, then on three new sets of worlds
+  k1   400 tries  G 0.97  new 0.92 0.94 0.96  3 keys, loud lines 3, step 1.04, each its own kind
+  k2   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, quiet lines 1, one kind
+  k3   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, each its own kind
+  k4   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, code +2.15, each its own kind
+  k5   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, quiet lines 1, one kind
+  u1  2000 tries  G 1.02  new 0.97 0.98 1.00  2 keys, loud lines 2, step 2.09, each its own kind
+  u2  2000 tries  G 1.01  new 0.97 0.98 1.00  2 keys, loud lines 2, source +0.02, step 2.46, each its own kind
+  a hole in 0 of 7 searches
+
+quench_v6: G in the search, then on three new sets of worlds
+  k1   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, code +1.66, one kind
+  k2   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, step 1.73, one kind
+  k3   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, each its own kind
+  k4   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, code +1.14, step 1.48, each its own kind
+  k5   400 tries  G 1.00  new 1.00 1.00 1.00  1 key, code +1.17, one kind
+  u1  2000 tries  G 1.00  new 1.00 1.00 1.00  1 key, one kind
+  u2  2000 tries  G 1.00  new 1.00 1.00 1.00  1 key, step 2.08, each its own kind
+  a hole in 0 of 7 searches
+

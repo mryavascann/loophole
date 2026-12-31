@@ -97,6 +97,8 @@ Where to check these three, and the count of closed holes. Dates are UTC.
 | Clearance, our short version of the rule: found in 11 of 11 runs, in none after the change | `python scripts/clearance_runs.py`, about four minutes. [What it printed](evidence/clearance-runs.txt) | Runs and fix, 25 December 2026 |
 | 24 of 119 subnets closed a hole, 11 of them again | [A link to every change](evidence/closed-holes.csv) and [how we counted](docs/closed-holes.md#how-we-counted) | Changes up to 22 December 2026 |
 
+On our short version of [Quench](https://github.com/fexx301/quench)'s pay rule, the search reached a hole that its owner had already closed, and nothing in 6,000 tries each on version 5 and an early version 6. [One weakness that we saw by reading](docs/found-in-other-subnets.md#quench-one-old-hole-then-nothing-new) is fixed too.
+
 ## Who it is for
 
 Subnet teams about to launch or change a reward rule, and teams whose rule is live.
