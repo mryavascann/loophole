@@ -99,7 +99,7 @@ python -m loophole.testnet list packs/my_rule_1 --rule my_rule --as YOUR_WALLET/
 
 Only the coldkey signs. You need no hotkey, no place on our subnet and no alpha: the command buys alpha with your test TAO and burns it in the same transaction. Without `--tao` it takes the least that works, 1.1 test TAO on 31 December 2026, and refuses if validators do not use the pack yet. The listing pays from the next cycle on, for 90 days or until its money is gone. `verify` shows what is left of it and how many plans miners have tried.
 
-Before it signs, the command reads the subnet's history from the public node. That node limits how much of it one address may read at a time, so the command may say that it waits, and then goes on by itself. On 31 December 2026 this took 22 minutes.
+Before it signs, the command reads the subnet's history: most of it from [files in this repository](testnet.md#check-us-no-wallet-needed), which it holds to what the chain says, and the rest from the public node. On 31 December 2026 this took half a minute, and each day since the newest file adds a few minutes. The node limits how much one address may read at a time, so the command may say that it waits, and then goes on by itself.
 
 ## If your rule is already live
 

@@ -148,6 +148,8 @@ class Patient:
 class PublicChain(SubtensorChain):
     """The subnet as anybody can read it: no miner is known in advance, and a week of blocks takes minutes."""
 
+    earlier = None  # reads the first part of the history from files, see `from_files`
+
     def __init__(self, endpoint, netuid, validator=None, root=Path("runs")):
         super().__init__(endpoint, netuid, validator, [], root)
         self.genesis = self.rpc("chain_getBlockHash", 0)
@@ -501,8 +503,38 @@ def target_of(chain, args, number):
     return rules[args.rule], targets[rules[args.rule]]
 
 
+def kept_files(netuid):
+    """(the folder with the files of `verify`, those files)."""
+    folder = Path("evidence") / f"testnet-{netuid}"
+    return folder, sorted(folder.glob(f"*{SUFFIX}"))
+
+
+def from_files(chain, connect, endpoint):
+    """Take the listings and the pay up to the end of the files of `verify`. They are held to state roots that the node
+    tells live, so a wrong file changes nothing. If this fails, the node is asked for all of it."""
+    folder, files = kept_files(chain.netuid)
+    first = chain.unread
+    if not files:
+        return
+    try:
+        with Light(endpoint, first - 2, lambda final, kept: min(final, settled(kept or 0)), files) as light, no_symbols(light.endpoint):
+            roots = light.prepare()
+            if light.head <= first:
+                return
+            early = connect(CheckedChain, light.endpoint)
+            early.since = first
+            early.advance(light.head)
+    except Exception as error:
+        print(f"{folder.as_posix()} was no help, so the node is asked for everything: {type(error).__name__}: {error}", flush=True)
+        return
+    chain.burns, chain.payouts, chain.unread = early.burns, early.payouts, light.head + 1
+    print(f"the history up to block {light.head:,} comes from {folder.as_posix()}, held to {roots:,} state roots read live", flush=True)
+
+
 def read_up(chain):
-    """Read all blocks up to now, in twenty parts, and say after each how far it is. The first time this takes minutes."""
+    """Read all blocks up to now, in twenty parts, and say after each how far it is. Without files this takes minutes."""
+    if chain.earlier:
+        chain.earlier()
     first, head, start = chain.unread, chain.final, time.monotonic()
     if (total := head - first) > CYCLE:
         print(f"reading {total} blocks of the subnet's history first, nothing is sent before that is done", flush=True)
@@ -835,8 +867,9 @@ def no_symbols(endpoint):
 
 def check(connect, args, netuid, since):
     """`verify`, with the files that spare it nearly all questions a public node answers slowly."""
-    folder = Path("evidence") / f"testnet-{netuid}"
-    files = [] if args.from_chain else sorted(folder.glob(f"*{SUFFIX}"))
+    folder, files = kept_files(netuid)
+    if args.from_chain:
+        files = []
 
     def start(kept):
         """Where the live part starts. What a file says about its end is only a wish, so it is moved to the end of a cycle."""
@@ -984,6 +1017,8 @@ def main(argv=None):
         if args.command not in ("plan", "verify", "read") and (reason := refusal(chain.genesis, args.endpoint, args.dev)):
             raise SystemExit(f"refused: {reason}")
         chain.unread = since or chain.unread
+        if args.command in ("submit", "list") and kind is PublicChain:
+            chain.earlier = partial(from_files, chain, connect, endpoint)
         if args.command != "validate":  # that one says what it owes before it tries again, see Validator.repeat
             chain.sub = Patient(chain.sub, partial(chain.bt.Subtensor, endpoint), chain.bt.RpcPolicyError)
         return chain

@@ -363,6 +363,38 @@ class Refusing(unittest.TestCase):
             with self.subTest(error), patch.object(testnet, "read_up", nothing_was_read), self.assertRaisesRegex(SystemExit, error):
                 self.with_packs(["a"], ["list", *words], **given)
 
+    def with_files(self, node, until, connect=None):
+        """A live chain whose history up to `until` is in files, and the blocks that it asked the node about."""
+        chain, asked = TestChain(node, 6, Path("runs"), since=1), []
+        chain.eventful = lambda first, last: asked.append((first, last)) or TestChain.eventful(chain, first, last)
+        light = port()
+        light.return_value.__enter__.return_value.configure_mock(head=until, **{"prepare.return_value": 7})
+        with patch.multiple(testnet, Light=light, kept_files=lambda netuid: (Path("evidence"), [Path("evidence/1.xz")])):
+            chain.earlier = partial(testnet.from_files, chain, connect or (lambda *_: TestChain(node, 6, Path("runs"), since=1)), "ws://node")
+            testnet.read_up(chain)
+        return chain, asked
+
+    def test_what_the_files_of_verify_hold_is_not_asked_again(self):
+        """A miner and a customer waited 20 minutes for the history, although the check of it takes one."""
+        node = Node()
+        node.block = 5000
+        node.burns = [Burn(at, 0, "team", RULE, "a", TAO, 10**12, TAO) for at in (500, 3000, 3001, 4900)]
+        chain, asked = self.with_files(node, 3000)
+        self.assertEqual([burn.block for burn in chain.burns], [500, 3000, 3001, 4900])
+        self.assertEqual((asked[0][0], chain.unread), (3001, chain.block + 1))
+
+    def test_files_that_cannot_help_only_make_it_slower(self):
+        def broken(*_):
+            raise OSError("no port")
+
+        node = Node()
+        node.block = 5000
+        node.burns = [Burn(at, 0, "team", RULE, "a", TAO, 10**12, TAO) for at in (500, 3000)]
+        for until, connect in ((3000, broken), (0, None)):
+            with self.subTest(until), redirect_stdout(io.StringIO()):
+                chain, asked = self.with_files(node, until, connect)
+                self.assertEqual(([burn.block for burn in chain.burns], asked[0][0]), ([500, 3000], 1))
+
     def test_a_wallet_that_cannot_pay_for_a_listing_is_told_the_price(self):
         """A little is enough to add to an open listing, so only the history can tell what is missing."""
         payer = WALLETS[TEAM].coldkeypub.ss58_address
