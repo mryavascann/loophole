@@ -917,6 +917,9 @@ def main(argv=None):
     command.add_argument("--tao", type=float, help="how much to burn, by default the least that works")
     command.add_argument("--as", dest="signer", type=signer, metavar="NAME",
                          help="your wallet as wallet/hotkey. Its coldkey pays, and the hotkey need not exist (default: our own)")
+    for name in ("validate", "vote", "submit", "list"):
+        commands.choices[name].add_argument("--wallet-path", type=Path, metavar="FOLDER",
+                                            help="where the wallets are, if not in the folder that btcli uses by itself")
     command = commands.add_parser("read")
     command.add_argument("--key", type=Path, default=TEAM_KEY, dest="team_key", metavar="FILE",
                          help="made with `python -m loophole.private FILE` (default: the key of our example team)")
@@ -934,7 +937,8 @@ def main(argv=None):
         if args.dev:
             return dev_wallet(f"//Loophole//{coldkey}", f"//Loophole//{hotkey}")
         import bittensor
-        return bittensor.Wallet(coldkey, hotkey)
+        folder = getattr(args, "wallet_path", None)
+        return bittensor.Wallet(coldkey, hotkey, **({"path": str(folder.expanduser())} if folder else {}))
 
     record = json.loads(args.record.read_text(encoding="utf-8")) if args.record.exists() else None
     if record is None and args.command not in ("plan", "up"):

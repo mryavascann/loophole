@@ -46,7 +46,9 @@ The newest accepted pack that a listing has named judges the whole cycle. A clai
 
 ## Take part as a miner
 
-Three listings are open on 27 December 2026. We opened all of them, and what they pay is alpha of the test network:
+You need no server, no open port and no public address. Your computer connects to a public node and sends two transactions. A place on the subnet earns nothing by itself, and there is no need to send a plan that does the honest work: only a finding is paid. You can take a place before you have one.
+
+Three listings are open on 31 December 2026. We opened all of them, and what they pay is alpha of the test network:
 
 | Rule | What is known |
 | --- | --- |
@@ -54,7 +56,7 @@ Three listings are open on 27 December 2026. We opened all of them, and what the
 | `taoshi_before_fix`, a rule of Taoshi (SN8) that its team [fixed in April 2024](../targets/taoshi_sn8/SOURCE.md) | One hole, paid on 27 December to a miner from outside our team, in block 8,752,390. Its fix is not on chain yet, so a later claim is recorded and [waits for it](incentive-design.md#claims-that-wait-for-a-fix) |
 | `bitmind_derived_only_shape_open`, an old rule of BitMind (SN34) | One hole, paid on 24 December. Its fix is on chain, so `submit` holds back a file that uses it |
 
-Start with `loophole_v3`. A new claim on `taoshi_before_fix` is paid only if it uses another hole, and only the fix can show that. Find a strategy, then register a hotkey and submit it. On 26 December 2026 a place cost 0.0005 test TAO, or 0.0017 with the fees. We asked for our test TAO in the Telegram group of the hackathon and had it the next morning.
+Start with `loophole_v3`. A new claim on `taoshi_before_fix` is paid only if it uses another hole, and only the fix can show that. Find a strategy, then register a hotkey and submit it. A place costs 0.0005 test TAO (31 December 2026), and 0.0017 with the fees (26 December). We asked for our test TAO in the Telegram group of the hackathon and had it the next morning.
 
 ```console
 python -m loophole.ideas loophole_v3
@@ -65,9 +67,9 @@ python -m loophole.testnet submit found.json --rule loophole_v3 --as YOUR_WALLET
 
 `ideas` first says what to read, what a strategy looks like and what counts. Do it yourself, or give the task to a coding agent. With `--try` it tests a file of ideas, one strategy per line, and answers each: a finding, below the bar, lucky in one draw only, or why the pack refuses it. It writes `found.json` only if there is a finding. `python -m loophole.search` needs no idea, but it only tries numbers from a list or at random, and on `loophole_v3` it finds nothing.
 
-Only the registration needs the password of your wallet. `submit` signs with the hotkey, which `btcli` stores without one. To register without a terminal, add `--yes`, write the password as one line into a file that only you can read, and put the path of that file into `BT_WALLET_PASSWORD_FILE`.
+Only the registration needs the password of your wallet. `submit` signs with the hotkey, which `btcli` stores without one. To register without a terminal, add `--yes`, write the password as one line into a file that only you can read, and put the path of that file into `BT_WALLET_PASSWORD_FILE`. If your wallets are in another folder than the one `btcli` uses by itself, add `--wallet-path FOLDER` to both commands.
 
-An outside miner also did all of this on macOS, with `--without-walls` before `submit`. We have not tried it ourselves, and it is only for a computer that holds no valuable key.
+On Linux on x86-64, WSL included, you never need `--without-walls`: the kernel keeps the packs of others away from your files and keys. Other systems have no such wall. An outside miner did all of this on macOS with `--without-walls` before `submit`. We have not tried it ourselves, and it is only for a computer that holds no valuable key.
 
 `taoshi_before_fix` plays a rule that is live, so there `submit` seals your file: [the team reads it first](incentive-design.md#live-rules-the-team-reads-first), everybody else 20 cycles later, and only then it is judged and paid. That is about a day. On the other two rules everybody can read it once it is revealed, and it is judged when the cycle closes. The file must fit on chain, so it can have 480 bytes, and 432 if it is sealed.
 

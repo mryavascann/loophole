@@ -389,6 +389,24 @@ class Refusing(unittest.TestCase):
             self.with_packs(["a"], ["list", "no/such/folder"], burns=[first])
 
 
+class Wallets(unittest.TestCase):
+    def test_a_wallet_may_lie_in_another_folder(self):
+        folder, opened, node = Path(f"test-{uuid4().hex}"), [], Node()
+        self.addCleanup(shutil.rmtree, folder)
+        folder.mkdir()
+        node.keys[6] = {}
+        (record := folder / "testnet.json").write_text(json.dumps({"genesis": TESTNET, "netuid": 6, "since": 1}), encoding="utf-8")
+        sdk = SimpleNamespace(Wallet=lambda *names, **more: opened.append((names, more)))
+        done = {name: lambda *_: 0 for name in ("submit", "vote", "list_rule")}
+        with patch.dict(sys.modules, bittensor=sdk), connected(lambda *_: TestChain(node, 6, folder)), \
+                patch.multiple(testnet, story=lambda *_: {}, validate=lambda connect, *_: connect() and 0, **done), redirect_stdout(io.StringIO()):
+            for command in (["submit", "found.json", "--rule", RULE], ["vote"], ["list", "with_fix"], ["validate"]):
+                for place, path in (([], {}), (["--wallet-path", "keys"], {"path": "keys"}), (["--wallet-path", "~/keys"], {"path": str(Path.home() / "keys")})):
+                    with self.subTest(command=command[0], place=place):
+                        self.assertEqual(main(["--record", str(record), "--without-walls", *command, "--as", "alice/miner", *place]), 0)
+                        self.assertEqual(opened.pop(), (("alice", "miner"), path))
+
+
 class Files(unittest.TestCase):
     """`verify` stops where its files end, and says what it did not look at."""
 
