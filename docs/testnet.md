@@ -25,7 +25,9 @@ python -m loophole.testnet verify --from-chain
 python -m loophole.testnet verify --save
 ```
 
-The first reads up to 20 newer cycles live. The second uses no file at all. The third reads everything that is new and writes it to one more file. When the node has opened enough old blocks for now, the command says so, waits and goes on by itself. The hashes and state roots come from the node, so name another one with `--endpoint` before `verify` if you do not trust ours.
+The first reads up to 20 newer cycles live. The second uses no file at all. The third reads everything that is new and writes it to one more file. When the node has opened enough old blocks for now, the command says so, waits and goes on by itself. GitHub runs it every six hours with `--save` and keeps the result and the new file: [the last runs](https://github.com/mryavascann/loophole/actions/workflows/check.yml).
+
+The hashes and state roots come from the node, so name another one with `--endpoint` before `verify` if you do not trust ours.
 
 ## One cycle
 

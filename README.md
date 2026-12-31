@@ -6,7 +6,7 @@ You bring the reward rule. Miners on the Loophole subnet race to break it, and v
 
 **Three subnets in this hackathon changed their reward rule the same day we told them what was open:** Assay, ClearNet and Clearance. [What was open and what they changed](#three-teams-changed-their-rule-after-our-check).
 
-**A miner from outside our team has been paid.** On 27 December 2026, on Bittensor's test network, it sent the hole in an old Taoshi (SN8) rule, and the chain sent it 24.74 test alpha in block 8,752,390. [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims on our subnet, 770, and checks the weights of every validator, in a minute or two. No wallet needed.
+**A miner from outside our team has been paid.** On 27 December 2026, on Bittensor's test network, it sent the hole in an old Taoshi (SN8) rule, and the chain sent it 24.74 test alpha in block 8,752,390. [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims on our subnet, 770, and checks the weights of every validator, in a minute or two. No wallet needed. GitHub runs it every six hours: [the last run](https://github.com/mryavascann/loophole/actions/workflows/check.yml).
 
 **One in five subnets had to close such a hole.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. 11 of the 24 had to do it again. [The list, with a link to every change](docs/closed-holes.md).
 
