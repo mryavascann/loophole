@@ -14,10 +14,13 @@ With --dev it uses public development keys on a node on this machine.
 """
 
 import argparse
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from functools import partial
+from functools import cache, cached_property, partial
+from itertools import pairwise
 import json
+import os
 from pathlib import Path
 import random
 import secrets
@@ -36,6 +39,7 @@ from .chain import MAX_OPEN, MAX_SEALED, OWNER, SALT_BYTES, commitment
 from .demo import CLOSED_480P as RULE
 from .live import (CYCLE, NOTICE, Cycle, Validator, audit, changes, embargo_of, has_sent, in_force, named, naming,
                    on_offer, opening)
+from .light import SUFFIX, Light
 from .localnet_demo import dev_wallet
 from .packs import fingerprint, load, privacy
 from .private import key_file, owner_copy, read_copy, seal, time_of
@@ -67,6 +71,9 @@ CHEAP = TAO // 50          # wait until a hotkey costs no more than this. The pr
 TRIES = 100
 SPARE = TAO // 2           # for the fees of one wallet
 RENAME = TAO // 100        # burned to name another pack for an open listing
+SETTLED = 30               # blocks after a cycle closes, by then every validator has sent its row
+NEWER = 5                  # cycles that `verify` reads after its files. A public node allows about six at once
+SYMBOLS = "BTCLI_TOKEN_SYMBOLS_CACHE"  # where the SDK keeps the symbols of all tokens
 
 
 def refusal(genesis, endpoint, dev):
@@ -92,6 +99,12 @@ def signer(text):
 def positive(text):
     if int(text) < 1:
         raise argparse.ArgumentTypeError("at least 1")
+    return int(text)
+
+
+def count(text):
+    if int(text) < 0:
+        raise argparse.ArgumentTypeError("not below 0")
     return int(text)
 
 
@@ -201,6 +214,37 @@ class PublicChain(SubtensorChain):
     def alpha_value(self, hotkey):
         """Rao of TAO that the stake of a hotkey is worth at the present price."""
         return self.query("TotalHotkeyAlpha", hotkey, self.netuid) * self.sub.runtime(PRICE, [self.netuid]) // 10**9
+
+
+class CheckedChain(PublicChain):
+    """The subnet for `verify`, which reads all of its cycles up to one final block. It finds the same events in fewer
+    blocks, because each cycle is searched as a whole and epochs are a tempo apart."""
+
+    since = None  # nothing is read before this is set
+
+    def __init__(self, *given):
+        self.moved_in, self.epoch = {}, 0
+        super().__init__(*given)
+
+    @cached_property
+    def final(self):
+        return self.sub.finalized_block
+
+    def eventful(self, first, last):
+        if self.since is None:
+            return []
+        return [block for number in range(first // CYCLE, last // CYCLE + 1) for block in self.moved(Cycle(number)) if first <= block <= last]
+
+    def moved(self, cycle):
+        """The blocks of a cycle in which a counter moved. The epoch of the last cycle says where to look first."""
+        if cycle not in self.moved_in:
+            low, high = max(self.since, cycle.opens) - 1, min(cycle.opens + CYCLE - 1, self.final)
+            counters = cache(self.counters)
+            cuts = sorted({low, high} | {block for block in (cycle.opens + self.epoch - 1, cycle.opens + self.epoch) if low < block < high})
+            self.moved_in[cycle] = [block for first, last in pairwise(cuts) for block in changes(counters, first, last)]
+            if self.moved_in[cycle]:
+                self.epoch = self.moved_in[cycle][-1] - cycle.opens
+        return self.moved_in[cycle]
 
 
 # Setting the subnet up
@@ -760,6 +804,85 @@ def verify(chain, args, since):
     return int(bool(wrong))
 
 
+def settled(block):
+    """The last block up to this one at which a cycle had closed SETTLED blocks before."""
+    return block - (block - SETTLED - Cycle(0).closes) % CYCLE
+
+
+@contextmanager
+def no_symbols(endpoint):
+    """While it connects, the SDK reads the symbol of every token and keeps them on disk under the address of the node.
+    Nothing here shows a symbol, and the port of a check is a new address each time."""
+    with tempfile.TemporaryDirectory() as folder:
+        (path := Path(folder) / "symbols.json").write_text(json.dumps({endpoint: {"fetched_at": int(time.time()), "symbols": {}}}))
+        before = os.environ.get(SYMBOLS)
+        os.environ[SYMBOLS] = str(path)
+        try:
+            yield
+        finally:
+            if before is None:
+                del os.environ[SYMBOLS]
+            else:
+                os.environ[SYMBOLS] = before
+
+
+def check(connect, args, netuid, since):
+    """`verify`, with the files that spare it nearly all questions a public node answers slowly."""
+    folder = Path("evidence") / f"testnet-{netuid}"
+    files = [] if args.from_chain else sorted(folder.glob(f"*{SUFFIX}"))
+
+    def start(kept):
+        """Where the live part starts. What a file says about its end is only a wish, so it is moved to the end of a cycle."""
+        return max(settled(kept or 0), settled(since - 1) + CYCLE)
+
+    def stop(final, kept):
+        """The block to stop at: SETTLED blocks after a cycle, or the newest one if nothing says where to stop."""
+        if not kept and not args.save and args.newer is None or final < start(kept):
+            return final
+        newer = (final - start(kept)) // CYCLE
+        if args.newer is not None or not args.save:
+            newer = min(newer, NEWER if args.newer is None else args.newer)
+        return start(kept) + CYCLE * newer
+
+    # An SDK decodes a block with the runtime of the one before it, and the first counters are those before the subnet.
+    with Light(args.endpoint, since - 2, stop, files) as light, no_symbols(light.endpoint):
+        blocks, finished = light.prepare(), False
+        if files:
+            print(f"{blocks:,} state roots read live. What the chain stored then is proven against them", flush=True)
+        try:
+            chain = connect(CheckedChain, light.endpoint)
+            chain.since = since
+            code, finished = verify(chain, args, since), True
+        except Outdated as error:
+            raise SystemExit(str(error)) from None
+        finally:
+            if args.save and light.head:  # also after a stop, so that the next try need not ask for the same again
+                path, pieces = light.save(folder, finished)
+                print(f"\n{pieces:,} new pieces written to {path.as_posix()}" if path else "\nNothing is new, so no file was written")
+        sources(light, folder, start(light.until))
+        return code
+
+
+def sources(light, folder, start):
+    """What of a check was read live, what came from files, and which cycles after block `start` nobody looked at."""
+    blocks, kept, new = light.counts()
+    print(f"\nWhere this comes from\n  read live: {blocks:,} state roots up to block {light.head:,}, one hash each over all that the chain stored then")
+    if light.kept:
+        print(f"  from {folder.as_posix()}: {kept:,} pieces that lead from those roots to the values. Each has the hash that the one above it\n"
+              "    names, so a file with a wrong byte can make this slower, but it cannot change what you read here")
+    if light.opened:
+        print(f"  read live too: {new:,} piece{'s' * (new != 1)} at {len(light.opened):,} block{'s' * (len(light.opened) > 1)}, held to the same roots")
+    print(f"  read live, and taken as the node says it: {light.told} answers, for example the blocks with a listing burn")
+    if unfit := [block for block in light.opened if block in light.blocks or block <= (light.until or 0)]:
+        print(f"The files lack something at {len(unfit)} block{'s' * (len(unfit) > 1)}, the first is {min(unfit)}. It is missing or wrong there, "
+              "so it was asked live")
+    if (missed := (settled(light.final) - light.head) // CYCLE) > 0:
+        print(f"Not looked at: the newest {missed} cycle{'s' * (missed > 1)}. `--newer {(settled(light.final) - start) // CYCLE}` reads "
+              f"{'them' if missed > 1 else 'it'} live too, and may have to wait for the node")
+    if light.head < (closed := settled(light.final + SETTLED) - SETTLED) and closed + SETTLED > light.final:
+        print(f"Not looked at: the cycle that closed at block {closed}. The validators have until block {closed + SETTLED} to send their rows")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--endpoint", default=ENDPOINT)
@@ -799,6 +922,12 @@ def main(argv=None):
                          help="made with `python -m loophole.private FILE` (default: the key of our example team)")
     command = commands.add_parser("verify")
     command.add_argument("--json", type=Path, help="also write everything here")
+    which = command.add_mutually_exclusive_group()
+    which.add_argument("--from-chain", action="store_true",
+                       help="use no file and ask the node for every value. A public one then makes this wait, for hours in all")
+    which.add_argument("--newer", type=count, metavar="CYCLES",
+                       help=f"go on after the files and read so many cycles live (default {NEWER}, or all of them with --save)")
+    command.add_argument("--save", action="store_true", help="keep what was read live in a new file, for the next check")
     args = parser.parse_args(argv)
 
     def wallet(coldkey, hotkey="default"):
@@ -837,24 +966,24 @@ def main(argv=None):
     args.accept, args.root = accept, root
     accept(record or {})
 
-    def connect():
-        chain = PublicChain(args.endpoint, netuid, wallet(*args.signer) if args.command == "validate" else None, root)
+    def connect(kind=PublicChain, endpoint=args.endpoint):
+        chain = kind(endpoint, netuid, wallet(*args.signer) if args.command == "validate" else None, root)
         if record and chain.genesis != record["genesis"]:
             raise SystemExit(f"{args.record} is about another network")
         if args.command not in ("plan", "verify", "read") and (reason := refusal(chain.genesis, args.endpoint, args.dev)):
             raise SystemExit(f"refused: {reason}")
         chain.unread = since or chain.unread
         if args.command != "validate":  # that one says what it owes before it tries again, see Validator.repeat
-            chain.sub = Patient(chain.sub, partial(chain.bt.Subtensor, args.endpoint), chain.bt.RpcPolicyError)
+            chain.sub = Patient(chain.sub, partial(chain.bt.Subtensor, endpoint), chain.bt.RpcPolicyError)
         return chain
 
     if args.command == "validate":
         print(f"every pack runs in a process of its own, held there by: {', '.join(dict.fromkeys(args.walls))}", flush=True)
         return validate(connect, args, since)
+    if args.command == "verify":
+        return check(connect, args, netuid, since)
     chain = connect()
     try:
-        if args.command == "verify":
-            return verify(chain, args, since)
         if args.command == "vote":
             return vote(chain, args, wallet(*args.signer))
         if args.command == "submit":

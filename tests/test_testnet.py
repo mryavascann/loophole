@@ -7,6 +7,7 @@ from dataclasses import asdict, replace
 from functools import partial
 import io
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -15,7 +16,7 @@ import subprocess
 import sys
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 try:
@@ -34,8 +35,8 @@ from loophole.packs import fingerprint, variant
 from loophole.story import story
 from loophole.votes import Outdated, ballot
 from targets.bitmind_sn34 import pack as bitmind
-from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, PublicChain, Setup,
-                              main, plan, read, refusal, signer, submit, up)
+from loophole.testnet import (HOTKEYS, MAINNET, PRIVATE, PRIVATE_RULE, RULE, TEAM, TESTNET, VERSIONS, CheckedChain,
+                              PublicChain, Setup, main, plan, read, refusal, signer, submit, up)
 
 DEFAULTS = {"Tempo": 360, "MinAllowedWeights": 8, "CommitRevealWeightsEnabled": True, "Burn": TAO // 1000}
 
@@ -48,6 +49,17 @@ def account(name):
 WALLETS = {**{hot: SimpleNamespace(coldkeypub=account(cold), coldkey=account(cold), hotkey=account(hot))
               for hot, cold in HOTKEYS.items()},
            TEAM: SimpleNamespace(coldkeypub=account(TEAM), coldkey=account(TEAM), hotkey=account("none"))}
+
+
+def port():
+    light = MagicMock()
+    light.return_value.__enter__.return_value.configure_mock(endpoint="ws://127.0.0.1:1", until=None)
+    return light
+
+
+def connected(made):
+    """Every command meets this chain instead of a real one, and `verify` needs no stand-in for a node."""
+    return patch.multiple(testnet, PublicChain=made, CheckedChain=made, Light=port(), sources=MagicMock())
 
 
 class Node:
@@ -225,7 +237,7 @@ class Refusing(unittest.TestCase):
         record = folder / "testnet.json"
         record.write_text(json.dumps({"genesis": MAINNET, "netuid": 6, "since": 1}), encoding="utf-8")
         node = Node()
-        with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder, MAINNET)), \
+        with connected(lambda *_: TestChain(node, 6, folder, MAINNET)), \
                 patch.object(testnet, "dev_wallet", lambda *_: WALLETS["finder-1"]), \
                 patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a")] * 3}):
             for command in (["up"], ["list", "with_fix"], ["vote", "--as", "validator-1"], ["submit", "strategies/honest.json", "--as", "finder-1", "--rule", RULE],
@@ -245,7 +257,7 @@ class Refusing(unittest.TestCase):
         node.store["SubnetOwner", 6] = "loophole-owner"
         node.keys[6] = {0: "validator-1"}
         node.burns += burns
-        with patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder)), \
+        with connected(lambda *_: TestChain(node, 6, folder)), \
                 patch.object(testnet, "dev_wallet", wallet), \
                 patch.object(testnet, "refusal", lambda *_: None), redirect_stdout(io.StringIO()) as self.output, \
                 patch.object(testnet, "story", lambda *_: {"bitmind": [Version(None, "a"), Version(None, "b"), Version(None, "c", since, refused)],
@@ -315,7 +327,7 @@ class Refusing(unittest.TestCase):
 
         for pack, rule, payer in ((testnet.OWN, testnet.OWN_RULE, "loophole-owner"), (testnet.OWN_2, testnet.OWN_RULE, "loophole-owner"),
                                   ("first_draft", RULE, TEAM)):
-            with self.subTest(pack), patch.object(testnet, "PublicChain", lambda *_: TestChain(node, 6, folder)), \
+            with self.subTest(pack), connected(lambda *_: TestChain(node, 6, folder)), \
                     patch.object(testnet, "dev_wallet", wallet), patch.object(testnet, "refusal", lambda *_: None), \
                     redirect_stdout(io.StringIO()):
                 node = Node()
@@ -377,6 +389,69 @@ class Refusing(unittest.TestCase):
             self.with_packs(["a"], ["list", "no/such/folder"], burns=[first])
 
 
+class Files(unittest.TestCase):
+    """`verify` stops where its files end, and says what it did not look at."""
+
+    def stop(self, *options):
+        folder = Path(f"test-{uuid4().hex}")
+        self.addCleanup(shutil.rmtree, folder)
+        folder.mkdir()
+        (record := folder / "testnet.json").write_text(json.dumps({"genesis": TESTNET, "netuid": 6, "since": 1000}), encoding="utf-8")
+        node = Node()
+        node.keys[6] = {}
+        light = port()
+        light.return_value.__enter__.return_value.save.return_value = Path("a"), 1
+        with connected(lambda *_: TestChain(node, 6, folder)), patch.object(testnet, "Light", light), \
+                patch.object(testnet, "story", lambda *_: {"bitmind": [accept(bitmind)]}), redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--record", str(record), "--without-walls", "verify", *options]), 0)
+        _, first, stop, files = light.call_args.args
+        self.assertEqual((first, files), (998, []))
+        return stop
+
+    def test_the_last_block_of_a_check(self):
+        end = 720 + 300 + testnet.SETTLED  # the first cycle that closed after block 1000
+        for options, final, kept, last in (((), 9000, 3570, 3570 + 5 * 360), ((), 5000, 3570, 4650), ((), 5000, None, 5000), ((), 3000, 3570, 3000),
+                                           # what a file says about its end cannot leave out half a cycle, or start before the subnet
+                                           ((), 4200, 3569, 3930), ((), 3930, 3600, 3930), ((), 3929, 3570, 3570), ((), 9000, 1, end + 5 * 360),
+                                           ((), 9000, 10**9, 9000), (("--newer", "2"), 9000, None, end + 2 * 360),
+                                           (("--newer", "0"), 5000, 3570, 3570), (("--from-chain",), 5000, None, 5000),
+                                           (("--newer", "2"), 5000, 3570, 4290), (("--newer", "99"), 5000, 3570, 4650), (("--newer", "99"), 3000, 3570, 3000),
+                                           (("--save",), 5000, None, end + 10 * 360), (("--save",), 5000, 3570, 4650),
+                                           (("--save", "--newer", "3"), 5000, 0, end + 3 * 360)):
+            with self.subTest(options=options, final=final, kept=kept):
+                self.assertEqual(self.stop(*options)(final, kept), last)
+        for options in (("--newer", "-1"), ("--from-chain", "--newer", "3")):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["verify", *options])
+
+    def test_what_was_not_looked_at_is_said(self):
+        for final, head, kept, opened, said, unsaid in (
+                (5000, 3570, ["a piece"], set(), "Not looked at: the newest 3 cycles. `--newer 5`", "lack"),
+                (3930, 3570, ["a piece"], set(), "Not looked at: the newest 1 cycle. `--newer 3` reads it", "closed at"),
+                (3929, 3570, ["a piece"], set(), "Not looked at: the cycle that closed at block 3900. The validators have until block 3930", "newest"),
+                (4289, 3930, ["a piece"], set(), "closed at block 4260", "newest"),
+                (3899, 3570, ["a piece"], {1234, 1100, 3400}, "lack something at 2 blocks, the first is 1100", "Not looked"),
+                (3899, 3899, [], {3400}, "7 pieces at 1 block, held", "Not looked"),
+                (3929, 3929, [], set(), "3,500 state roots up to block 3,929", "Not looked"),
+                (5000, 3570, [], set(), "3,500 state roots up to block 3,570", "from evidence")):
+            light = SimpleNamespace(final=final, head=head, until=2850 if kept else None, kept=kept, blocks={1234}, opened=opened, told=2,
+                                    counts=lambda: (3500, 60000, 7))
+            with self.subTest(final=final, head=head), redirect_stdout(io.StringIO()) as output:
+                testnet.sources(light, Path("evidence/testnet-6"), 2850)
+            self.assertIn(said, output.getvalue())
+            self.assertNotIn(unsaid, output.getvalue())
+
+    def test_a_check_leaves_nothing_in_the_cache_of_the_sdk(self):
+        for before in ({}, {testnet.SYMBOLS: "their own"}):
+            with patch.dict(os.environ, before):
+                if not before:
+                    os.environ.pop(testnet.SYMBOLS, None)
+                with testnet.no_symbols("ws://127.0.0.1:1"):
+                    path = Path(os.environ[testnet.SYMBOLS])
+                    self.assertEqual(json.loads(path.read_text())["ws://127.0.0.1:1"]["symbols"], {})
+                self.assertEqual((os.environ.get(testnet.SYMBOLS), path.exists()), (before.get(testnet.SYMBOLS), False))
+
+
 class Apart(unittest.TestCase):
     def test_no_pack_of_another_team_is_loaded_next_to_the_key(self):
         """Not even one in targets/. Four of ours are, because the packs of our own subnet are made from them."""
@@ -408,7 +483,7 @@ class Apart(unittest.TestCase):
             for votes, error in (({}, None), ({"validator-1": rows}, "its code ran")):  # not before validators approve it
                 node.validators(votes)
                 (root := folder / f"votes-{len(votes)}").mkdir()
-                with self.subTest(votes=len(votes)), patch.object(testnet, "PublicChain", lambda *_, root=root: TestChain(node, 6, root)):
+                with self.subTest(votes=len(votes)), connected(lambda *_, root=root: TestChain(node, 6, root)):
                     if error is None:
                         self.assertEqual(main([*files, "--without-walls", "verify"]), 0)
                     else:
@@ -828,6 +903,36 @@ class Reading(Base):
         with patch.object(self.node, "query", side_effect=query) as asked:
             self.assertEqual(PublicChain.eventful(self.chain, 1, 5000), [700, 720, 1080])
         self.assertLess(asked.call_count, 200)
+
+    def test_verify_finds_the_same_events_in_fewer_blocks(self):
+        """Epochs come once per tempo, but later if somebody starts one, and burns come at any time."""
+        draw, few, many = random.Random(4), 0, 0
+        for _ in range(60):
+            since, final = draw.randrange(1, 800), draw.randrange(3000, 6000)
+            epochs, block = [], since + draw.randrange(360)
+            while block <= final:
+                epochs.append(block)
+                block += 360 if draw.random() < 0.9 else draw.randrange(1, 500)
+            burns = {draw.randrange(since, final + 1) for _ in range(draw.randrange(12))}
+            asked = set()
+
+            def counters(block):
+                asked.add(block)
+                return sum(at <= block for at in burns), sum(at <= block for at in epochs)
+
+            right = testnet.changes(counters, since - 1, final)
+            many, asked = many + len(asked), set()
+            chain = SimpleNamespace(counters=counters, since=since, final=final, moved_in={}, epoch=0)
+            chain.moved = partial(CheckedChain.moved, chain)
+            found, at = [], since
+            while at <= final:  # `advance` asks for any stretch, a cycle or a part of one
+                end = min(final, at + draw.randrange(700))
+                found += CheckedChain.eventful(chain, at, end)
+                at = end + 1
+            self.assertEqual(found, right)
+            self.assertEqual(found, sorted(burns | set(epochs)))
+            few += len(asked)
+        self.assertLess(few, 0.8 * many)
 
 
 TRIM = Path("strategies/fee_trim.json").read_bytes()
