@@ -4,7 +4,8 @@
 
 Needs start_node.sh and start_archive.sh. It stops `up` half way and runs it again, kills a validator and
 starts it again, lets three miners play the story of the demo, lets the team read a finding on its private rule before
-anybody else can, lets the validators vote on the pack of a new customer, and ends with `verify`.
+anybody else can, lets the validators vote on the pack of a new customer that pays from its own wallet, and ends with
+`verify`.
 Only the money comes from the development account //Alice, as test TAO comes from a person on the public network.
 """
 
@@ -24,7 +25,7 @@ from loophole.live import CYCLE, Cycle  # noqa: E402
 from loophole.localnet_demo import dev_wallet, fund  # noqa: E402
 from loophole.packs import no_fix, variant  # noqa: E402
 from loophole.subtensor_chain import SubtensorChain  # noqa: E402
-from loophole.testnet import HOTKEYS, OWN_RULE, PRIVATE_RULE, RULE, TEAM  # noqa: E402
+from loophole.testnet import HOTKEYS, OWN_RULE, PRIVATE_RULE, RULE  # noqa: E402
 from targets.infinitequant_sn89 import pack as customer  # noqa: E402
 
 NODE, ARCHIVE = "ws://127.0.0.1:9944", "ws://127.0.0.1:9948"
@@ -37,6 +38,7 @@ SENT = [("finder-1", RULE, "square_video", "unread"),          # the first pack 
         ("finder-2", OWN_RULE, "search_first", "rejected"),    # our own rule: ordinary work gains nothing
         ("finder-2", PRIVATE_RULE, "fee_trim", "accepted")]
 CUSTOMER_RULE, *_ = customer.RULES
+PAYER = "customer"  # a wallet that `up` knows nothing about
 CUSTOMER, LIST, COPIER = (RECORD.parent / name for name in ("packs/customer_1", "accepted.json", "copier.json"))
 NAMED = ["any_frame", "with_fix"]  # the pack that the team names right after the first file, and after the second
 
@@ -118,8 +120,12 @@ def main():
     interrupt(("up", *PRICE), at="now      register finder-1")
     run("up", *PRICE)
     run("up", *PRICE)                                     # nothing left to do
-    fund(bank, alice, dev_wallet(f"//Loophole//{TEAM}", "//nobody"), 200)  # for one more listing. `up` counts what is there
+    payer = dev_wallet(f"//Loophole//{PAYER}", "//nobody")
     netuid, since = (json.loads(RECORD.read_text())[key] for key in ("netuid", "since"))
+
+    listing = ("list", CUSTOMER, "--rule", CUSTOMER_RULE, "--as", f"{PAYER}/default")
+    run(*listing, code=1)                                 # its wallet is empty
+    fund(bank, alice, payer, 200)
 
     def cycle():
         return Cycle.at(bank.sub.block)
@@ -142,14 +148,14 @@ def main():
             validators[1].stop()                                              # and misses the payout
             run("vote", "--as", "validator-2")                                # the smaller one: the owner's cut goes to the other
         if number == 1:
-            run("list", CUSTOMER, "--rule", CUSTOMER_RULE, code=1)            # so a listing would pay for nothing
+            run(*listing, code=1)                                             # so a listing would pay for nothing
             run("vote", "--as", "validator-1")
     print("\n$ loophole.testnet read", flush=True)
     told = subprocess.run(command("read"), stdout=subprocess.PIPE, text=True, check=True).stdout
     early = bank.time_at(Cycle(start + 3).seed) + CYCLE * bank.block_time - 1000 * time.time()
     print(f"{told}{early / 1000:.0f} seconds before anybody else can", flush=True)
     wait(start + 4)
-    run("list", CUSTOMER, "--rule", CUSTOMER_RULE)
+    run(*listing)
     strange(netuid, alice)
     bank.wait_final(Cycle(start + 4).seed + 1)
     run("read")                                                               # it reads the strange one too
@@ -181,6 +187,8 @@ def main():
     checks = {
         "one subnet, although `up` was killed twice": owned == [netuid],
         "four opening burns and two that name a pack": len(evidence["burns"]) == 6,
+        "the customer paid from its own wallet": [burn["lister"] for burn in evidence["burns"] if burn["rule"] == CUSTOMER_RULE]
+                                                 == [payer.coldkeypub.ss58_address],
         "decisions": decisions == {(key, rule): decision for key, rule, _, decision in SENT} | {("finder-1", CUSTOMER_RULE): "accepted"},
         "the customer's pack counts from the cycle after the second vote": [[name, start < since <= start + 3] for name, since
                                                                             in evidence["approved"]] == [["customer", True]],
