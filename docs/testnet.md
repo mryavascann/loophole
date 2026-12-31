@@ -11,7 +11,21 @@ mkdir -p runs
 python -m loophole.testnet verify --json runs/check.json
 ```
 
-It reads the chain from the subnet's first block, replays every claim on the target's own code and computes who is owed what. Then it compares that with the weights each validator sent: `same`, `differs` or `sent nothing`. It asks no validator for anything. At the end it says for each listed rule what is still on offer, how many different plans miners opened and how far the best one got. So a rule that nobody tried does not look like one that held. It is a lower bound: whoever searched and found nothing need not send anything. On 27 December 2026 this took 13 minutes for 67 cycles. The public node limits how much old history one address may read at a time. When that is used up, the command says so, waits and goes on by itself: on 31 December 2026 it took 76 minutes for 145 cycles.
+It reads the chain from the subnet's first block, replays every claim on the target's own code and computes who is owed what. Then it compares that with the weights each validator sent: `same`, `differs` or `sent nothing`. It asks no validator for anything. At the end it says for each listed rule what is still on offer, how many different plans miners opened and how far the best one got. So a rule that nobody tried does not look like one that held. It is a lower bound: whoever searched and found nothing need not send anything.
+
+On 31 December 2026 this took half a minute for 148 cycles, and 50 seconds when the last five of them were read live. Installing the packages took another half a minute.
+
+**It does not ask you to trust our files.** A public node opens only so many old blocks a minute, and reading 145 cycles from it took 76 minutes. So what the chain stored is kept in [`evidence/testnet-770`](../evidence/testnet-770), together with the hashes that lead from every value to the state root of its block. A state root is one hash over everything that the chain stores. The command reads the state roots live and uses a value only if its hashes lead to one of them. A damaged file cannot be opened, and one that somebody changed and packed again no longer fits. Both times the command says so and asks the node instead. [A test](../tests/test_light.py) flips a bit in every piece of a real record, one after the other, and never gets another answer.
+
+The last lines say what was read live, what came from files and which finished cycles this check did not look at. With no option it reads up to five cycles after the files live. You can choose:
+
+```console
+python -m loophole.testnet verify --newer 20
+python -m loophole.testnet verify --from-chain
+python -m loophole.testnet verify --save
+```
+
+The first reads up to 20 newer cycles live. The second uses no file at all. The third reads everything that is new and writes it to one more file. When the node has opened enough old blocks for now, the command says so, waits and goes on by itself. The hashes and state roots come from the node, so name another one with `--endpoint` before `verify` if you do not trust ours.
 
 ## One cycle
 
