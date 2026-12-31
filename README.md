@@ -4,6 +4,8 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
+**Judging?** [One page](docs/judges.md): each criterion, what we did, and how to check it in a minute.
+
 **Three subnets in this hackathon changed their reward rule the same day we told them what was open:** Assay, ClearNet and Clearance. [What was open and what they changed](#three-teams-changed-their-rule-after-our-check).
 
 **A miner from outside our team has been paid.** On 27 December 2026, on Bittensor's test network, it sent the hole in an old Taoshi (SN8) rule, and the chain sent it 24.74 test alpha in block 8,752,390. [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims on our subnet, 770, and checks the weights of every validator, in a minute or two. No wallet needed. GitHub runs it every six hours: [the last run](https://github.com/mryavascann/loophole/actions/workflows/check.yml).
