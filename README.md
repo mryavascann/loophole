@@ -12,7 +12,9 @@ You bring the reward rule. Miners on the Loophole subnet race to break it, and v
 
 **One in five subnets had to close such a hole.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. 11 of the 24 had to do it again. [The list, with a link to every change](docs/closed-holes.md).
 
-BitMind (SN34) is not in that count, but it closed one too. This is what a square 640x640 video, sent to every challenge, earned per dollar next to a miner that did what was asked:
+**What it cost two of them, in their own numbers:** on Almanac (SN41), 24 near-identical agents took [74.8% of the forecasting share](https://github.com/corvxai/almanac/pull/68). On Hippius (SN75), 90 miners that stored about 15 GiB each on average, a USB stick's worth, took [38.7% of the storage emission](https://github.com/thenervelab/thebrain/pull/56).
+
+BitMind (SN34), which we counted separately, closed one too. This is what a square 640x640 video, sent to every challenge, earned per dollar next to a miner that did what was asked:
 
 | BitMind's rule, in our simulation | Square video earns |
 | --- | ---: |
@@ -102,8 +104,6 @@ Where to check these three, and the count of closed holes. Dates are UTC.
 ## Who it is for
 
 Subnet teams about to launch or change a reward rule, and teams whose rule is live.
-
-What it costs to be late: on Hippius (SN75), 90 families of nodes with about 15 GiB each took 38.7% of the storage emission. On Almanac (SN41), one group of 24 near-identical agents took 74.8% of the forecasting share. Both are on [the list](docs/closed-holes.md).
 
 ## Why not just run the tool yourself?
 
