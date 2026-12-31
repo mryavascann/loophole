@@ -246,7 +246,7 @@ class Refusing(unittest.TestCase):
                     main(["--dev", "--record", str(record), *command])
         self.assertEqual((node.calls, node.published), ([], []))
 
-    def with_packs(self, packs, command, since=0, burns=(), refused=None, wallet=lambda *_: WALLETS[TEAM]):
+    def with_packs(self, packs, command, since=0, burns=(), refused=None, wallet=lambda *_: WALLETS[TEAM], money=5 * TAO):
         """Run one command where the record names these packs, and this checkout holds the packs a, b, c and d."""
         folder = Path(f"test-{uuid4().hex}")
         self.addCleanup(shutil.rmtree, folder)
@@ -257,6 +257,7 @@ class Refusing(unittest.TestCase):
         node.store["SubnetOwner", 6] = "loophole-owner"
         node.keys[6] = {0: "validator-1"}
         node.burns += burns
+        node.money[TEAM] = money
         with connected(lambda *_: TestChain(node, 6, folder)), \
                 patch.object(testnet, "dev_wallet", wallet), \
                 patch.object(testnet, "refusal", lambda *_: None), redirect_stdout(io.StringIO()) as self.output, \
@@ -333,6 +334,7 @@ class Refusing(unittest.TestCase):
                 node = Node()
                 node.store["SubnetOwner", 6] = "loophole-owner"
                 node.keys[6] = {0: "validator-1"}
+                node.money[TEAM] = 5 * TAO
                 main(["--dev", "--record", str(record), "list", pack])
                 self.assertEqual([(burn.lister, burn.rule) for burn in node.burns], [(payer, rule)])
 
@@ -348,6 +350,28 @@ class Refusing(unittest.TestCase):
             with self.subTest(command):
                 node = self.with_packs(["a", "b"], ["list", "with_fix", *command], wallet=wallet)
                 self.assertEqual((asked.pop(), asked, node.calls), (coldkey, [], [("list_rule", "c")]))
+
+    def test_a_list_command_that_cannot_work_says_so_before_it_reads_the_history(self):
+        """Reading takes 20 minutes on the public node, so a wrong folder or an empty wallet must not show after it."""
+        def nothing_was_read(chain, *_):
+            raise AssertionError("it read the history first")
+
+        poor = account("new-customer")
+        empty = SimpleNamespace(coldkey=poor, coldkeypub=poor)
+        for words, given, error in ((["no/such/folder"], {}, "no pack.py"), (["with_fix"], {"refused": 2}, "refused"),
+                                    (["with_fix", "--as", "acme/main"], {"wallet": lambda *_: empty}, "new-customer has 0 TAO")):
+            with self.subTest(error), patch.object(testnet, "read_up", nothing_was_read), self.assertRaisesRegex(SystemExit, error):
+                self.with_packs(["a"], ["list", *words], **given)
+
+    def test_a_wallet_that_cannot_pay_for_a_listing_is_told_the_price(self):
+        """A little is enough to add to an open listing, so only the history can tell what is missing."""
+        payer = WALLETS[TEAM].coldkeypub.ss58_address
+        first = Burn(500, 0, payer, RULE, "a", 2 * TAO, 10**12, TAO)
+        with self.assertRaisesRegex(SystemExit, f"{payer} has 1 TAO, and this burns 1.1"):
+            self.with_packs(["a"], ["list", "with_fix"], money=TAO)
+        with self.assertRaisesRegex(SystemExit, "and this burns 6 "):
+            self.with_packs(["a"], ["list", "with_fix", "--tao", "6"])
+        self.assertEqual(len(self.with_packs(["a"], ["list", "with_fix"], burns=[first], money=TAO).calls), 1)
 
     def test_a_listing_cannot_open_with_a_pack_that_validators_do_not_use_yet(self):
         """It would pay for nothing until then. The node is at block 1000, so a burn counts from cycle 3."""

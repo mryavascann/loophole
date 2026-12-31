@@ -718,18 +718,25 @@ def list_rule(chain, args, wallet):
     An open listing may name a pack before validators have it. A pack with a fix shows everybody how to use the flaw,
     so its hash goes on chain first and the pack is published afterwards.
     """
-    chain.advance()
     rule, digest = pack_to_list(args)
-    counts, since = Cycle.at(chain.block).number + 1, args.since.get(digest)
     if digest in args.refused:
         raise SystemExit("validators have refused this pack, so a burn that names it would pay for the pack before it, if there is one")
-    fee, is_open = burn_for(chain, wallet.coldkeypub.ss58_address, rule)
+    payer = wallet.coldkeypub.ss58_address
+    has = chain.sub.balances.get(payer).rao
+    if has < RENAME:
+        raise SystemExit(f"{payer} has {has / TAO:g} TAO, and a listing burns more than that")
+    read_up(chain)
+    counts, since = Cycle.at(chain.block).number + 1, args.since.get(digest)
+    fee, is_open = burn_for(chain, payer, rule)
     early = since is None or since > counts
     if early and not is_open:
         known = "have not approved this pack" if since is None else f"use this pack from cycle {since} on"
         raise SystemExit(f"validators {known}, and a burn made now counts from cycle {counts}. A listing that opens with it "
                          "would pay for nothing until then")
-    entry = chain.list_rule(wallet, rule, digest, round(args.tao * TAO) if args.tao else fee)
+    fee = round(args.tao * TAO) if args.tao else fee
+    if has < fee:
+        raise SystemExit(f"{payer} has {has / TAO:g} TAO, and this burns {fee / TAO:g} plus a small fee. Nothing was sent")
+    entry = chain.list_rule(wallet, rule, digest, fee)
     print(f"{'added to the open listing' if is_open else 'opened a listing'}, pack {digest}")
     if early:
         print(f"validators do not run it yet, so the listing pays as before. Publish the pack now: what miners commit after "
