@@ -12,7 +12,7 @@ You bring the reward rule. Miners on the Loophole subnet race to break it, and v
 
 **One in five subnets had to close such a hole.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. 11 of the 24 had to do it again. [The list, with a link to every change](docs/closed-holes.md).
 
-One of them is BitMind (SN34). This is what a square 640x640 video, sent to every challenge, earned per dollar next to a miner that did what was asked:
+BitMind (SN34) is not in that count, but it closed one too. This is what a square 640x640 video, sent to every challenge, earned per dollar next to a miner that did what was asked:
 
 | BitMind's rule, in our simulation | Square video earns |
 | --- | ---: |
