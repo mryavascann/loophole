@@ -527,7 +527,7 @@ def from_files(chain, connect, endpoint):
     except Exception as error:
         print(f"{folder.as_posix()} was no help, so the node is asked for everything: {type(error).__name__}: {error}", flush=True)
         return
-    chain.burns, chain.payouts, chain.unread = early.burns, early.payouts, light.head + 1
+    chain.burns, chain.payouts, chain.unread = chain.burns + early.burns, chain.payouts + early.payouts, light.head + 1
     print(f"the history up to block {light.head:,} comes from {folder.as_posix()}, held to {roots:,} state roots read live", flush=True)
 
 

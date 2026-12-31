@@ -383,6 +383,20 @@ class Refusing(unittest.TestCase):
         self.assertEqual([burn.block for burn in chain.burns], [500, 3000, 3001, 4900])
         self.assertEqual((asked[0][0], chain.unread), (3001, chain.block + 1))
 
+    def test_a_second_look_keeps_what_the_first_one_read(self):
+        node = Node()
+        node.block = 5000
+        node.burns = [Burn(at, 0, "team", RULE, "a", TAO, 10**12, TAO) for at in (500, 3001)]
+        chain, _ = self.with_files(node, 3000)
+        light = port()
+        light.return_value.__enter__.return_value.configure_mock(head=chain.block + 200, **{"prepare.return_value": 7})
+        node.block += 400
+        node.burns.append(Burn(node.block - 300, 0, "team", RULE, "a", TAO, 10**12, TAO))
+        with patch.multiple(testnet, Light=light, kept_files=lambda netuid: (Path("evidence"), [Path("evidence/1.xz")])):
+            chain.earlier = partial(testnet.from_files, chain, lambda *_: TestChain(node, 6, Path("runs"), since=chain.unread), "ws://node")
+            testnet.read_up(chain)
+        self.assertEqual([burn.block for burn in chain.burns], [burn.block for burn in node.burns])
+
     def test_files_that_cannot_help_only_make_it_slower(self):
         def broken(*_):
             raise OSError("no port")
