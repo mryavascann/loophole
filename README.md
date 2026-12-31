@@ -34,7 +34,7 @@ A miner seals its claim on chain, which is its commitment, and opens it later. V
 
 ## See it work
 
-Python 3.13, nothing to install:
+Python 3.13 or newer, nothing to install:
 
 ```console
 git clone https://github.com/mryavascann/loophole
@@ -44,7 +44,7 @@ python -m loophole.demo
 
 **A real case.** In July 2026 BitMind (SN34) released video rewards that paid more for higher resolution. The rule read the resolution from the frame's shorter side, so a 640x640 video cost as much as 480p and was paid as 720p. Sending 480p to every challenge also paid more per dollar than doing what was asked. The top two miner groups were sending only square video, and 99% of it ignored requests for 720p and 1080p, when [one commit](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052c476fdce6d6821acea016431e04d1c) closed both holes, two days after the release.
 
-The demo plays that rule as a new customer would. **1x** is what a miner earns per dollar when it does what each challenge asks. From **1.2x** up, we call it a hole.
+The demo plays that rule as a new customer would. **1x** is what a miner earns per dollar when it does what each challenge asks. From **1.2x** up, we call it a hole. Below that nobody is paid, but you still see the number: the rule keeps 1.15x here even with BitMind's own fix.
 
 | What happens | Earns per dollar, simulated |
 | --- | ---: |

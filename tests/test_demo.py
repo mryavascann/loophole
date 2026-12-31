@@ -99,3 +99,17 @@ class DemoTests(unittest.TestCase):
             with self.subTest(attempt=row["attempt"]):
                 self.assertEqual(row["share"], 0)
                 self.assertNotIn("invalid strategy", row["reasons"])
+
+    def test_every_attempt_that_waits_is_played_until_the_fix_has_paid(self):
+        """"Waits for the fix" is not an answer yet, and money moves one round after the fix. So a finder has to be paid
+        for the second flaw in the same rounds. Otherwise 0% would only say that nobody was paid yet."""
+        rows = {row["attempt"]: row for row in selfaudit.run()}
+        self.assertFalse([title for title, row in rows.items() if selfaudit.WAITS in row["reasons"]])
+        for title, paid in {"Renamed copy": 2, "Tweaked copies from 4 hotkeys": 2, "Resubmission next round": 2,
+                            "List a rule again to be paid for an old flaw": 2,
+                            "Two paid flaws mixed or weakened, 6 hotkeys": 2,
+                            "Sell a paid plan again on a half-fixed version": 1,
+                            "Copy a move the pack cannot read, commit first later": 1}.items():
+            with self.subTest(attempt=title):
+                self.assertIn(selfaudit.ANSWERED, rows[title]["reasons"])
+                self.assertEqual((rows[title]["share"], rows[title]["findings_paid"]), (0, paid))
