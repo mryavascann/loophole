@@ -1,6 +1,6 @@
 # What Loophole found in other subnets of this hackathon
 
-Four teams changed their rule on the day they heard from us. On a fifth, Quench, the search found nothing new, and a weakness that we saw by reading is fixed. [Back to the README](../README.md).
+Five teams changed their rule after they heard from us, four of them the same day. On a sixth, Quench, the search found nothing new, and a weakness that we saw by reading is fixed. [Back to the README](../README.md).
 
 ## Three holes, closed the day they were found
 
@@ -27,6 +27,10 @@ We found this one by reading. Then we wrote [a short version of the rule](../evi
 ## Edar: who registered first goes first
 
 [Edar](https://github.com/PugarHuda/edar) pays miners for better orbit forecasts. Our search played 24,000 plans on our own version of its rule and found nothing. Reading the code afterwards, we found one hole by hand: a lottery put accounts that started in the same round in order, so four accounts had four tickets. Edar [closed it](https://github.com/PugarHuda/edar/commit/e703c83cb2f3e0335c7f003d7989e992437c9dc5) the same day: who registered first goes first. [Its own notes](https://github.com/PugarHuda/edar/blob/main/TESTED.md), with its numbers for both results. Our simulation is not public.
+
+## Proof-of-Quote: the same gaps for every miner
+
+[Proof-of-Quote](https://github.com/Emart29/proof-of-quote) pays for answers with quotes from a document. Each miner's document had its own gaps, so an owner with several keys could compare them and see which lines were true. We had this idea while reading, and gave it to the search as one move. One of six searches found that it pays with three keys. Proof-of-Quote [shared the gaps between its miners](https://github.com/Emart29/proof-of-quote/commit/a5af9ac5bbdf6fcefb1f0327ca0427f0f6b86f70) the day after we sent the result, and wrote [its own notes](https://github.com/Emart29/proof-of-quote#readme). Our simulation is not public.
 
 ## Quench: one old hole, then nothing new
 

@@ -6,7 +6,7 @@ You bring the reward rule. Miners on the Loophole subnet race to break it, and v
 
 **Judging?** [One page](docs/judges.md): each criterion, what we did, and a one-minute check.
 
-**Four subnets in this hackathon changed their reward rule the same day we told them what was open:** Assay, ClearNet, Clearance and Edar. [What was open and what they changed](#four-teams-changed-their-rule-after-our-check).
+**Five subnets in this hackathon changed their reward rule after we told them what was open, four of them the same day:** Assay, ClearNet, Clearance, Edar and Proof-of-Quote. [What was open and what they changed](#five-teams-changed-their-rule-after-our-check).
 
 **A miner from outside our team has been paid.** On 27 December 2026, on Bittensor's test network, it sent the hole in an old Taoshi (SN8) rule, and the chain sent it 24.74 test alpha in block 8,752,390. [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims on our subnet, 770, and checks the weights of every validator, in a minute or two. No wallet needed. GitHub runs it every six hours: [the last run](https://github.com/mryavascann/loophole/actions/workflows/check.yml).
 
@@ -75,12 +75,12 @@ The demo plays that rule as a new customer would. **1x** is what a miner earns p
 
 This is a simulation with BitMind's scoring code and prices, not the live subnet. Challenges are drawn from fresh random blocks, so the numbers move a little. The team's first scan is our example.
 
-Square video earns 2.9x here because the team has already closed the 480p hole. With both holes open, as BitMind released it, it earns about 3.6x.
+Square video earns 2.9x here because the team already closed the 480p hole. With both holes open, as BitMind released it, it earns about 3.6x.
 
 <details>
 <summary><b>Who gets paid, round by round</b></summary>
 
-Miners are paid in alpha, our subnet's own token. The team pays for the offer in alpha too, and up to 80% of that goes to miners who break the rule.
+Miners are paid in alpha, our subnet's own token. The team pays for the offer in alpha too.
 
 | Round | What happens | Paid |
 | ---: | --- | --- |
@@ -93,19 +93,15 @@ The demo calls the offer a **listing**, the test a **pack**, the payment a **bur
 
 </details>
 
-## Four teams changed their rule after our check
+## Five teams changed their rule after our check
 
-[The full stories, with the numbers](docs/found-in-other-subnets.md).
+[The full stories](docs/found-in-other-subnets.md). The fixes are from 25 to 31 December 2026. Our simulations of ClearNet, Edar and Proof-of-Quote are not public.
 
 - **[Assay](https://github.com/AncungAulia/assay)** pays miners to catch wrong answers from data APIs. The search ran on its real scoring code, in a simulation, and [found three holes](evidence/assay-runs.txt). [Version 5](https://github.com/AncungAulia/assay/commit/6ccfbff57d) and [version 6](https://github.com/AncungAulia/assay/commit/fe392ab969) closed them.
 - **[ClearNet](https://github.com/koredeve/clearnet-subnet)**: in our offline simulation, the search found that one operator with six hotkeys could take about two thirds of the weights. [Now](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c99) only the best plan from each coldkey is scored. Separate coldkeys remain a limit that ClearNet documents.
 - **[Clearance](https://github.com/OoJae/clearance-subnet)** still paid a beaten leader for some weeks, so it could lose on purpose to its own second hotkey. We found this one by reading. The rule [changed](https://github.com/OoJae/clearance-subnet/commit/0580aa26e2), and on our short version of it the search found the hole too, in [11 of 11 runs](evidence/clearance-runs.txt).
 - **[Edar](https://github.com/PugarHuda/edar)** pays miners for better orbit forecasts. Our search played 24,000 plans on our own version of its rule and found nothing. Reading the code afterwards, we found one hole by hand: a lottery put accounts that started in the same round in order, so four accounts had four tickets. Edar [closed it](https://github.com/PugarHuda/edar/commit/e703c83cb2) the same day: who registered first goes first. [Its own notes](https://github.com/PugarHuda/edar/blob/main/TESTED.md).
-
-| Claim | Source | Fixed (UTC) |
-| --- | --- | --- |
-| ClearNet: one plan per coldkey is scored now | [Its change and its own test with six hotkeys](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c99). Our simulation is not public | 27 December 2026 |
-| Edar: accounts of the same round go by registration now | [Its change, with a test](https://github.com/PugarHuda/edar/commit/e703c83cb2) and [what it wrote about both results](https://github.com/PugarHuda/edar/blob/main/TESTED.md) | 31 December 2026 |
+- **[Proof-of-Quote](https://github.com/Emart29/proof-of-quote)** pays for answers with quotes from a document. Each miner's document had its own gaps, so an owner with several keys could compare them and see which lines were true. We had this idea while reading, and gave it to the search as one move. One of six searches found that it pays with three keys. Proof-of-Quote [shared the gaps between its miners](https://github.com/Emart29/proof-of-quote/commit/a5af9ac5bb) the day after we sent the result.
 
 On our short version of [Quench](https://github.com/fexx301/quench)'s pay rule, the search reached a hole that its owner had already closed, and nothing in 6,000 tries each on version 5 and an early version 6. [One weakness that we saw by reading](docs/found-in-other-subnets.md#quench-one-old-hole-then-nothing-new) is fixed too.
 
@@ -117,9 +113,9 @@ Do, it is free and runs on your machine. In the demo it finds a 2.0x hole in sec
 
 A listing buys what your own scan cannot:
 
-- **Moves you did not list.** A search tries what its author wrote down. Miners are paid for the move that is not on your list, and if your pack cannot even read it, the claim waits in line until the pack can.
+- **Moves you did not list.** A search tries what its author wrote down. Miners are paid for the move that is not on your list. If your pack cannot read it yet, the claim waits in line until it can.
 - **A price on every hole that is left.** The rest of the budget stays on offer for 90 days, to anyone.
-- **Evidence for other people.** Your burn and its date are on chain, and anyone can recompute how much of it nobody has claimed. For your own scan, miners and stakers only have your word.
+- **Evidence for other people.** Your burn and its date are on chain, and anyone can recompute how much of it is unclaimed. For your own scan, miners and stakers only have your word.
 
 [Bitsec](https://docs.bitsec.ai/incentive-mechanism/) (SN60) runs a contest for the best AI auditor and [reviews subnets](https://github.com/Bitsec-AI/subnet-reports) with such agents. There an answer is a finding in words. Here it is a strategy that every validator replays on your scoring code, and its number decides the payment. [RedTeam](https://github.com/RedTeamSubnet/RedTeam) (SN61) pays for security challenges such as bot detection, not for a subnet's own reward rule.
 
@@ -133,7 +129,7 @@ A team burns Loophole alpha to open a **listing**, its offer for 90 days. At mos
 | First finding | 5.89 |
 | Owner who plants a hole and wins everything | -2.75 |
 
-At mainnet prices of 22 December 2026. The team's purchase lifts the alpha price a little, so the first finding sells for 5.89, not 5.72, which is 40% of 14.30.
+At mainnet prices of 22 December 2026. The team's purchase lifts the alpha price a little, so the first finding sells for 5.89, not 5.72 (40% of 14.30).
 
 [The full economics](docs/economics.md) also covers when a miner is better off reporting a flaw than using it.
 
@@ -169,7 +165,7 @@ cp -r targets/TEMPLATE targets/my_rule
 python -m loophole.check_pack my_rule
 ```
 
-- **Search** finds square frames for everything at about 3.6 on BitMind's released rule, with both holes open, and 480p for everything at 2.0, in the demo's simulation. On `bitmind_after_fix` it finds nothing above 1.2.
+- **Search** finds square frames for everything at about 3.6 on BitMind's released rule, and 480p for everything at 2.0, in the demo's simulation. On `bitmind_after_fix` it finds nothing above 1.2.
 - **Ideas** (`python -m loophole.ideas`) tests your own ideas with `--try ideas.jsonl`. It matters where a list ends: on [Taoshi's (SN8) trading rule](targets/taoshi_sn8/SOURCE.md) there are 2.5 × 10^29 strategies. After 100 tries, random picks found its fee loophole in none of 10 runs and our reference search in 7.
 - **Check** tells you whether validators would agree on your rule. [Add your rule](docs/add-your-rule.md).
 
@@ -187,4 +183,4 @@ Two more versions of BitMind's rule are ours, each with one of its flaws left op
 
 [Go to market](docs/go-to-market.md) · [Roadmap to the final submission](docs/roadmap.md) · [How we got here](docs/how-we-got-here.md): 147 idea cards, and what we threw away
 
-Built for Track 1, Build a Subnet, of the 2026 Bittensor Global Hackathon. MIT licensed. Vendored target code keeps its own MIT license.
+Built for Track 1, Build a Subnet, of the 2026 Bittensor Global Hackathon. MIT licensed. Vendored code keeps its own MIT license.
