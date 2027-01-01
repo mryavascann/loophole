@@ -16,7 +16,7 @@ cd loophole
 | **Market relevance** (15%) | We read the public code of 119 live subnets: at least 24 closed a hole in their reward rule in the last 12 months, 11 of them more than once | [The list](closed-holes.md), with a link to every change |
 | **Suitability for Bittensor** (10%) | The hole that pays is often a move that the team did not think of. Miners compete to find it, validators only replay it, and both get the same number from the same block hash | `python -m loophole.demo`, a few seconds: the team's own search calls the rule clean at 1.15x, then a miner earns 2.9x |
 | **Scalability and economics** (10%) | Teams pay by burning our alpha, so emission carries the payment and does not fund it. A new customer is one folder that validators vote in, without a change of our code | [The full economics](economics.md), with what a miner earns and when it does not pay. `python -m loophole.economics` prints the tables |
-| **Go-to-market** (10%) | Free scan in a team's own GitHub, free private pilot, then a paid listing. Teams in this hackathon went first, and [three changed their rule](../README.md#three-teams-changed-their-rule-after-our-check) | Their own commits, linked there. [Who comes next, and what it costs](go-to-market.md) |
+| **Go-to-market** (10%) | Free scan in a team's own GitHub, free private pilot, then a paid listing. Teams in this hackathon went first, and [four changed their rule](../README.md#four-teams-changed-their-rule-after-our-check) | Their own commits, linked there. [Who comes next, and what it costs](go-to-market.md) |
 
 **The test network, without a wallet.** Linux or WSL, about a minute with the installation:
 

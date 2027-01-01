@@ -4,9 +4,9 @@
 
 You bring the reward rule. Miners on the Loophole subnet race to break it, and validators replay every claim on your own scoring code. You get the exact strategy that beats ordinary work, how much it earns, and a re-run that shows whether your fix closes it.
 
-**Judging?** [One page](docs/judges.md): each criterion, what we did, and how to check it in a minute.
+**Judging?** [One page](docs/judges.md): each criterion, what we did, and a one-minute check.
 
-**Three subnets in this hackathon changed their reward rule the same day we told them what was open:** Assay, ClearNet and Clearance. [What was open and what they changed](#three-teams-changed-their-rule-after-our-check).
+**Four subnets in this hackathon changed their reward rule the same day we told them what was open:** Assay, ClearNet, Clearance and Edar. [What was open and what they changed](#four-teams-changed-their-rule-after-our-check).
 
 **A miner from outside our team has been paid.** On 27 December 2026, on Bittensor's test network, it sent the hole in an old Taoshi (SN8) rule, and the chain sent it 24.74 test alpha in block 8,752,390. [One command](docs/testnet.md#check-us-no-wallet-needed) replays the claims on our subnet, 770, and checks the weights of every validator, in a minute or two. No wallet needed. GitHub runs it every six hours: [the last run](https://github.com/mryavascann/loophole/actions/workflows/check.yml).
 
@@ -17,7 +17,7 @@ git clone https://github.com/mryavascann/loophole && cd loophole
 python -m loophole.ideas loophole_v3
 ```
 
-[What is on offer, and how to send what you find](docs/testnet.md#take-part-as-a-miner).
+[What is on offer, and how to send a finding](docs/testnet.md#take-part-as-a-miner).
 
 **One in five subnets had to close such a hole.** In the last 12 months at least 24 of the 119 live subnets with public code closed a way to be paid without doing the work, and said so in their own commits. 11 of the 24 had to do it again. [The list, with a link to every change](docs/closed-holes.md).
 
@@ -62,7 +62,7 @@ In the same clone, nothing to install:
 python -m loophole.demo
 ```
 
-**A real case.** In July 2026 BitMind (SN34) released video rewards that paid more for higher resolution. The rule read the resolution from the frame's shorter side, so a 640x640 video cost as much as 480p and was paid as 720p. Sending 480p to every challenge also paid more per dollar than doing what was asked. The top two miner groups were sending only square video, and 99% of it ignored requests for 720p and 1080p, when [one commit](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052c476fdce6d6821acea016431e04d1c) closed both holes, two days after the release.
+**A real case.** In July 2026 BitMind (SN34) released video rewards that paid more for higher resolution. The rule read the resolution from the frame's shorter side, so a 640x640 video cost as much as 480p and was paid as 720p. Sending 480p to every challenge also paid more per dollar than doing what was asked. The top two miner groups were sending only square video, and 99% of it ignored requests for 720p and 1080p, when [one commit](https://github.com/BitMind-AI/bitmind-subnet/commit/922689a052) closed both holes, two days after the release.
 
 The demo plays that rule as a new customer would. **1x** is what a miner earns per dollar when it does what each challenge asks.
 
@@ -93,22 +93,19 @@ The demo calls the offer a **listing**, the test a **pack**, the payment a **bur
 
 </details>
 
-## Three teams changed their rule after our check
+## Four teams changed their rule after our check
 
-All three are subnets in this hackathon. [The full stories, with the numbers and the runs](docs/found-in-other-subnets.md).
+[The full stories, with the numbers](docs/found-in-other-subnets.md).
 
-- **[Assay](https://github.com/AncungAulia/assay)** pays miners to catch wrong answers from data APIs. The search ran on its real scoring code, in a simulation, and found three holes. [Version 5](https://github.com/AncungAulia/assay/commit/6ccfbff57d0a28bfd47abc519f03af937678027d) and [version 6](https://github.com/AncungAulia/assay/commit/fe392ab96928fd8b50eb294d06b6f1aafa9513d3) closed them.
-- **[ClearNet](https://github.com/koredeve/clearnet-subnet)**: in our offline simulation, the search found that one operator with six hotkeys could take about two thirds of the weights. [Now](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c990522ec8bb930d15580b37f4e934bb5) only the best plan from each coldkey is scored. Separate coldkeys remain a limit that ClearNet documents.
-- **[Clearance](https://github.com/OoJae/clearance-subnet)** still paid a beaten leader for some weeks, so it could lose on purpose to its own second hotkey. We found this one by reading. The rule [changed](https://github.com/OoJae/clearance-subnet/commit/0580aa26e2d919ad6ba0568d429526bf76fd80d8), and on our short version of it the search found the hole too, in 11 of 11 runs.
+- **[Assay](https://github.com/AncungAulia/assay)** pays miners to catch wrong answers from data APIs. The search ran on its real scoring code, in a simulation, and [found three holes](evidence/assay-runs.txt). [Version 5](https://github.com/AncungAulia/assay/commit/6ccfbff57d) and [version 6](https://github.com/AncungAulia/assay/commit/fe392ab969) closed them.
+- **[ClearNet](https://github.com/koredeve/clearnet-subnet)**: in our offline simulation, the search found that one operator with six hotkeys could take about two thirds of the weights. [Now](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c99) only the best plan from each coldkey is scored. Separate coldkeys remain a limit that ClearNet documents.
+- **[Clearance](https://github.com/OoJae/clearance-subnet)** still paid a beaten leader for some weeks, so it could lose on purpose to its own second hotkey. We found this one by reading. The rule [changed](https://github.com/OoJae/clearance-subnet/commit/0580aa26e2), and on our short version of it the search found the hole too, in [11 of 11 runs](evidence/clearance-runs.txt).
+- **[Edar](https://github.com/PugarHuda/edar)** pays miners for better orbit forecasts. Our search played 24,000 plans on our own version of its rule and found nothing. Reading the code afterwards, we found one hole by hand: a lottery put accounts that started in the same round in order, so four accounts had four tickets. Edar [closed it](https://github.com/PugarHuda/edar/commit/e703c83cb2) the same day: who registered first goes first. [Its own notes](https://github.com/PugarHuda/edar/blob/main/TESTED.md).
 
-Where to check this. Dates are UTC.
-
-| Claim | Source | Date |
+| Claim | Source | Fixed (UTC) |
 | --- | --- | --- |
-| Assay: three holes in versions 4 and 5 | [What the searches printed](evidence/assay-runs.txt) | Runs and both fixes, 26 December 2026 |
-| ClearNet: one plan per coldkey is scored now | [Its change and its own test with six hotkeys](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c990522ec8bb930d15580b37f4e934bb5). Our simulation is not public | Fix, 27 December 2026 |
-| Clearance, our short version of the rule: found in 11 of 11 runs, in none after the change | `python scripts/clearance_runs.py`, about four minutes. [What it printed](evidence/clearance-runs.txt) | Runs and fix, 25 December 2026 |
-| 24 of 119 subnets closed a hole, 11 of them again | [A link to every change](evidence/closed-holes.csv) and [how we counted](docs/closed-holes.md#how-we-counted) | Changes up to 22 December 2026 |
+| ClearNet: one plan per coldkey is scored now | [Its change and its own test with six hotkeys](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c99). Our simulation is not public | 27 December 2026 |
+| Edar: accounts of the same round go by registration now | [Its change, with a test](https://github.com/PugarHuda/edar/commit/e703c83cb2) and [what it wrote about both results](https://github.com/PugarHuda/edar/blob/main/TESTED.md) | 31 December 2026 |
 
 On our short version of [Quench](https://github.com/fexx301/quench)'s pay rule, the search reached a hole that its owner had already closed, and nothing in 6,000 tries each on version 5 and an early version 6. [One weakness that we saw by reading](docs/found-in-other-subnets.md#quench-one-old-hole-then-nothing-new) is fixed too.
 

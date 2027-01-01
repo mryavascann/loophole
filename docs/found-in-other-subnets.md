@@ -1,6 +1,6 @@
 # What Loophole found in other subnets of this hackathon
 
-Three teams changed their rule on the day they heard from us. On a fourth, Quench, the search found nothing new, and a weakness that we saw by reading is fixed. [Back to the README](../README.md).
+Four teams changed their rule on the day they heard from us. On a fifth, Quench, the search found nothing new, and a weakness that we saw by reading is fixed. [Back to the README](../README.md).
 
 ## Three holes, closed the day they were found
 
@@ -23,6 +23,10 @@ In our offline simulation, Loophole's search found that one operator could take 
 OoJae, who owns Clearance, tested this in a simulation with the real code. A beaten leader that had done this, and then came back to within 2% of the better miner, kept about 41% of the pay over the next 13 weekly results. An honest one kept about 4%. The same evening [the rule changed](https://github.com/OoJae/clearance-subnet/commit/0580aa26e2d919ad6ba0568d429526bf76fd80d8): only the current leader is paid.
 
 We found this one by reading. Then we wrote [a short version of the rule](../evidence/clearance/SOURCE.md) as a pack, and Loophole's own search found the hole too, in [11 of 11 runs](../evidence/clearance-runs.txt). With the new rule it finds none in the same 11. The short version is our text, not Clearance's code, and its miners are simulated.
+
+## Edar: who registered first goes first
+
+[Edar](https://github.com/PugarHuda/edar) pays miners for better orbit forecasts. Our search played 24,000 plans on our own version of its rule and found nothing. Reading the code afterwards, we found one hole by hand: a lottery put accounts that started in the same round in order, so four accounts had four tickets. Edar [closed it](https://github.com/PugarHuda/edar/commit/e703c83cb2f3e0335c7f003d7989e992437c9dc5) the same day: who registered first goes first. [Its own notes](https://github.com/PugarHuda/edar/blob/main/TESTED.md), with its numbers for both results. Our simulation is not public.
 
 ## Quench: one old hole, then nothing new
 
