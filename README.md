@@ -30,13 +30,13 @@ BitMind (SN34), which we counted separately, closed one too. This is what a squa
 | With the hole open | **2.9x** |
 | With BitMind's own fix | **1.15x** |
 
-Ordinary work earns 1x. Below 1.2x we do not call it a hole, and nobody is paid for it.
+Ordinary work earns 1x. Below 1.2x we do not call it a hole, and nobody is paid.
 
 **Want yours checked? The first check is free and private.** You give permission and one commit. We write the test, search your rule, and only you see the result. [How it works](docs/go-to-market.md#the-first-offer-a-free-private-pilot).
 
 [![Watch the 86-second video of our Checkpoint 2 version](docs/images/poster.png)](https://mryavascann.github.io/loophole/)
 
-*The video shows our Checkpoint 2 version. The demo below is newer.*
+*From Checkpoint 2. The demo below is newer.*
 
 ## How a round works
 
@@ -75,7 +75,7 @@ The demo plays that rule as a new customer would. **1x** is what a miner earns p
 
 This is a simulation with BitMind's scoring code and prices, not the live subnet. Challenges are drawn from fresh random blocks, so the numbers move a little. The team's first scan is our example.
 
-Square video earns 2.9x here because the team has already closed the 480p hole. On the rule as BitMind released it, with both holes open, it earns about 3.6x in the same simulation.
+Square video earns 2.9x here because the team has already closed the 480p hole. With both holes open, as BitMind released it, it earns about 3.6x.
 
 <details>
 <summary><b>Who gets paid, round by round</b></summary>
@@ -115,7 +115,7 @@ Do, it is free and runs on your machine. In the demo it finds a 2.0x hole in sec
 
 > Edy Cu, developer of Dryfork, on whether to act on a Loophole finding: "It comes with a plan I can replay, and that is hard to argue with."
 
-A listing buys what your own scan cannot give you:
+A listing buys what your own scan cannot:
 
 - **Moves you did not list.** A search tries what its author wrote down. Miners are paid for the move that is not on your list, and if your pack cannot even read it, the claim waits in line until the pack can.
 - **A price on every hole that is left.** The rest of the budget stays on offer for 90 days, to anyone.
@@ -133,7 +133,7 @@ A team burns Loophole alpha to open a **listing**, its offer for 90 days. At mos
 | First finding | 5.89 |
 | Owner who plants a hole and wins everything | -2.75 |
 
-At mainnet prices of 22 December 2026. The team's purchase lifts the alpha price a little, so the first finding sells for 5.89 and not for 5.72, which is 40% of 14.30.
+At mainnet prices of 22 December 2026. The team's purchase lifts the alpha price a little, so the first finding sells for 5.89, not 5.72, which is 40% of 14.30.
 
 [The full economics](docs/economics.md) also covers when a miner is better off reporting a flaw than using it.
 
@@ -144,6 +144,7 @@ At mainnet prices of 22 December 2026. The team's purchase lifts the alpha price
 **Our payout rule is a target like any other.** [Its pack](targets/loophole_payout/SOURCE.md) runs three versions of it, from the bytes on chain to the ledger. On the first, copying the example from a team's own fix earned 3.5 times ordinary work. The third is the code that runs today: none of 805 plans beats it, and GitHub scans it again at every commit. It is on offer on our test subnet too, at our cost, so whoever breaks Loophole is paid by Loophole.
 
 Temp3st (@0xTemp3st), who runs [GlassBox](https://github.com/KINGots7/glassbox-subnet) (testnet 768), tried from outside as UID 9: our repo's search plus 83 hand-picked plans. None beat honest play, best 1.00.
+GlassBox, testnet 768, [thanks Loophole for an independent review of its payout design](https://github.com/KINGots7/glassbox-subnet/blob/main/docs/TECHNICAL.md).
 
 ## It also runs on a real subtensor node
 
@@ -158,7 +159,7 @@ The same rounds run on the official `subtensor` node, on a private chain: real b
 
 A majority wins, because Yuma follows the stake, but anyone can rerun the round and see it. At Checkpoint 2 the liar held 32%, with the same result ([that run](evidence/localnet-validators-earlier.txt)).
 
-[How to reproduce it](docs/localnet.md) · [Unedited round](evidence/localnet-run.txt) · [Unedited validator test](evidence/localnet-validators.txt) · [The public test network](docs/testnet.md)
+[How to reproduce it](docs/localnet.md) · [Unedited round](evidence/localnet-run.txt) · [Unedited validator test](evidence/localnet-validators.txt)
 
 ## Search a rule, or bring your own
 
@@ -168,7 +169,7 @@ cp -r targets/TEMPLATE targets/my_rule
 python -m loophole.check_pack my_rule
 ```
 
-- **Search** finds square frames for everything at about 3.6 on BitMind's released rule, with both holes open, and 480p for everything at 2.0, in the same simulation as the demo. On `bitmind_after_fix` it finds nothing above 1.2.
+- **Search** finds square frames for everything at about 3.6 on BitMind's released rule, with both holes open, and 480p for everything at 2.0, in the demo's simulation. On `bitmind_after_fix` it finds nothing above 1.2.
 - **Ideas** (`python -m loophole.ideas`) tests your own ideas with `--try ideas.jsonl`. It matters where a list ends: on [Taoshi's (SN8) trading rule](targets/taoshi_sn8/SOURCE.md) there are 2.5 × 10^29 strategies. After 100 tries, random picks found its fee loophole in none of 10 runs and our reference search in 7.
 - **Check** tells you whether validators would agree on your rule. [Add your rule](docs/add-your-rule.md).
 
