@@ -36,7 +36,7 @@ We found this one by reading. Then we wrote [a short version of the rule](../evi
 
 [Stoa](https://github.com/Zerox1001/stoa-prediction-subnet), testnet subnet 794 and another entry in this hackathon, pays miners to forecast whether a crypto price will move more than usual in the next hour. Its owner, Zerox, agreed to a check.
 
-**The search found no hole.** In 17,600 tries on our own version of the scoring rule, no plan reliably earned 1.2 times as much as Stoa's own reference miner. In the same simulation, a key that never looks at prices and always says 0.42 still earned about a third as much as that miner, and Stoa [lists this as a known limit](https://github.com/Zerox1001/stoa-prediction-subnet#known-limitations).
+**The search found no hole.** In 17,600 tries on our own version of the scoring rule, no plan reliably earned 1.2 times as much as Stoa's own reference miner at the time. In the same simulation, a key that never looks at prices and always says 0.42 still earned about a third as much as that miner, and Stoa [lists this as a known limit](https://github.com/Zerox1001/stoa-prediction-subnet#known-limitations).
 
 **We saw the problem by reading the code.** At each new hour the validator first asked every miner for a new forecast, and only then scored the finished rounds. A round that waited more than 60 seconds was deleted. So a miner that had lost could send its next answer very slowly, until the lost rounds were gone. In our simulation, one key that did this took about 90% of the pay. The search could not have found it, because slow answers were not among its moves.
 
