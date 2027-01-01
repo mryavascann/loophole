@@ -1,6 +1,6 @@
-# What Loophole found in other subnets of this hackathon
+# What we found in other subnets of this hackathon
 
-Five teams changed their rule after they heard from us, four of them the same day. On a sixth, Quench, the search found nothing new, and a weakness that we saw by reading is fixed. [Back to the README](../README.md).
+Five teams changed their rule after they heard from us, four of them the same day. On a sixth, Quench, the search found nothing new, and a weakness that we saw by reading is fixed. Stoa kept its reward formula and fixed how it runs rounds, also the same day. [Back to the README](../README.md).
 
 ## Three holes, closed the day they were found
 
@@ -31,6 +31,20 @@ We found this one by reading. Then we wrote [a short version of the rule](../evi
 ## Proof-of-Quote: the same gaps for every miner
 
 [Proof-of-Quote](https://github.com/Emart29/proof-of-quote) pays for answers with quotes from a document. Each miner's document had its own gaps, so an owner with several keys could compare them and see which lines were true. We had this idea while reading, and gave it to the search as one move. One of six searches found that it pays with three keys. Proof-of-Quote [shared the gaps between its miners](https://github.com/Emart29/proof-of-quote/commit/a5af9ac5bbdf6fcefb1f0327ca0427f0f6b86f70) the day after we sent the result, and wrote [its own notes](https://github.com/Emart29/proof-of-quote#readme). Our simulation is not public.
+
+## Stoa: a slow answer could delete lost rounds
+
+[Stoa](https://github.com/Zerox1001/stoa-prediction-subnet), testnet subnet 794 and another entry in this hackathon, pays miners to forecast whether a crypto price will move more than usual in the next hour. Its owner, Zerox, agreed to a check.
+
+**The search found no hole.** In 17,600 tries on our own version of the scoring rule, no plan reliably earned 1.2 times as much as Stoa's own reference miner. In the same simulation, a key that never looks at prices and always says 0.42 still earned about a third as much as that miner, and Stoa [lists this as a known limit](https://github.com/Zerox1001/stoa-prediction-subnet#known-limitations).
+
+**We saw the problem by reading the code.** At each new hour the validator first asked every miner for a new forecast, and only then scored the finished rounds. A round that waited more than 60 seconds was deleted. So a miner that had lost could send its next answer very slowly, until the lost rounds were gone. In our simulation, one key that did this took about 90% of the pay. The search could not have found it, because slow answers were not among its moves.
+
+Stoa [closed it](https://github.com/Zerox1001/stoa-prediction-subnet/commit/48042b94e0d71cb9a437008360032d6df9ab1c9b) on 30 December 2026, the day we told it. Finished rounds are scored first now, all miners together get at most 15 seconds, and a late round can still be scored for up to 24 hours. The reward formula did not change.
+
+While reading that fix we noted three smaller things. Stoa [changed all three](https://github.com/Zerox1001/stoa-prediction-subnet/commit/0a1ed87cb88a9124b0a7e1a1c2d56a434da138eb) on 1 January 2027: its miner answers only validators that it trusts and that hold a permit, its validator refuses compressed answers, and it no longer stops at 100 open connections.
+
+We only read Stoa's code. We did not run it, and we sent nothing to its network. Our simulation is not public.
 
 ## Quench: one old hole, then nothing new
 

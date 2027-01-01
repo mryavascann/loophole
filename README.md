@@ -40,7 +40,7 @@ Ordinary work earns 1x. Below 1.2x we do not call it a hole, and nobody is paid.
 
 ## How a round works
 
-A miner seals its claim on chain, which is its commitment, and opens it later. Validators replay the claim in test worlds that did not exist when it was sealed. The first miner with a new flaw, a hole that earns at least 1.2 times ordinary work, is paid.
+A miner seals its claim on chain, which is its commitment, and opens it later. Validators replay the claim in new test worlds. The first miner with a new flaw, a hole that earns at least 1.2 times ordinary work, is paid.
 
 ![One round: commit, new block, reveal, replay, pay](docs/images/round.svg)
 
@@ -49,7 +49,7 @@ A miner seals its claim on chain, which is its commitment, and opens it later. V
 - **The test worlds do not exist until commitments close.** They come from a later block's hash.
 - **One flaw is paid once.** It goes to the first strategy that still earns when only that flaw is left open. Copies, tweaks and mixes of paid flaws show nothing new.
 - **Whoever was on chain first is paid.** A flaw is paid only to a miner who committed before the team put the hash of its fix on chain. So a team can publish its fix without paying for it.
-- **Validators vote a new rule in.** A team hands in its rule as a **pack**: one folder with its scoring code, in a form that validators can run. It counts once validators with more than half of the stake have [approved it on chain](docs/add-your-rule.md#how-validators-accept-it). No code changes for a new customer.
+- **Validators vote a new rule in.** A team hands in its rule as a **pack**: one folder with its scoring code, in a form that validators can run. It counts once validators with more than half of the stake have [approved it on chain](docs/add-your-rule.md#how-validators-accept-it).
 - **On a live rule, your team reads a finding first.** Everybody else sees it after a time you set. Then it is paid, whether you have fixed it or not.
 
 [Incentive design and threat model](docs/incentive-design.md) has the reasons and the attacks, including those that still work.
@@ -73,7 +73,7 @@ The demo plays that rule as a new customer would. **1x** is what a miner earns p
 | A miner also tries square and tall videos, and 640x640 pays even more | **2.9x** |
 | BitMind's own fix goes in, and the miner tries the same trick again | **1.15x**, closed |
 
-This is a simulation with BitMind's scoring code and prices, not the live subnet. Challenges are drawn from fresh random blocks, so the numbers move a little. The team's first scan is our example.
+This is a simulation with BitMind's scoring code and prices, not the live subnet. Fresh random blocks pick the challenges, so the numbers move a little. The team's first scan is our example.
 
 Square video earns 2.9x here because the team already closed the 480p hole. With both holes open, as BitMind released it, it earns about 3.6x.
 
@@ -95,13 +95,15 @@ The demo calls the offer a **listing**, the test a **pack**, the payment a **bur
 
 ## Five teams changed their rule after our check
 
-[The full stories](docs/found-in-other-subnets.md). The fixes are from 25 to 31 December 2026. Our simulations of ClearNet, Edar and Proof-of-Quote are not public.
+[The full stories](docs/found-in-other-subnets.md). The fixes are from 25 to 31 December 2026. Simulations without a link are not public.
 
 - **[Assay](https://github.com/AncungAulia/assay)** pays miners to catch wrong answers from data APIs. The search ran on its real scoring code, in a simulation, and [found three holes](evidence/assay-runs.txt). [Version 5](https://github.com/AncungAulia/assay/commit/6ccfbff57d) and [version 6](https://github.com/AncungAulia/assay/commit/fe392ab969) closed them.
 - **[ClearNet](https://github.com/koredeve/clearnet-subnet)**: in our offline simulation, the search found that one operator with six hotkeys could take about two thirds of the weights. [Now](https://github.com/koredeve/clearnet-subnet/commit/4cf6618c99) only the best plan from each coldkey is scored. Separate coldkeys remain a limit that ClearNet documents.
 - **[Clearance](https://github.com/OoJae/clearance-subnet)** still paid a beaten leader for some weeks, so it could lose on purpose to its own second hotkey. We found this one by reading. The rule [changed](https://github.com/OoJae/clearance-subnet/commit/0580aa26e2), and on our short version of it the search found the hole too, in [11 of 11 runs](evidence/clearance-runs.txt).
 - **[Edar](https://github.com/PugarHuda/edar)** pays miners for better orbit forecasts. Our search played 24,000 plans on our own version of its rule and found nothing. Reading the code afterwards, we found one hole by hand: a lottery put accounts that started in the same round in order, so four accounts had four tickets. Edar [closed it](https://github.com/PugarHuda/edar/commit/e703c83cb2) the same day: who registered first goes first. [Its own notes](https://github.com/PugarHuda/edar/blob/main/TESTED.md).
 - **[Proof-of-Quote](https://github.com/Emart29/proof-of-quote)** pays for answers with quotes from a document. Each miner's document had its own gaps, so an owner with several keys could compare them and see which lines were true. We had this idea while reading, and gave it to the search as one move. One of six searches found that it pays with three keys. Proof-of-Quote [shared the gaps between its miners](https://github.com/Emart29/proof-of-quote/commit/a5af9ac5bb) the day after we sent the result.
+
+[Stoa](https://github.com/Zerox1001/stoa-prediction-subnet) kept its reward formula and fixed how it runs rounds. We saw by reading its code, not with the search, that a miner could delete rounds it had lost by answering slowly. Stoa [closed that](https://github.com/Zerox1001/stoa-prediction-subnet/commit/48042b94e0) the same day.
 
 On our short version of [Quench](https://github.com/fexx301/quench)'s pay rule, the search reached a hole that its owner had already closed, and nothing in 6,000 tries each on version 5 and an early version 6. [One weakness that we saw by reading](docs/found-in-other-subnets.md#quench-one-old-hole-then-nothing-new) is fixed too.
 
@@ -115,9 +117,9 @@ A listing buys what your own scan cannot:
 
 - **Moves you did not list.** A search tries what its author wrote down. Miners are paid for the move that is not on your list. If your pack cannot read it yet, the claim waits in line until it can.
 - **A price on every hole that is left.** The rest of the budget stays on offer for 90 days, to anyone.
-- **Evidence for other people.** Your burn and its date are on chain, and anyone can recompute how much of it is unclaimed. For your own scan, miners and stakers only have your word.
+- **Evidence for other people.** Your burn and its date are on chain, and anyone can recompute how much of it is unclaimed. Your own scan is only your word.
 
-[Bitsec](https://docs.bitsec.ai/incentive-mechanism/) (SN60) runs a contest for the best AI auditor and [reviews subnets](https://github.com/Bitsec-AI/subnet-reports) with such agents. There an answer is a finding in words. Here it is a strategy that every validator replays on your scoring code, and its number decides the payment. [RedTeam](https://github.com/RedTeamSubnet/RedTeam) (SN61) pays for security challenges such as bot detection, not for a subnet's own reward rule.
+[Bitsec](https://docs.bitsec.ai/incentive-mechanism/) (SN60) runs a contest for the best AI auditor and [reviews subnets](https://github.com/Bitsec-AI/subnet-reports) with such agents. There an answer is a finding in words. Here it is a strategy that every validator replays on your code, and the result sets the payment. [RedTeam](https://github.com/RedTeamSubnet/RedTeam) (SN61) pays for challenges such as bot detection, not for reward rules.
 
 ## Who pays, and what miners earn
 
@@ -135,7 +137,7 @@ At mainnet prices of 22 December 2026. The team's purchase lifts the alpha price
 
 ## We attack our own rule too
 
-`python -m loophole.selfaudit` plays seventeen ways to earn from Loophole without finding anything new, eight more than at Checkpoint 2: copies from four hotkeys, a stolen commitment, two paid flaws mixed into new plans, reading the fix and sending what it closes, and more. All seventeen earn 0, and the tests fail if one ever does not.
+`python -m loophole.selfaudit` plays seventeen ways to earn from Loophole without finding anything new: copies from four hotkeys, a stolen commitment, two paid flaws mixed into new plans, reading the fix and sending what it closes, and more. All seventeen earn 0, and the tests fail if one ever does not.
 
 **Our payout rule is a target like any other.** [Its pack](targets/loophole_payout/SOURCE.md) runs three versions of it, from the bytes on chain to the ledger. On the first, copying the example from a team's own fix earned 3.5 times ordinary work. The third is the code that runs today: none of 805 plans beats it, and GitHub scans it again at every commit. It is on offer on our test subnet too, at our cost, so whoever breaks Loophole is paid by Loophole.
 
@@ -144,7 +146,7 @@ GlassBox, testnet 768, [thanks Loophole for an independent review of its payout 
 
 ## It also runs on a real subtensor node
 
-The same rounds run on the official `subtensor` node, on a private chain: real burns, registrations, signed commitments, seeds from a real block hash, and weights read back from chain storage. In the recorded run the team burns 85.5 alpha, the chain pays the first finder 34.2 and, once the fix arrives, the second finder 17.2. The copycat gets nothing.
+The same rounds run on the official `subtensor` node, on a private chain: real burns, signed commitments, a real block hash, and weights read back from the chain. In the recorded run the team burns 85.5 alpha, the chain pays the first finder 34.2 and, once the fix arrives, the second finder 17.2. The copycat gets nothing.
 
 **What if a validator lies?** Three validators in separate processes rebuilt the round from chain data and wrote byte-identical reports. Then one gave its weight to the copycat, and the chain's own consensus decided:
 
@@ -173,11 +175,9 @@ python -m loophole.check_pack my_rule
 
 | Real | Simulated |
 | --- | --- |
-| The scoring code of [BitMind](targets/bitmind_sn34/SOURCE.md), [Taoshi](targets/taoshi_sn8/SOURCE.md) and [InfiniteQuant](targets/infinitequant_sn89/SOURCE.md) before and after their fixes, of [REAX](targets/reax_s1/upstream/SOURCE.md), and of [our own payout](targets/loophole_payout/SOURCE.md), byte for byte | The work itself: which challenges arrive, how fast a GPU answers, prices and trading signals, other miners. Each source page lists it |
+| The scoring code of [BitMind](targets/bitmind_sn34/SOURCE.md), [Taoshi](targets/taoshi_sn8/SOURCE.md) and [InfiniteQuant](targets/infinitequant_sn89/SOURCE.md) before and after their fixes, of [REAX](targets/reax_s1/upstream/SOURCE.md), and of [our own payout](targets/loophole_payout/SOURCE.md), byte for byte | The work itself: which challenges arrive, how fast a GPU answers, prices and trading signals, other miners |
 | Search, commit and reveal, replay, ledger and weights | In `loophole.demo`, the chain, block hashes, burns and miner pay. The [local node run](docs/localnet.md) uses real ones, on a private chain where we run every account |
 | BitMind's published challenge mix and price table, for both reward and cost | Live price lookups are off |
-
-Two more versions of BitMind's rule are ours, each with one of its flaws left open.
 
 ## More
 
